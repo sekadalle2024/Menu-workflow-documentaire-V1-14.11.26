@@ -6,6 +6,7 @@ import {
 } from '../data/missionStepsFormatData';
 import { ClientSessionConfig, MissionStepFormatType, WorkflowTreeNode } from '../types/workflow';
 import type { MissionStepDocumentData } from '../types/missionStepDocument';
+import type { DesignModelingPresetId } from '../types/tableDesign';
 
 export interface SqliteUserRow {
   id: string;
@@ -50,6 +51,7 @@ export interface SqliteMessageContentPayload {
     reference?: string;
     nodeId?: string;
     documentData?: MissionStepDocumentData;
+    tablesData?: ParsedBaseTable[];
   };
 }
 
@@ -490,6 +492,13 @@ export function getStepTablesFromSqlite(
   if (found) {
     try {
       const parsed = JSON.parse(found.content) as SqliteMessageContentPayload;
+      if (Array.isArray(parsed.n8nData?.tablesData) && parsed.n8nData.tablesData.length > 0) {
+        return {
+          conversationId: found.conversation_id,
+          messageRow: found,
+          tables: normalizeWorkflowBaseTables(parsed.n8nData.tablesData),
+        };
+      }
       const parsedTables = markdownToParsedTables(parsed.content || '', node.id);
       if (parsedTables.length > 0) {
         return {
@@ -574,6 +583,7 @@ export function updateStepDocumentInSqlite(
       formatType: prevContent.n8nData?.formatType || payload.formatType,
       reference: prevContent.n8nData?.reference || payload.reference,
       nodeId: node.id,
+      tablesData: tables,
       ...(documentData ? { documentData } : {}),
     },
   };
@@ -715,6 +725,17 @@ export function updateStepTablesInSqlite(
       ...prevContent,
       content: markdown,
       type: 'text',
+      n8nData: {
+        ...(prevContent.n8nData || {
+          workflowId: convId,
+          executionId: `exec_${now}`,
+        }),
+        stepKey: prevContent.n8nData?.stepKey || payload.stepKey,
+        formatType: prevContent.n8nData?.formatType || payload.formatType,
+        reference: prevContent.n8nData?.reference || payload.reference,
+        nodeId: node.id,
+        tablesData: tables,
+      },
     };
     updatedRow = {
       ...prevRow,
@@ -732,6 +753,7 @@ export function updateStepTablesInSqlite(
         formatType: payload.formatType,
         reference: payload.reference,
         nodeId: node.id,
+        tablesData: tables,
       },
     };
     updatedRow = {
@@ -841,6 +863,11 @@ function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
+export interface StepImportOptions {
+  designMode?: 'auto' | 'with-design' | 'without-design';
+  designPreset?: DesignModelingPresetId;
+}
+
 /**
  * Importe une étape de mission (2 à 10 tables à colonnes variables) depuis un fichier .doc/.docx,
  * écrase les données par défaut de l'étape et persiste dans la base SQLite (client v17 + serveur aionui.db).
@@ -849,7 +876,8 @@ export async function importMissionStepFromDocFile(
   file: File,
   node: WorkflowTreeNode,
   clientName = 'Banque Atlantique UMOA',
-  userId = 'user_admin_oha'
+  userId = 'user_admin_oha',
+  options?: StepImportOptions
 ): Promise<DocMissionStepImportResult> {
   const fileBase64 = await readFileAsBase64(file);
   const msgId = node.sqliteMessageId || `msg_${node.id.replace(/^(user|team)-/, '')}`;
@@ -866,6 +894,8 @@ export async function importMissionStepFromDocFile(
       conversationId: convId,
       messageId: msgId,
       updatedBy: userId,
+      designMode: options?.designMode,
+      designPreset: options?.designPreset,
     }),
   });
 
@@ -885,11 +915,17 @@ export async function importMissionStepFromDocFile(
   }
 
   const normalizedTables = normalizeWorkflowBaseTables(payload.tables);
+  const designSuffix =
+    options?.designMode === 'with-design'
+      ? ' · Avec [Modélisation design]'
+      : options?.designMode === 'without-design'
+      ? ' · Sans [Modélisation design]'
+      : '';
   const { messageRow } = updateStepTablesInSqlite(
     node,
     normalizedTables,
     userId,
-    `Import étape .doc (${file.name} · ${normalizedTables.length} table(s))`,
+    `Import étape .doc (${file.name} · ${normalizedTables.length} table(s)${designSuffix})`,
     clientName
   );
 
@@ -910,7 +946,8 @@ export async function importMissionStepFromDocReportFile(
   file: File,
   node: WorkflowTreeNode,
   clientName = 'Banque Atlantique UMOA',
-  userId = 'user_admin_oha'
+  userId = 'user_admin_oha',
+  options?: StepImportOptions
 ): Promise<DocMissionStepImportResult> {
   const fileBase64 = await readFileAsBase64(file);
   const msgId = node.sqliteMessageId || `msg_${node.id.replace(/^(user|team)-/, '')}`;
@@ -927,6 +964,8 @@ export async function importMissionStepFromDocReportFile(
       conversationId: convId,
       messageId: msgId,
       updatedBy: userId,
+      designMode: options?.designMode,
+      designPreset: options?.designPreset,
     }),
   });
 
@@ -947,12 +986,18 @@ export async function importMissionStepFromDocReportFile(
   }
 
   const normalizedTables = normalizeWorkflowBaseTables(payload.tables || []);
+  const designSuffix =
+    options?.designMode === 'with-design'
+      ? ' · Avec [Modélisation design]'
+      : options?.designMode === 'without-design'
+      ? ' · Sans [Modélisation design]'
+      : '';
   const { messageRow } = updateStepDocumentInSqlite(
     node,
     normalizedTables,
     payload.document,
     userId,
-    `Import rapport Word (${file.name} · ${normalizedTables.length} table(s) · ${payload.document.blocks.length} bloc(s))`,
+    `Import rapport Word (${file.name} · ${normalizedTables.length} table(s) · ${payload.document.blocks.length} bloc(s)${designSuffix})`,
     clientName
   );
 
@@ -974,7 +1019,8 @@ export async function importMissionStepFromExcelFile(
   file: File,
   node: WorkflowTreeNode,
   clientName = 'Banque Atlantique UMOA',
-  userId = 'user_admin_oha'
+  userId = 'user_admin_oha',
+  options?: StepImportOptions
 ): Promise<DocMissionStepImportResult> {
   const fileBase64 = await readFileAsBase64(file);
   const msgId = node.sqliteMessageId || `msg_${node.id.replace(/^(user|team)-/, '')}`;
@@ -991,6 +1037,8 @@ export async function importMissionStepFromExcelFile(
       conversationId: convId,
       messageId: msgId,
       updatedBy: userId,
+      designMode: options?.designMode,
+      designPreset: options?.designPreset,
     }),
   });
 
@@ -1010,11 +1058,17 @@ export async function importMissionStepFromExcelFile(
   }
 
   const normalizedTables = normalizeWorkflowBaseTables(payload.tables);
+  const designSuffix =
+    options?.designMode === 'with-design'
+      ? ' · Avec [Modélisation design]'
+      : options?.designMode === 'without-design'
+      ? ' · Sans [Modélisation design]'
+      : '';
   const { messageRow } = updateStepTablesInSqlite(
     node,
     normalizedTables,
     userId,
-    `Import étape Excel (${file.name} · ${normalizedTables.length} table(s))`,
+    `Import étape Excel (${file.name} · ${normalizedTables.length} table(s)${designSuffix})`,
     clientName
   );
 
@@ -1072,6 +1126,7 @@ export async function hydrateClientSqliteFromServer(
           workflowId: convId,
           executionId: `exec_sqlite_${rec.updatedAt}`,
           nodeId: rec.nodeId,
+          tablesData: rec.tables,
           ...(rec.document ? { documentData: rec.document } : {}),
         },
       };

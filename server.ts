@@ -12,6 +12,7 @@ import {
 } from './server/sqliteMissionStore';
 import type { ParsedBaseTable } from './src/data/missionStepsFormatData';
 import type { MissionStepDocumentData } from './src/types/missionStepDocument';
+import type { DesignModelingPresetId } from './src/types/tableDesign';
 
 interface ShareChangeLogEntry {
   id: string;
@@ -154,6 +155,8 @@ async function startServer() {
       conversationId?: string;
       messageId?: string;
       updatedBy?: string;
+      designMode?: 'auto' | 'with-design' | 'without-design';
+      designPreset?: DesignModelingPresetId;
     };
 
     if (!body?.fileName || !body?.fileBase64 || !body?.nodeId) {
@@ -173,7 +176,10 @@ async function startServer() {
         return;
       }
 
-      const parsed = await parseDocFileToMissionTables(buffer, body.fileName);
+      const parsed = await parseDocFileToMissionTables(buffer, body.fileName, {
+        designMode: body.designMode,
+        designPreset: body.designPreset,
+      });
       const record = saveStepTablesToServerSqlite({
         nodeId: body.nodeId,
         stepLabel: body.stepLabel || body.nodeId,
@@ -183,7 +189,12 @@ async function startServer() {
         sourceFile: body.fileName,
         parserEngine: parsed.parserEngine,
         updatedBy: body.updatedBy || 'user_admin_oha',
-        action: 'import_mission_step_doc',
+        action:
+          body.designMode === 'with-design'
+            ? 'import_mission_step_doc_with_design'
+            : body.designMode === 'without-design'
+            ? 'import_mission_step_doc_without_design'
+            : 'import_mission_step_doc',
       });
 
       res.json({
@@ -211,6 +222,8 @@ async function startServer() {
       conversationId?: string;
       messageId?: string;
       updatedBy?: string;
+      designMode?: 'auto' | 'with-design' | 'without-design';
+      designPreset?: DesignModelingPresetId;
     };
 
     if (!body?.fileName || !body?.fileBase64 || !body?.nodeId) {
@@ -230,7 +243,10 @@ async function startServer() {
         return;
       }
 
-      const parsed = await parseExcelFileToMissionTables(buffer, body.fileName);
+      const parsed = await parseExcelFileToMissionTables(buffer, body.fileName, {
+        designMode: body.designMode,
+        designPreset: body.designPreset,
+      });
       const record = saveStepTablesToServerSqlite({
         nodeId: body.nodeId,
         stepLabel: body.stepLabel || body.nodeId,
@@ -240,7 +256,12 @@ async function startServer() {
         sourceFile: body.fileName,
         parserEngine: parsed.parserEngine,
         updatedBy: body.updatedBy || 'user_admin_oha',
-        action: 'import_mission_step_excel',
+        action:
+          body.designMode === 'with-design'
+            ? 'import_mission_step_excel_with_design'
+            : body.designMode === 'without-design'
+            ? 'import_mission_step_excel_without_design'
+            : 'import_mission_step_excel',
       });
 
       res.json({
@@ -268,6 +289,8 @@ async function startServer() {
       conversationId?: string;
       messageId?: string;
       updatedBy?: string;
+      designMode?: 'auto' | 'with-design' | 'without-design';
+      designPreset?: DesignModelingPresetId;
     };
 
     if (!body?.fileName || !body?.fileBase64 || !body?.nodeId) {
@@ -290,7 +313,11 @@ async function startServer() {
       const parsed = await parseDocReportFileToMissionStep(
         buffer,
         body.fileName,
-        body.stepLabel || body.nodeId
+        body.stepLabel || body.nodeId,
+        {
+          designMode: body.designMode,
+          designPreset: body.designPreset,
+        }
       );
       const record = saveStepTablesToServerSqlite({
         nodeId: body.nodeId,
@@ -303,7 +330,12 @@ async function startServer() {
         sourceFile: body.fileName,
         parserEngine: parsed.parserEngine,
         updatedBy: body.updatedBy || 'user_admin_oha',
-        action: 'import_mission_step_doc_report',
+        action:
+          body.designMode === 'with-design'
+            ? 'import_mission_step_doc_report_with_design'
+            : body.designMode === 'without-design'
+            ? 'import_mission_step_doc_report_without_design'
+            : 'import_mission_step_doc_report',
       });
 
       res.json({

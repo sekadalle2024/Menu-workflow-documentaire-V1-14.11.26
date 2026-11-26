@@ -59,6 +59,17 @@ import {
   syncDocumentWithTables,
 } from '../utils/missionStepDocumentModel';
 import { exportMissionStepToExcel } from '../utils/missionStepExcelExporter';
+import type { DesignModelingPresetId } from '../types/tableDesign';
+import {
+  applyDesignModelingToTables,
+  buildBodyMergeLookup,
+  DESIGN_MODELING_PRESETS,
+  getEffectiveHeaderRows,
+  hasActiveDesignModeling,
+  resolveCellVisualStyle,
+  stepHasAnyDesignModeling,
+  stripDesignModelingFromTables,
+} from '../utils/tableDesignModeling';
 import {
   getWorkflowTheme,
   loadSavedWorkflowTheme,
@@ -136,6 +147,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   const [importError, setImportError] = useState<string | null>(null);
   const [openHeaderSubmenu, setOpenHeaderSubmenu] = useState<'import' | 'export' | null>(null);
   const [openRowSubmenu, setOpenRowSubmenu] = useState<'import' | 'export' | null>(null);
+  const [selectedDesignPreset, setSelectedDesignPreset] =
+    useState<DesignModelingPresetId>('auto');
 
   const prevNodeIdRef = useRef<string | null>(null);
   const editingCellRef = useRef(editingCell);
@@ -147,6 +160,10 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   const docInputRef = useRef<HTMLInputElement | null>(null);
   const reportDocInputRef = useRef<HTMLInputElement | null>(null);
   const excelInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingImportOptionsRef = useRef<{
+    designMode: 'auto' | 'with-design' | 'without-design';
+    designPreset?: DesignModelingPresetId;
+  }>({ designMode: 'auto' });
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -196,7 +213,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         : buildDefaultMissionStepReportDocument(node, normalizedExternal, session.client);
       if (
         !isNodeChanged &&
-        tablesToMarkdown(normalizedExternal) === tablesToMarkdown(tablesRef.current)
+        JSON.stringify(normalizedExternal) === JSON.stringify(tablesRef.current)
       ) {
         setDocData((prev) => prev ?? nextDoc);
         return;
@@ -228,7 +245,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
 
     if (
       !isNodeChanged &&
-      tablesToMarkdown(normalizedLoaded) === tablesToMarkdown(tablesRef.current) &&
+      JSON.stringify(normalizedLoaded) === JSON.stringify(tablesRef.current) &&
       refreshKey === 0
     ) {
       setDocData((prev) => prev ?? nextDoc);
@@ -554,8 +571,12 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     );
   };
 
-  const triggerDocImportPicker = () => {
+  const triggerDocImportPicker = (
+    designMode: 'auto' | 'with-design' | 'without-design' = 'without-design',
+    designPreset?: DesignModelingPresetId
+  ) => {
     if (isLocked || importingDoc) return;
+    pendingImportOptionsRef.current = { designMode, designPreset };
     setRowMenu(null);
     setOpenRowSubmenu(null);
     setOpenHeaderSubmenu(null);
@@ -563,8 +584,12 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     docInputRef.current?.click();
   };
 
-  const triggerReportDocImportPicker = () => {
+  const triggerReportDocImportPicker = (
+    designMode: 'auto' | 'with-design' | 'without-design' = 'without-design',
+    designPreset?: DesignModelingPresetId
+  ) => {
     if (isLocked || importingDoc) return;
+    pendingImportOptionsRef.current = { designMode, designPreset };
     setRowMenu(null);
     setOpenRowSubmenu(null);
     setOpenHeaderSubmenu(null);
@@ -572,8 +597,12 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     reportDocInputRef.current?.click();
   };
 
-  const triggerExcelImportPicker = () => {
+  const triggerExcelImportPicker = (
+    designMode: 'auto' | 'with-design' | 'without-design' = 'without-design',
+    designPreset?: DesignModelingPresetId
+  ) => {
     if (isLocked || importingDoc) return;
+    pendingImportOptionsRef.current = { designMode, designPreset };
     setRowMenu(null);
     setOpenRowSubmenu(null);
     setOpenHeaderSubmenu(null);
@@ -581,11 +610,31 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     excelInputRef.current?.click();
   };
 
+  const handleToggleDesignModeling = (
+    enable: boolean,
+    presetId: DesignModelingPresetId = selectedDesignPreset
+  ) => {
+    if (isLocked || tables.length === 0) return;
+    setSelectedDesignPreset(presetId);
+    const nextTables = enable
+      ? applyDesignModelingToTables(tables, presetId)
+      : stripDesignModelingFromTables(tables);
+    const presetLabel =
+      DESIGN_MODELING_PRESETS.find((p) => p.id === presetId)?.shortLabel || 'Auto';
+    persistTables(
+      nextTables,
+      enable
+        ? `[Modélisation design] activée (${presetLabel})`
+        : 'Mode tableau standard (sans [Modélisation design])'
+    );
+  };
+
   const handleDocFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || isLocked) return;
 
+    const importOpts = pendingImportOptionsRef.current;
     setImportingDoc(true);
     setImportError(null);
     try {
@@ -593,23 +642,26 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         file,
         node,
         session.client,
-        'user_admin_oha'
+        'user_admin_oha',
+        importOpts
       );
       setEditingCell(null);
       setSelectedCell(null);
       setTables(result.tables);
       setSqliteRow(result.messageRow);
+      const modeTag =
+        importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       setLastSyncNote(
-        `Importé (.doc) : ${file.name} (${result.tables.length} tables · SQLite)`
+        `Importé (.doc${modeTag}) : ${file.name} (${result.tables.length} tables · SQLite)`
       );
       if (onExternalTablesChange) {
         onExternalTablesChange(
           result.tables,
-          `Import .doc (${file.name} · ${result.tables.length} tables)`
+          `Import .doc (${file.name} · ${result.tables.length} tables${modeTag})`
         );
       }
       onSqliteSynced?.(
-        `Étape « ${node.label} » importée depuis « ${file.name} » (${result.tables.length} table(s)) et enregistrée dans SQLite`,
+        `Étape « ${node.label} » importée depuis « ${file.name} » (${result.tables.length} table(s)${modeTag}) et enregistrée dans SQLite`,
         node,
         result.tables
       );
@@ -629,6 +681,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     e.target.value = '';
     if (!file || isLocked) return;
 
+    const importOpts = pendingImportOptionsRef.current;
     setImportingDoc(true);
     setImportError(null);
     try {
@@ -636,23 +689,26 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         file,
         node,
         session.client,
-        'user_admin_oha'
+        'user_admin_oha',
+        importOpts
       );
       setEditingCell(null);
       setSelectedCell(null);
       setTables(result.tables);
       setSqliteRow(result.messageRow);
+      const modeTag =
+        importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       setLastSyncNote(
-        `Importé (Excel) : ${file.name} (${result.tables.length} tables · SQLite)`
+        `Importé (Excel${modeTag}) : ${file.name} (${result.tables.length} tables · SQLite)`
       );
       if (onExternalTablesChange) {
         onExternalTablesChange(
           result.tables,
-          `Import Excel (${file.name} · ${result.tables.length} tables)`
+          `Import Excel (${file.name} · ${result.tables.length} tables${modeTag})`
         );
       }
       onSqliteSynced?.(
-        `Étape « ${node.label} » importée depuis Excel « ${file.name} » (${result.tables.length} table(s)) et enregistrée dans SQLite`,
+        `Étape « ${node.label} » importée depuis Excel « ${file.name} » (${result.tables.length} table(s)${modeTag}) et enregistrée dans SQLite`,
         node,
         result.tables
       );
@@ -672,6 +728,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     e.target.value = '';
     if (!file || isLocked) return;
 
+    const importOpts = pendingImportOptionsRef.current;
     setImportingDoc(true);
     setImportError(null);
     try {
@@ -679,7 +736,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         file,
         node,
         session.client,
-        'user_admin_oha'
+        'user_admin_oha',
+        importOpts
       );
       setEditingCell(null);
       setSelectedCell(null);
@@ -689,17 +747,19 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
       }
       setViewMode('document');
       setSqliteRow(result.messageRow);
+      const modeTag =
+        importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       setLastSyncNote(
-        `Rapport Word importé : ${file.name} (${result.tables.length} tables · SQLite)`
+        `Rapport Word importé${modeTag} : ${file.name} (${result.tables.length} tables · SQLite)`
       );
       if (onExternalTablesChange) {
         onExternalTablesChange(
           result.tables,
-          `Import Rapport Word (${file.name} · ${result.tables.length} tables)`
+          `Import Rapport Word (${file.name} · ${result.tables.length} tables${modeTag})`
         );
       }
       onSqliteSynced?.(
-        `Rapport Word « ${node.label} » importé depuis « ${file.name} » (${result.document?.blocks.length ?? 0} blocs, ${result.tables.length} table(s)) et enregistré dans SQLite`,
+        `Rapport Word « ${node.label} » importé depuis « ${file.name} » (${result.document?.blocks.length ?? 0} blocs, ${result.tables.length} table(s)${modeTag}) et enregistré dans SQLite`,
         node,
         result.tables
       );
@@ -714,7 +774,10 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     }
   };
 
-  const handleExportStepToDoc = () => {
+  const handleExportStepToDoc = (
+    designMode: 'auto' | 'with-design' | 'without-design' = 'auto',
+    designPreset: DesignModelingPresetId = selectedDesignPreset
+  ) => {
     setImportError(null);
     setOpenHeaderSubmenu(null);
     setOpenRowSubmenu(null);
@@ -724,6 +787,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         node,
         tables,
         session,
+        designMode,
+        designPreset,
       });
       setLastSyncNote(`Exporté : ${result.filename}`);
     } catch (err) {
@@ -735,7 +800,10 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     }
   };
 
-  const handleExportStepToDocReport = () => {
+  const handleExportStepToDocReport = (
+    designMode: 'auto' | 'with-design' | 'without-design' = 'auto',
+    designPreset: DesignModelingPresetId = selectedDesignPreset
+  ) => {
     setImportError(null);
     setOpenHeaderSubmenu(null);
     setOpenRowSubmenu(null);
@@ -746,6 +814,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         tables,
         document: docData,
         session,
+        designMode,
+        designPreset,
       });
       setLastSyncNote(`Export Rapport : ${result.filename}`);
     } catch (err) {
@@ -757,7 +827,10 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     }
   };
 
-  const handleExportStepToExcel = async () => {
+  const handleExportStepToExcel = async (
+    designMode: 'auto' | 'with-design' | 'without-design' = 'auto',
+    designPreset: DesignModelingPresetId = selectedDesignPreset
+  ) => {
     setImportError(null);
     setOpenHeaderSubmenu(null);
     setOpenRowSubmenu(null);
@@ -768,6 +841,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         node,
         tables,
         session,
+        designMode,
+        designPreset,
       });
       setLastSyncNote(`Exporté : ${result.filename}`);
     } catch (err) {
@@ -827,7 +902,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   return (
     <div
       aria-label={`Tables liées à l'étape : ${node.label}`}
-      className={`flex min-h-0 flex-1 flex-col border-b border-slate-700 bg-slate-950 lg:border-b-0 lg:border-r lg:border-slate-800 ${
+      className={`flex min-h-0 min-w-0 flex-1 flex-col border-b border-slate-700 bg-slate-950 lg:border-b-0 ${
         flushTop ? 'p-0' : 'p-3 lg:p-4'
       }`}
     >
@@ -875,7 +950,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
             )}
           </div>
 
-          <div ref={headerMenuWrapRef} className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div ref={headerMenuWrapRef} className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
             <input
               ref={docInputRef}
               type="file"
@@ -966,30 +1041,33 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                   <div
                     role="menu"
                     aria-label="Sous-menu format d'import étape de mission"
-                    className="absolute right-0 top-full z-40 mt-1 w-64 rounded-lg border border-slate-700 bg-slate-900 p-1 text-[11px] text-slate-100 shadow-2xl"
+                    className="absolute right-0 top-full z-40 mt-1 w-72 rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-[11px] text-slate-100 shadow-2xl"
                   >
+                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      Sans [Modélisation design] (Standard)
+                    </div>
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={triggerDocImportPicker}
+                      onClick={() => triggerDocImportPicker('without-design')}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
                     >
                       <FileText className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-                      <span>Word · Tables uniquement (.doc / .docx)</span>
+                      <span>Word · Tables (.doc / .docx)</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={triggerReportDocImportPicker}
+                      onClick={() => triggerReportDocImportPicker('without-design')}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
                     >
                       <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
-                      <span>Word · Rapport / Document (.doc / .docx)</span>
+                      <span>Word · Rapport (.doc / .docx)</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={triggerExcelImportPicker}
+                      onClick={() => triggerExcelImportPicker('without-design')}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
                     >
                       <FileSpreadsheet
@@ -997,6 +1075,43 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                         aria-hidden="true"
                       />
                       <span>Excel (.xlsx / .xls)</span>
+                    </button>
+
+                    <div className="my-1 border-t border-slate-800" />
+                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                      Avec [Modélisation design] (Multi-niveaux)
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => triggerDocImportPicker('with-design', selectedDesignPreset)}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                    >
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
+                      <span>Word · Tables + Design (.doc / .docx)</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() =>
+                        triggerReportDocImportPicker('with-design', selectedDesignPreset)
+                      }
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                    >
+                      <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-300" aria-hidden="true" />
+                      <span>Word · Rapport + Design (.doc / .docx)</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => triggerExcelImportPicker('with-design', selectedDesignPreset)}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                    >
+                      <FileSpreadsheet
+                        className="h-3.5 w-3.5 shrink-0 text-emerald-300"
+                        aria-hidden="true"
+                      />
+                      <span>Excel + Design (.xlsx / .xls)</span>
                     </button>
                   </div>
                 )}
@@ -1034,30 +1149,33 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                 <div
                   role="menu"
                   aria-label="Sous-menu format d'export étape de mission"
-                  className="absolute right-0 top-full z-40 mt-1 w-64 rounded-lg border border-slate-700 bg-slate-900 p-1 text-[11px] text-slate-100 shadow-2xl"
+                  className="absolute right-0 top-full z-40 mt-1 w-72 rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-[11px] text-slate-100 shadow-2xl"
                 >
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Sans [Modélisation design] (Standard)
+                  </div>
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={handleExportStepToDoc}
+                    onClick={() => handleExportStepToDoc('without-design')}
                     className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
                   >
                     <FileText className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-                    <span>Word · Tables uniquement (.doc)</span>
+                    <span>Word · Tables (.doc)</span>
                   </button>
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={handleExportStepToDocReport}
+                    onClick={() => handleExportStepToDocReport('without-design')}
                     className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
                   >
                     <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
-                    <span>Word · Rapport / Document (.doc)</span>
+                    <span>Word · Rapport (.doc)</span>
                   </button>
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={() => void handleExportStepToExcel()}
+                    onClick={() => void handleExportStepToExcel('without-design')}
                     className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
                   >
                     <FileSpreadsheet
@@ -1065,6 +1183,43 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       aria-hidden="true"
                     />
                     <span>Excel (.xlsx)</span>
+                  </button>
+
+                  <div className="my-1 border-t border-slate-800" />
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                    Avec [Modélisation design] (Multi-niveaux)
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportStepToDoc('with-design', selectedDesignPreset)}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                  >
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
+                    <span>Word · Tables + Design (.doc)</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() =>
+                      handleExportStepToDocReport('with-design', selectedDesignPreset)
+                    }
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-300" aria-hidden="true" />
+                    <span>Word · Rapport + Design (.doc)</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportStepToExcel('with-design', selectedDesignPreset)}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                  >
+                    <FileSpreadsheet
+                      className="h-3.5 w-3.5 shrink-0 text-emerald-300"
+                      aria-hidden="true"
+                    />
+                    <span>Excel + Design (.xlsx)</span>
                   </button>
                 </div>
               )}
@@ -1084,15 +1239,38 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
               </button>
             )}
             {compactHeader && !isLocked && (
-              <button
-                type="button"
-                onClick={handleResetStepToDefault}
-                title="Restaurer le modèle initial de l'étape"
-                className="wf-step-topbar-btn inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium cursor-pointer"
-              >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                <span>Réinitialiser</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleToggleDesignModeling(
+                      !stepHasAnyDesignModeling(tables),
+                      selectedDesignPreset,
+                    )
+                  }
+                  title="Basculer entre Standard et [Modélisation design]"
+                  className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                    stepHasAnyDesignModeling(tables)
+                      ? 'bg-rose-200 text-rose-950'
+                      : 'wf-step-topbar-btn'
+                  }`}
+                >
+                  <span>
+                    {stepHasAnyDesignModeling(tables)
+                      ? 'Design : ON'
+                      : 'Design : OFF'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetStepToDefault}
+                  title="Restaurer le modèle initial de l'étape"
+                  className="wf-step-topbar-btn inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>Réinitialiser</span>
+                </button>
+              </>
             )}
             {onShareStep && (
               <button
@@ -1140,7 +1318,51 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!isLocked && (
+                <div className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleDesignModeling(false)}
+                    className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+                      !stepHasAnyDesignModeling(tables)
+                        ? 'bg-slate-800 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    Standard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleDesignModeling(true, selectedDesignPreset)}
+                    className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+                      stepHasAnyDesignModeling(tables)
+                        ? 'bg-[#8B0000] text-white'
+                        : 'text-slate-700 hover:bg-rose-50'
+                    }`}
+                  >
+                    [Modélisation design]
+                  </button>
+                  <select
+                    aria-label="Modèle de [Modélisation design]"
+                    value={selectedDesignPreset}
+                    onChange={(e) => {
+                      const nextPreset = e.target.value as DesignModelingPresetId;
+                      setSelectedDesignPreset(nextPreset);
+                      if (stepHasAnyDesignModeling(tables)) {
+                        handleToggleDesignModeling(true, nextPreset);
+                      }
+                    }}
+                    className="rounded border-0 bg-transparent px-1 py-0.5 text-[10px] font-medium text-slate-700 focus:outline-none cursor-pointer"
+                  >
+                    {DESIGN_MODELING_PRESETS.map((preset) => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.shortLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               {lastSyncNote && (
                 <span className="font-mono text-[10px] font-medium text-emerald-700">
                   {lastSyncNote}
@@ -1389,71 +1611,92 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                             resolvedTable.headers.length === 2 &&
                             resolvedTable.headers[0].trim().toLowerCase() === 'rubrique' &&
                             resolvedTable.headers[1].trim().toLowerCase() === 'description';
+                          const useDesign = hasActiveDesignModeling(resolvedTable);
+                          const effectiveHeaderRows = getEffectiveHeaderRows(resolvedTable, useDesign);
+                          const isMultiLevelHeader = effectiveHeaderRows.length > 1;
+                          const { spanMap, hiddenSet } = buildBodyMergeLookup(resolvedTable, useDesign);
 
                           return (
                             <div key={block.id} className="my-3 overflow-x-auto">
                               <table className="w-full border-collapse border border-[#CBD5E1] text-left text-[12px]">
                                 <thead>
-                                  <tr
-                                    className="divide-x font-semibold text-white"
-                                    style={{
-                                      backgroundColor: reportBrandRed,
-                                      borderColor: reportBrandDivider,
-                                    }}
-                                  >
-                                    {resolvedTable.headers.map((header, hIdx) => (
-                                      <th
-                                        key={hIdx}
-                                        style={{ borderColor: reportBrandDivider }}
-                                        className={`px-3 py-2 align-middle ${
-                                          isRubriqueDescTable ? 'text-center' : 'text-left'
-                                        } ${
-                                          isRubriqueDescTable && hIdx === 0
-                                            ? 'w-[28%] min-w-[140px]'
-                                            : ''
-                                        }`}
-                                      >
-                                        {header}
-                                      </th>
-                                    ))}
-                                    {!isLocked && (
-                                      <th
-                                        style={{ borderColor: reportBrandDivider }}
-                                        className="w-[1%] whitespace-nowrap px-1.5 py-1 text-right font-normal"
-                                      >
-                                        <div className="inline-flex items-center gap-0.5">
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              handleInsertRowAt(tIdx, resolvedTable.rows.length)
-                                            }
-                                            title={`Ajouter une ligne dans ${resolvedTable.title}`}
-                                            className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] text-white hover:bg-white/25 cursor-pointer"
-                                          >
-                                            +
-                                          </button>
-                                          <button
-                                            type="button"
-                                            title={`Options de ${resolvedTable.title}`}
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              const rect = e.currentTarget.getBoundingClientRect();
-                                              openRowContextMenu(
-                                                rect.right - 220,
-                                                rect.bottom + 4,
-                                                tIdx,
-                                                Math.max(0, resolvedTable.rows.length - 1),
-                                                0
-                                              );
+                                  {effectiveHeaderRows.map((hRow, hrIdx) => (
+                                    <tr
+                                      key={hrIdx}
+                                      className="divide-x font-semibold text-white"
+                                      style={{
+                                        backgroundColor: reportBrandRed,
+                                        borderColor: reportBrandDivider,
+                                      }}
+                                    >
+                                      {hRow.map((hCell, hcIdx) => {
+                                        const cSpan = hCell.colSpan && hCell.colSpan > 1 ? hCell.colSpan : 1;
+                                        const rSpan = hCell.rowSpan && hCell.rowSpan > 1 ? hCell.rowSpan : 1;
+                                        return (
+                                          <th
+                                            key={`${hrIdx}-${hcIdx}-${hCell.colIndex}`}
+                                            colSpan={cSpan > 1 ? cSpan : undefined}
+                                            rowSpan={rSpan > 1 ? rSpan : undefined}
+                                            style={{
+                                              borderColor: reportBrandDivider,
+                                              borderBottomWidth: '1px',
+                                              borderBottomStyle: 'solid',
+                                              backgroundColor: hCell.bgColor || reportBrandRed,
                                             }}
-                                            className="rounded p-0.5 text-white/90 hover:bg-white/20 cursor-pointer"
+                                            className={`px-2.5 py-2 align-middle ${
+                                              isRubriqueDescTable || isMultiLevelHeader || cSpan > 1 || rSpan > 1
+                                                ? 'text-center'
+                                                : 'text-left'
+                                            } ${
+                                              isRubriqueDescTable && hCell.colIndex === 0
+                                                ? 'w-[28%] min-w-[140px]'
+                                                : ''
+                                            }`}
                                           >
-                                            <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
-                                          </button>
-                                        </div>
-                                      </th>
-                                    )}
-                                  </tr>
+                                            {hCell.label}
+                                          </th>
+                                        );
+                                      })}
+                                      {!isLocked && hrIdx === 0 && (
+                                        <th
+                                          rowSpan={effectiveHeaderRows.length > 1 ? effectiveHeaderRows.length : undefined}
+                                          style={{ borderColor: reportBrandDivider }}
+                                          className="w-[1%] whitespace-nowrap px-1.5 py-1 text-right align-middle font-normal"
+                                        >
+                                          <div className="inline-flex items-center gap-0.5">
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                handleInsertRowAt(tIdx, resolvedTable.rows.length)
+                                              }
+                                              title={`Ajouter une ligne dans ${resolvedTable.title}`}
+                                              className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] text-white hover:bg-white/25 cursor-pointer"
+                                            >
+                                              +
+                                            </button>
+                                            <button
+                                              type="button"
+                                              title={`Options de ${resolvedTable.title}`}
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                const rect = e.currentTarget.getBoundingClientRect();
+                                                openRowContextMenu(
+                                                  rect.right - 220,
+                                                  rect.bottom + 4,
+                                                  tIdx,
+                                                  Math.max(0, resolvedTable.rows.length - 1),
+                                                  0
+                                                );
+                                              }}
+                                              className="rounded p-0.5 text-white/90 hover:bg-white/20 cursor-pointer"
+                                            >
+                                              <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
+                                            </button>
+                                          </div>
+                                        </th>
+                                      )}
+                                    </tr>
+                                  ))}
                                 </thead>
                                 <tbody className="divide-y divide-[#CBD5E1] bg-white text-[#1E293B]">
                                   {resolvedTable.rows.map((row, rIdx) => (
@@ -1466,7 +1709,20 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                                       className="divide-x divide-[#CBD5E1]"
                                     >
                                       {resolvedTable.headers.map((_, cIdx) => {
+                                        const coordKey = `${rIdx}:${cIdx}`;
+                                        if (hiddenSet.has(coordKey)) return null;
+                                        const merge = spanMap.get(coordKey);
+                                        const rSpan = merge && merge.rowSpan > 1 ? merge.rowSpan : 1;
+                                        const cSpan = merge && merge.colSpan > 1 ? merge.colSpan : 1;
+
                                         const cellVal = row[cIdx] ?? '';
+                                        const visualStyle = resolveCellVisualStyle(
+                                          resolvedTable,
+                                          rIdx,
+                                          cIdx,
+                                          cellVal,
+                                          useDesign
+                                        );
                                         const isCellEditing =
                                           editingCell?.tIdx === tIdx &&
                                           editingCell?.rIdx === rIdx &&
@@ -1475,12 +1731,14 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                                         return (
                                           <td
                                             key={cIdx}
+                                            rowSpan={rSpan > 1 ? rSpan : undefined}
+                                            colSpan={cSpan > 1 ? cSpan : undefined}
                                             style={{
                                               backgroundColor: isCellEditing
                                                 ? '#EAF4FF'
-                                                : isRubriqueCol
-                                                ? reportTintColBg
-                                                : '#FFFFFF',
+                                                : visualStyle?.bgColor ||
+                                                  (isRubriqueCol ? reportTintColBg : '#FFFFFF'),
+                                              color: visualStyle?.textColor || undefined,
                                             }}
                                             onContextMenu={(e) => {
                                               e.preventDefault();
@@ -1506,12 +1764,24 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                                                 handleStartEditCell(tIdx, rIdx, cIdx, cellVal);
                                               }
                                             }}
-                                            className={`px-3 py-2 align-top whitespace-pre-line leading-relaxed ${
-                                              isRubriqueCol ? 'font-semibold text-slate-900' : ''
+                                            className={`px-2.5 py-2 whitespace-pre-line leading-relaxed ${
+                                              rSpan > 1 || visualStyle?.bgColor
+                                                ? 'align-middle'
+                                                : 'align-top'
+                                            } ${
+                                              visualStyle?.align === 'center' || rSpan > 1
+                                                ? 'text-center'
+                                                : visualStyle?.align === 'right'
+                                                ? 'text-right'
+                                                : ''
+                                            } ${
+                                              visualStyle?.bold || isRubriqueCol || rSpan > 1
+                                                ? 'font-semibold'
+                                                : ''
                                             } ${editingEnabled && !isLocked ? 'cursor-text' : ''}`}
                                           >
                                             {isCellEditing ? (
-                                              <div className="flex flex-col gap-1">
+                                              <div className="flex flex-col gap-1 text-left">
                                                 <textarea
                                                   rows={Math.min(5, Math.max(2, cellDraft.split('\n').length))}
                                                   autoFocus
@@ -1625,6 +1895,10 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                 table.headers.length === 2 &&
                 table.headers[0].trim().toLowerCase() === 'rubrique' &&
                 table.headers[1].trim().toLowerCase() === 'description';
+              const useDesign = hasActiveDesignModeling(table);
+              const effectiveHeaderRows = getEffectiveHeaderRows(table, useDesign);
+              const isMultiLevelHeader = effectiveHeaderRows.length > 1;
+              const { spanMap, hiddenSet } = buildBodyMergeLookup(table, useDesign);
 
               return (
                 <div
@@ -1634,56 +1908,75 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="wf-table-head-row divide-x text-[12px] font-semibold">
-                          {table.headers.map((header, hIdx) => (
-                            <th
-                              key={hIdx}
-                              className={`px-3.5 py-2.5 text-left align-middle whitespace-nowrap ${
-                                isRubriqueDescTable && hIdx === 0
-                                  ? 'w-[28%] min-w-[140px] max-w-[230px]'
-                                  : ''
-                              }`}
-                            >
-                              {header}
-                            </th>
-                          ))}
-                          <th
-                            title={`${table.title} — Actions`}
-                            className="w-[1%] whitespace-nowrap px-2 py-1.5 text-right font-normal"
+                        {effectiveHeaderRows.map((hRow, hrIdx) => (
+                          <tr
+                            key={hrIdx}
+                            className="wf-table-head-row divide-x border-b border-white/25 text-[12px] font-semibold"
                           >
-                            <div className="inline-flex items-center justify-end gap-1">
-                              {!isLocked && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleInsertRowAt(tIdx, table.rows.length)}
-                                  title={`Ajouter une ligne dans ${table.title}`}
-                                  className="wf-table-head-btn inline-flex items-center gap-0.5 rounded px-1.5 py-1 text-[10px] font-medium transition-colors cursor-pointer"
+                            {hRow.map((hCell, hcIdx) => {
+                              const cSpan = hCell.colSpan && hCell.colSpan > 1 ? hCell.colSpan : 1;
+                              const rSpan = hCell.rowSpan && hCell.rowSpan > 1 ? hCell.rowSpan : 1;
+                              return (
+                                <th
+                                  key={`${hrIdx}-${hcIdx}-${hCell.colIndex}`}
+                                  colSpan={cSpan > 1 ? cSpan : undefined}
+                                  rowSpan={rSpan > 1 ? rSpan : undefined}
+                                  style={hCell.bgColor ? { backgroundColor: hCell.bgColor } : undefined}
+                                  className={`px-3 py-2 align-middle ${
+                                    isMultiLevelHeader || cSpan > 1 || rSpan > 1
+                                      ? 'text-center'
+                                      : 'text-left whitespace-nowrap'
+                                  } ${
+                                    isRubriqueDescTable && hCell.colIndex === 0
+                                      ? 'w-[28%] min-w-[140px] max-w-[230px]'
+                                      : ''
+                                  }`}
                                 >
-                                  <Plus className="h-3 w-3" aria-hidden="true" />
-                                  <span>Ligne</span>
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                title={`${table.title} — Menu contextuel du tableau`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const rect = e.currentTarget.getBoundingClientRect();
-                                  openRowContextMenu(
-                                    rect.right - 220,
-                                    rect.bottom + 4,
-                                    tIdx,
-                                    Math.max(0, table.rows.length - 1),
-                                    0
-                                  );
-                                }}
-                                className="wf-table-head-btn rounded p-1 transition-colors cursor-pointer"
+                                  {hCell.label}
+                                </th>
+                              );
+                            })}
+                            {hrIdx === 0 && (
+                              <th
+                                rowSpan={effectiveHeaderRows.length > 1 ? effectiveHeaderRows.length : undefined}
+                                title={`${table.title} — Actions`}
+                                className="w-[1%] whitespace-nowrap px-2 py-1.5 text-right align-middle font-normal"
                               >
-                                <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
-                            </div>
-                          </th>
-                        </tr>
+                                <div className="inline-flex items-center justify-end gap-1">
+                                  {!isLocked && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleInsertRowAt(tIdx, table.rows.length)}
+                                      title={`Ajouter une ligne dans ${table.title}`}
+                                      className="wf-table-head-btn inline-flex items-center gap-0.5 rounded px-1.5 py-1 text-[10px] font-medium transition-colors cursor-pointer"
+                                    >
+                                      <Plus className="h-3 w-3" aria-hidden="true" />
+                                      <span>Ligne</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    title={`${table.title} — Menu contextuel du tableau`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      const rect = e.currentTarget.getBoundingClientRect();
+                                      openRowContextMenu(
+                                        rect.right - 220,
+                                        rect.bottom + 4,
+                                        tIdx,
+                                        Math.max(0, table.rows.length - 1),
+                                        0
+                                      );
+                                    }}
+                                    className="wf-table-head-btn rounded p-1 transition-colors cursor-pointer"
+                                  >
+                                    <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              </th>
+                            )}
+                          </tr>
+                        ))}
                       </thead>
                       <tbody className="divide-y divide-slate-200 bg-white text-slate-800">
                         {table.rows.map((row, rIdx) => {
@@ -1706,7 +1999,20 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                               }`}
                             >
                               {table.headers.map((header, cIdx) => {
+                                const coordKey = `${rIdx}:${cIdx}`;
+                                if (hiddenSet.has(coordKey)) return null;
+                                const merge = spanMap.get(coordKey);
+                                const rSpan = merge && merge.rowSpan > 1 ? merge.rowSpan : 1;
+                                const cSpan = merge && merge.colSpan > 1 ? merge.colSpan : 1;
+
                                 const cellVal = row[cIdx] ?? '';
+                                const visualStyle = resolveCellVisualStyle(
+                                  table,
+                                  rIdx,
+                                  cIdx,
+                                  cellVal,
+                                  useDesign
+                                );
                                 const isCellEditing =
                                   editingCell?.tIdx === tIdx &&
                                   editingCell?.rIdx === rIdx &&
@@ -1731,6 +2037,16 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                                 return (
                                   <td
                                     key={cIdx}
+                                    rowSpan={rSpan > 1 ? rSpan : undefined}
+                                    colSpan={cSpan > 1 ? cSpan : undefined}
+                                    style={
+                                      visualStyle && !isCellEditing && !isCellSelected
+                                        ? {
+                                            backgroundColor: visualStyle.bgColor,
+                                            color: visualStyle.textColor,
+                                          }
+                                        : undefined
+                                    }
                                     onContextMenu={(e) => {
                                       e.preventDefault();
                                       e.stopPropagation();
@@ -1760,28 +2076,40 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                                         ? 'Clic droit pour copier'
                                         : 'Double-clic pour modifier · Clic droit pour menu contextuel'
                                     }
-                                    className={`px-3.5 py-2.5 align-top whitespace-pre-line leading-relaxed transition-colors ${
-                                      isNumeric ? 'font-mono tabular-nums' : ''
+                                    className={`px-3 py-2.5 whitespace-pre-line leading-relaxed transition-colors ${
+                                      rSpan > 1 || visualStyle?.bgColor
+                                        ? 'align-middle'
+                                        : 'align-top'
                                     } ${
-                                      isRubriqueDescTable && cIdx === 0
+                                      visualStyle?.align === 'center' || rSpan > 1
+                                        ? 'text-center'
+                                        : visualStyle?.align === 'right'
+                                        ? 'text-right'
+                                        : ''
+                                    } ${isNumeric ? 'font-mono tabular-nums' : ''} ${
+                                      visualStyle?.bold || rSpan > 1
+                                        ? 'font-bold'
+                                        : isRubriqueDescTable && cIdx === 0
                                         ? 'font-medium text-slate-700'
                                         : ''
                                     } ${
-                                      isNeg
+                                      !visualStyle?.textColor && isNeg
                                         ? 'font-semibold text-red-700'
-                                        : isPos
+                                        : !visualStyle?.textColor && isPos
                                         ? 'font-semibold text-emerald-700'
                                         : ''
                                     } ${
                                       isCellSelected || isCellEditing
                                         ? 'bg-[#EAF4FF] ring-1 ring-inset ring-sky-500'
-                                        : 'hover:bg-sky-50/75'
+                                        : !visualStyle?.bgColor
+                                        ? 'hover:bg-sky-50/75'
+                                        : ''
                                     } ${
                                       editingEnabled && !isLocked ? 'cursor-text' : ''
                                     }`}
                                   >
                                     {isCellEditing ? (
-                                      <div className="flex flex-col gap-1">
+                                      <div className="flex flex-col gap-1 text-left">
                                         <textarea
                                           rows={Math.min(
                                             5,
@@ -2039,10 +2367,13 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       aria-label="Formats d'import"
                       className="mx-1.5 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
                     >
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                        Standard
+                      </div>
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={triggerDocImportPicker}
+                        onClick={() => triggerDocImportPicker('without-design')}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
@@ -2051,7 +2382,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={triggerReportDocImportPicker}
+                        onClick={() => triggerReportDocImportPicker('without-design')}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
@@ -2060,11 +2391,48 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={triggerExcelImportPicker}
+                        onClick={() => triggerExcelImportPicker('without-design')}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                         <span>Excel (.xlsx / .xls)</span>
+                      </button>
+                      <div className="my-0.5 border-t border-slate-800" />
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                        Avec [Modélisation design]
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          triggerDocImportPicker('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                        <span>Word · Tables + Design</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          triggerReportDocImportPicker('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                        <span>Word · Rapport + Design</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          triggerExcelImportPicker('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <span>Excel + Design (.xlsx)</span>
                       </button>
                     </div>
                   )}
@@ -2097,10 +2465,13 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       aria-label="Formats d'export"
                       className="mx-1.5 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
                     >
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                        Standard
+                      </div>
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={handleExportStepToDoc}
+                        onClick={() => handleExportStepToDoc('without-design')}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
@@ -2109,7 +2480,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={handleExportStepToDocReport}
+                        onClick={() => handleExportStepToDocReport('without-design')}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
@@ -2118,11 +2489,48 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={() => void handleExportStepToExcel()}
+                        onClick={() => void handleExportStepToExcel('without-design')}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                         <span>Excel (.xlsx)</span>
+                      </button>
+                      <div className="my-0.5 border-t border-slate-800" />
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                        Avec [Modélisation design]
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          handleExportStepToDoc('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                        <span>Word · Tables + Design</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          handleExportStepToDocReport('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                        <span>Word · Rapport + Design</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          void handleExportStepToExcel('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <span>Excel + Design (.xlsx)</span>
                       </button>
                     </div>
                   )}
@@ -2169,10 +2577,13 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       aria-label="Formats d'export"
                       className="mx-1.5 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
                     >
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                        Standard
+                      </div>
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={handleExportStepToDoc}
+                        onClick={() => handleExportStepToDoc('without-design')}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
@@ -2181,7 +2592,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={handleExportStepToDocReport}
+                        onClick={() => handleExportStepToDocReport('without-design')}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
@@ -2190,11 +2601,48 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={() => void handleExportStepToExcel()}
+                        onClick={() => void handleExportStepToExcel('without-design')}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                         <span>Excel (.xlsx)</span>
+                      </button>
+                      <div className="my-0.5 border-t border-slate-800" />
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                        Avec [Modélisation design]
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          handleExportStepToDoc('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                        <span>Word · Tables + Design</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          handleExportStepToDocReport('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                        <span>Word · Rapport + Design</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          void handleExportStepToExcel('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <span>Excel + Design (.xlsx)</span>
                       </button>
                     </div>
                   )}

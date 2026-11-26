@@ -4,12 +4,20 @@ import {
   ParsedBaseTable,
 } from '../data/missionStepsFormatData';
 import type { MissionStepDocumentData } from '../types/missionStepDocument';
+import type { DesignModelingPresetId } from '../types/tableDesign';
 import { ClientSessionConfig, WorkflowTreeNode } from '../types/workflow';
 import {
   downloadBlob,
   sanitizeFilenameSegment,
 } from './etatExportEngine';
 import { buildDefaultMissionStepReportDocument } from './missionStepDocumentModel';
+import {
+  buildBodyMergeLookup,
+  getEffectiveHeaderRows,
+  hasActiveDesignModeling,
+  resolveCellVisualStyle,
+  resolveTablesForDesignMode,
+} from './tableDesignModeling';
 import {
   getWorkflowTheme,
   loadSavedWorkflowTheme,
@@ -22,6 +30,8 @@ export interface ExportMissionStepDocReportOptions {
   document?: MissionStepDocumentData | null;
   session: Pick<ClientSessionConfig, 'client' | 'userSignature'>;
   themeId?: WorkflowThemeId;
+  designMode?: 'auto' | 'with-design' | 'without-design';
+  designPreset?: DesignModelingPresetId;
 }
 
 export interface ExportMissionStepDocReportResult {
@@ -62,7 +72,7 @@ function computeColumnWidths(headers: string[], isRubriqueDescTable: boolean): s
     firstNormalized === 'code';
 
   if (hasNarrowIndexCol && count >= 3) {
-    const firstWidth = count >= 6 ? 6 : 8;
+    const firstWidth = count >= 12 ? 4 : count >= 6 ? 5 : 8;
     const restWidth = Math.floor((100 - firstWidth) / (count - 1));
     const remainder = 100 - firstWidth - restWidth * (count - 1);
     return headers.map((_, idx) => {
@@ -77,6 +87,17 @@ function computeColumnWidths(headers: string[], isRubriqueDescTable: boolean): s
   return headers.map((_, idx) => `${idx === count - 1 ? base + rem : base}%`);
 }
 
+function sumSpanWidth(colWidths: string[], startCol: number, span: number): string {
+  if (span <= 1) return colWidths[startCol] || 'auto';
+  let total = 0;
+  for (let i = 0; i < span; i++) {
+    const w = colWidths[startCol + i];
+    if (!w || !w.endsWith('%')) return 'auto';
+    total += Number.parseFloat(w) || 0;
+  }
+  return total > 0 ? `${total}%` : 'auto';
+}
+
 function renderReportTableHtml(
   table: ParsedBaseTable,
   brandRed: string,
@@ -84,33 +105,73 @@ function renderReportTableHtml(
   tintColBg: string
 ): string {
   const headers = table.headers.length > 0 ? table.headers : ['Information'];
+  const useDesign = hasActiveDesignModeling(table);
   const isRubriqueDescTable =
     headers.length === 2 &&
     headers[0].trim().toLowerCase() === 'rubrique' &&
     headers[1].trim().toLowerCase() === 'description';
 
   const colWidths = computeColumnWidths(headers, isRubriqueDescTable);
+  const effectiveHeaderRows = getEffectiveHeaderRows(table, useDesign);
+  const isMultiLevelHeader = effectiveHeaderRows.length > 1;
+  const headerFontSize = headers.length >= 11 ? '8pt' : isMultiLevelHeader ? '8.5pt' : '9.5pt';
+  const bodyFontSize = headers.length >= 11 ? '8pt' : '9.5pt';
+  const padCss = headers.length >= 11 ? '4.5pt 5pt' : '5.5pt 9pt';
 
-  const headerCells = headers
-    .map((h, hIdx) => {
-      const width = colWidths[hIdx] || 'auto';
-      const align = isRubriqueDescTable ? 'center' : 'left';
-      return `<th bgcolor="${brandRed}" width="${width}" style="width:${width}; background-color:${brandRed}; color:#FFFFFF; font-family:'Calibri','Segoe UI',Arial,sans-serif; font-size:9.5pt; font-weight:700; text-align:${align}; vertical-align:middle; padding:6pt 9pt; border:1pt solid ${brandDivider};">${escapeHtml(h)}</th>`;
+  const theadRowsHtml = effectiveHeaderRows
+    .map((hRow) => {
+      const ths = hRow
+        .map((cell) => {
+          const cSpan = cell.colSpan && cell.colSpan > 1 ? cell.colSpan : 1;
+          const rSpan = cell.rowSpan && cell.rowSpan > 1 ? cell.rowSpan : 1;
+          const spanAttrs = `${cSpan > 1 ? ` colspan="${cSpan}"` : ''}${
+            rSpan > 1 ? ` rowspan="${rSpan}"` : ''
+          }`;
+          const width = sumSpanWidth(colWidths, cell.colIndex, cSpan);
+          const cellBg = cell.bgColor || brandRed;
+          const align =
+            isRubriqueDescTable || isMultiLevelHeader || cSpan > 1 || rSpan > 1
+              ? 'center'
+              : 'left';
+          return `<th${spanAttrs} bgcolor="${cellBg}" width="${width}" style="width:${width}; background-color:${cellBg}; color:#FFFFFF; font-family:'Calibri','Segoe UI',Arial,sans-serif; font-size:${headerFontSize}; font-weight:700; text-align:${align}; vertical-align:middle; padding:${padCss}; border:1pt solid ${brandDivider};">${escapeHtml(
+            cell.label
+          )}</th>`;
+        })
+        .join('');
+      return `<tr bgcolor="${brandRed}" style="background-color:${brandRed}; color:#FFFFFF; page-break-inside:avoid;">${ths}</tr>`;
     })
-    .join('');
+    .join('\n    ');
 
   const rows = table.rows.length > 0 ? table.rows : [headers.map(() => '—')];
+  const { spanMap, hiddenSet } = buildBodyMergeLookup(table, useDesign);
+
   const bodyRows = rows
-    .map((row) => {
+    .map((row, rIdx) => {
       const tds = headers
         .map((_, cIdx) => {
+          const key = `${rIdx}:${cIdx}`;
+          if (hiddenSet.has(key)) return '';
+          const merge = spanMap.get(key);
+          const rSpan = merge && merge.rowSpan > 1 ? merge.rowSpan : 1;
+          const cSpan = merge && merge.colSpan > 1 ? merge.colSpan : 1;
+          const spanAttrs = `${rSpan > 1 ? ` rowspan="${rSpan}"` : ''}${
+            cSpan > 1 ? ` colspan="${cSpan}"` : ''
+          }`;
+
           const cellValue = row[cIdx] ?? '';
+          const visualStyle = resolveCellVisualStyle(table, rIdx, cIdx, cellValue, useDesign);
           const isRubriqueCol = isRubriqueDescTable && cIdx === 0;
-          const cellBg = isRubriqueCol ? tintColBg : '#FFFFFF';
-          const fontWeight = isRubriqueCol ? '700' : '400';
-          const color = isRubriqueCol ? '#1E293B' : '#1E293B';
-          const width = colWidths[cIdx] || 'auto';
-          return `<td bgcolor="${cellBg}" width="${width}" style="width:${width}; background-color:${cellBg}; color:${color}; font-family:'Calibri','Segoe UI',Arial,sans-serif; font-size:9.5pt; font-weight:${fontWeight}; line-height:1.4; text-align:left; vertical-align:top; padding:5.5pt 9pt; border:1pt solid #CBD5E1; mso-border-alt:solid #CBD5E1 .5pt;">${formatCellHtml(cellValue)}</td>`;
+          const cellBg = visualStyle?.bgColor || (isRubriqueCol ? tintColBg : '#FFFFFF');
+          const fontWeight = visualStyle?.bold || isRubriqueCol || rSpan > 1 ? '700' : '400';
+          const color = visualStyle?.textColor || '#1E293B';
+          const textAlign =
+            visualStyle?.align || (rSpan > 1 ? 'center' : 'left');
+          const verticalAlign = rSpan > 1 || visualStyle?.bgColor ? 'middle' : 'top';
+          const width = sumSpanWidth(colWidths, cIdx, cSpan);
+
+          return `<td${spanAttrs} bgcolor="${cellBg}" width="${width}" style="width:${width}; background-color:${cellBg}; color:${color}; font-family:'Calibri','Segoe UI',Arial,sans-serif; font-size:${bodyFontSize}; font-weight:${fontWeight}; line-height:1.4; text-align:${textAlign}; vertical-align:${verticalAlign}; padding:${padCss}; border:1pt solid #CBD5E1; mso-border-alt:solid #CBD5E1 .5pt;">${formatCellHtml(
+            cellValue
+          )}</td>`;
         })
         .join('');
       return `<tr style="page-break-inside:avoid;">${tds}</tr>`;
@@ -119,7 +180,7 @@ function renderReportTableHtml(
 
   return `<table cellpadding="0" cellspacing="0" border="1" width="100%" style="width:100%; border-collapse:collapse; margin-top:6pt; margin-bottom:10pt; border-color:#CBD5E1;">
   <thead>
-    <tr bgcolor="${brandRed}" style="background-color:${brandRed}; color:#FFFFFF;">${headerCells}</tr>
+    ${theadRowsHtml}
   </thead>
   <tbody>
     ${bodyRows}
@@ -138,9 +199,10 @@ export function buildMissionStepDocReportHtml({
   document: providedDocument,
   session,
   themeId,
+  designMode = 'auto',
+  designPreset = 'auto',
 }: ExportMissionStepDocReportOptions): string {
   const theme = getWorkflowTheme(themeId ?? loadSavedWorkflowTheme());
-  // Le rapport conserve toujours le branding rouge/crimson sur blanc même si le thème UI est Blanc
   const brandRed = theme.isLight ? '#8B0000' : theme.tableHeadBg;
   const brandDivider = theme.isLight ? '#5C0A0A' : theme.tableHeadDivider;
   const tintColBg =
@@ -152,14 +214,20 @@ export function buildMissionStepDocReportHtml({
       ? '#F6EFEA'
       : '#F5E6EA';
 
-  const normalizedTables = normalizeWorkflowBaseTables(tables);
+  const normalizedTables = resolveTablesForDesignMode(
+    normalizeWorkflowBaseTables(tables),
+    designMode,
+    designPreset
+  );
   const reportDoc =
     providedDocument && providedDocument.blocks.length > 0
       ? providedDocument
       : buildDefaultMissionStepReportDocument(node, normalizedTables, session.client);
 
   const tableById = new Map<string, ParsedBaseTable>();
-  normalizedTables.forEach((t) => tableById.set(t.id, t));
+  normalizedTables.forEach((t) => {
+    if (t.id) tableById.set(t.id, t);
+  });
 
   const formatPayload = buildFormatageDataForNode(node, session.client, '2026');
   const maxCols = normalizedTables.reduce(
@@ -190,7 +258,7 @@ export function buildMissionStepDocReportHtml({
       }
       if (block.type === 'table') {
         const tbl =
-          tableById.get(block.tableId) ??
+          (block.tableId ? tableById.get(block.tableId) : undefined) ??
           (typeof block.tableIndex === 'number'
             ? normalizedTables[block.tableIndex]
             : undefined);
@@ -226,7 +294,7 @@ export function buildMissionStepDocReportHtml({
 <style>
   @page Section1 {
     size: ${pageSizeCss};
-    margin: 2.2cm 2cm 2.2cm 2cm;
+    margin: ${maxCols >= 10 ? '1.5cm 1.2cm 1.5cm 1.2cm' : '2.2cm 2cm 2.2cm 2cm'};
     mso-header-margin: 1cm;
     mso-footer-margin: 1cm;
     mso-header: h1;
@@ -282,7 +350,11 @@ ${renderedBlocks}
 export function exportMissionStepReportToDoc(
   options: ExportMissionStepDocReportOptions
 ): ExportMissionStepDocReportResult {
-  const normalizedTables = normalizeWorkflowBaseTables(options.tables);
+  const normalizedTables = resolveTablesForDesignMode(
+    normalizeWorkflowBaseTables(options.tables),
+    options.designMode ?? 'auto',
+    options.designPreset ?? 'auto'
+  );
   const formatPayload = buildFormatageDataForNode(
     options.node,
     options.session.client,
@@ -296,7 +368,13 @@ export function exportMissionStepReportToDoc(
   const datePart = new Date().toISOString().slice(0, 10);
   const labelPart = sanitizeFilenameSegment(options.node.label);
   const refPart = sanitizeFilenameSegment(formatPayload.reference);
-  const filename = `${labelPart}_Rapport_${refPart}_${datePart}.doc`;
+  const designSuffix =
+    options.designMode === 'with-design'
+      ? '_Design'
+      : options.designMode === 'without-design'
+      ? '_Standard'
+      : '';
+  const filename = `${labelPart}_Rapport${designSuffix}_${refPart}_${datePart}.doc`;
 
   const blob = new Blob(['\ufeff', html], {
     type: 'application/msword;charset=utf-8',

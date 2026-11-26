@@ -45,6 +45,7 @@ import {
   MessageSquareWarning,
   MoreVertical,
   Move,
+  MoveHorizontal,
   Palette,
   Pencil,
   PenLine,
@@ -554,8 +555,50 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const [showStepImportSubmenu, setShowStepImportSubmenu] = useState(false);
   const [showStepExportSubmenu, setShowStepExportSubmenu] = useState(false);
   const [isImportingStepDoc, setIsImportingStepDoc] = useState(false);
+  const [treePaneWidthPx, setTreePaneWidthPx] = useState<number>(() => {
+    if (typeof window === 'undefined') return 380;
+    try {
+      const saved = Number.parseInt(
+        window.localStorage.getItem('eaudit_treeview_pane_width_v1') || '',
+        10
+      );
+      if (Number.isFinite(saved) && saved >= 240 && saved <= 860) return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 380;
+  });
+  const [drawerSplitMaxWidthPx, setDrawerSplitMaxWidthPx] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const saved = Number.parseInt(
+        window.localStorage.getItem('eaudit_drawer_split_width_v1') || '',
+        10
+      );
+      if (Number.isFinite(saved) && saved >= 680 && saved <= 2400) return saved;
+    } catch {
+      // ignore
+    }
+    return null;
+  });
+  const [drawerSingleMaxWidthPx, setDrawerSingleMaxWidthPx] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const saved = Number.parseInt(
+        window.localStorage.getItem('eaudit_drawer_single_width_v1') || '',
+        10
+      );
+      if (Number.isFinite(saved) && saved >= 380 && saved <= 1800) return saved;
+    } catch {
+      // ignore
+    }
+    return null;
+  });
+  const [isResizingSplit, setIsResizingSplit] = useState(false);
+  const [isResizingDrawer, setIsResizingDrawer] = useState(false);
   const activeWorkflowTheme = getWorkflowTheme(workflowThemeId);
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const importDirInputRef = useRef<HTMLInputElement | null>(null);
   const importTargetIdRef = useRef<string | null>(null);
@@ -563,6 +606,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const stepReportDocInputRef = useRef<HTMLInputElement | null>(null);
   const stepExcelInputRef = useRef<HTMLInputElement | null>(null);
   const stepDocTargetNodeRef = useRef<WorkflowTreeNode | null>(null);
+  const stepDocTargetOptionsRef = useRef<{
+    designMode: 'auto' | 'with-design' | 'without-design';
+  }>({ designMode: 'auto' });
 
   const openedRecoInfoNode = useMemo(
     () => (openedRecoInfoId ? findNodeById(trees, openedRecoInfoId) : null),
@@ -599,6 +645,17 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     [trees]
   );
 
+  const hasLeftDetailPane = Boolean(
+    openedWordDoc ||
+      integratedDataDoc ||
+      integratedCollectionDoc ||
+      (openedRecoInfoNode && openedRecoInfoRecord) ||
+      (openedRiskInfoNode && openedRiskInfoRecord) ||
+      openedAuditPlanState ||
+      openedExportEtat ||
+      openedMissionStepNode
+  );
+
   const isMissionStepTopMode = Boolean(
     openedMissionStepNode &&
       !openedWordDoc &&
@@ -609,6 +666,98 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
       !openedAuditPlanState &&
       !openedExportEtat
   );
+
+  const handleStartSplitResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !splitContainerRef.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const containerRect = splitContainerRef.current.getBoundingClientRect();
+    setIsResizingSplit(true);
+    document.body.style.cursor = 'ew-resize';
+    document.body.style.userSelect = 'none';
+
+    let latestWidth = treePaneWidthPx;
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const minTreeWidth = 240;
+      const minLeftWidth = 340;
+      const maxTreeWidth = Math.max(
+        minTreeWidth,
+        Math.min(860, Math.round(containerRect.width - minLeftWidth))
+      );
+      const raw = Math.round(containerRect.right - moveEvent.clientX);
+      latestWidth = Math.max(minTreeWidth, Math.min(maxTreeWidth, raw));
+      setTreePaneWidthPx(latestWidth);
+    };
+
+    const handlePointerUp = () => {
+      setIsResizingSplit(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+      try {
+        window.localStorage.setItem('eaudit_treeview_pane_width_v1', String(latestWidth));
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+  };
+
+  const handleStartDrawerResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const splitActive = hasLeftDetailPane;
+    setIsResizingDrawer(true);
+    document.body.style.cursor = 'ew-resize';
+    document.body.style.userSelect = 'none';
+
+    let latestWidth = splitActive
+      ? drawerSplitMaxWidthPx ?? 1440
+      : drawerSingleMaxWidthPx ?? 780;
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const vw = window.innerWidth;
+      const minW = splitActive ? 680 : 380;
+      const maxW = Math.max(minW, vw);
+      const raw = Math.round(vw - moveEvent.clientX);
+      latestWidth = Math.max(minW, Math.min(maxW, raw));
+      if (splitActive) {
+        setDrawerSplitMaxWidthPx(latestWidth);
+      } else {
+        setDrawerSingleMaxWidthPx(latestWidth);
+      }
+    };
+
+    const handlePointerUp = () => {
+      setIsResizingDrawer(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+      try {
+        window.localStorage.setItem(
+          splitActive ? 'eaudit_drawer_split_width_v1' : 'eaudit_drawer_single_width_v1',
+          String(latestWidth)
+        );
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+  };
 
   useEffect(() => {
     if (openedWordDoc || integratedDataDoc || integratedCollectionDoc) {
@@ -645,27 +794,39 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     onJumpToNode(targetNode.id);
   };
 
-  const triggerStepDocImportFromMenu = (targetNode: WorkflowTreeNode) => {
+  const triggerStepDocImportFromMenu = (
+    targetNode: WorkflowTreeNode,
+    designMode: 'auto' | 'with-design' | 'without-design' = 'without-design'
+  ) => {
     if (isNodeLockedOrWithinLockedAncestor(trees, targetNode.id) || targetNode.locked) {
       return;
     }
     stepDocTargetNodeRef.current = targetNode;
+    stepDocTargetOptionsRef.current = { designMode };
     stepDocInputRef.current?.click();
   };
 
-  const triggerStepReportDocImportFromMenu = (targetNode: WorkflowTreeNode) => {
+  const triggerStepReportDocImportFromMenu = (
+    targetNode: WorkflowTreeNode,
+    designMode: 'auto' | 'with-design' | 'without-design' = 'without-design'
+  ) => {
     if (isNodeLockedOrWithinLockedAncestor(trees, targetNode.id) || targetNode.locked) {
       return;
     }
     stepDocTargetNodeRef.current = targetNode;
+    stepDocTargetOptionsRef.current = { designMode };
     stepReportDocInputRef.current?.click();
   };
 
-  const triggerStepExcelImportFromMenu = (targetNode: WorkflowTreeNode) => {
+  const triggerStepExcelImportFromMenu = (
+    targetNode: WorkflowTreeNode,
+    designMode: 'auto' | 'with-design' | 'without-design' = 'without-design'
+  ) => {
     if (isNodeLockedOrWithinLockedAncestor(trees, targetNode.id) || targetNode.locked) {
       return;
     }
     stepDocTargetNodeRef.current = targetNode;
+    stepDocTargetOptionsRef.current = { designMode };
     stepExcelInputRef.current?.click();
   };
 
@@ -674,6 +835,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   ) => {
     const file = e.target.files?.[0];
     const targetNode = stepDocTargetNodeRef.current;
+    const importOpts = stepDocTargetOptionsRef.current;
     e.target.value = '';
     if (!file || !targetNode) return;
     if (isNodeLockedOrWithinLockedAncestor(trees, targetNode.id) || targetNode.locked) {
@@ -685,14 +847,17 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         file,
         targetNode,
         session.client,
-        'user_admin_oha'
+        'user_admin_oha',
+        importOpts
       );
       const updatedNode: WorkflowTreeNode = {
         ...targetNode,
         sqliteHasData: true,
       };
+      const modeTag =
+        importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       onSqliteSynced?.(
-        `Étape « ${targetNode.label} » importée depuis « ${file.name} » (${result.tables.length} table(s)) et sauvegardée dans SQLite`,
+        `Étape « ${targetNode.label} » importée depuis « ${file.name} » (${result.tables.length} table(s)${modeTag}) et sauvegardée dans SQLite`,
         updatedNode,
         result.tables
       );
@@ -713,6 +878,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   ) => {
     const file = e.target.files?.[0];
     const targetNode = stepDocTargetNodeRef.current;
+    const importOpts = stepDocTargetOptionsRef.current;
     e.target.value = '';
     if (!file || !targetNode) return;
     if (isNodeLockedOrWithinLockedAncestor(trees, targetNode.id) || targetNode.locked) {
@@ -724,14 +890,17 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         file,
         targetNode,
         session.client,
-        'user_admin_oha'
+        'user_admin_oha',
+        importOpts
       );
       const updatedNode: WorkflowTreeNode = {
         ...targetNode,
         sqliteHasData: true,
       };
+      const modeTag =
+        importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       onSqliteSynced?.(
-        `Étape « ${targetNode.label} » importée depuis Excel « ${file.name} » (${result.tables.length} table(s)) et sauvegardée dans SQLite`,
+        `Étape « ${targetNode.label} » importée depuis Excel « ${file.name} » (${result.tables.length} table(s)${modeTag}) et sauvegardée dans SQLite`,
         updatedNode,
         result.tables
       );
@@ -752,6 +921,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   ) => {
     const file = e.target.files?.[0];
     const targetNode = stepDocTargetNodeRef.current;
+    const importOpts = stepDocTargetOptionsRef.current;
     e.target.value = '';
     if (!file || !targetNode) return;
     if (isNodeLockedOrWithinLockedAncestor(trees, targetNode.id) || targetNode.locked) {
@@ -763,14 +933,17 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         file,
         targetNode,
         session.client,
-        'user_admin_oha'
+        'user_admin_oha',
+        importOpts
       );
       const updatedNode: WorkflowTreeNode = {
         ...targetNode,
         sqliteHasData: true,
       };
+      const modeTag =
+        importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       onSqliteSynced?.(
-        `Rapport Word « ${targetNode.label} » importé depuis « ${file.name} » (${result.document?.blocks.length ?? 0} bloc(s), ${result.tables.length} table(s)) et sauvegardé dans SQLite`,
+        `Rapport Word « ${targetNode.label} » importé depuis « ${file.name} » (${result.document?.blocks.length ?? 0} bloc(s), ${result.tables.length} table(s)${modeTag}) et sauvegardé dans SQLite`,
         updatedNode,
         result.tables
       );
@@ -786,7 +959,10 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     }
   };
 
-  const handleExportStepDocFromMenu = (targetNode: WorkflowTreeNode) => {
+  const handleExportStepDocFromMenu = (
+    targetNode: WorkflowTreeNode,
+    designMode: 'auto' | 'with-design' | 'without-design' = 'auto'
+  ) => {
     try {
       const db = loadEAuditSqliteDb(session);
       const { tables } = getStepTablesFromSqlite(db, targetNode, session.client);
@@ -794,6 +970,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         node: targetNode,
         tables,
         session,
+        designMode,
       });
       onSqliteSynced?.(
         `Étape « ${targetNode.label} » exportée en .doc (${res.filename} · ${res.tableCount} table(s))`
@@ -807,7 +984,10 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     }
   };
 
-  const handleExportStepDocReportFromMenu = (targetNode: WorkflowTreeNode) => {
+  const handleExportStepDocReportFromMenu = (
+    targetNode: WorkflowTreeNode,
+    designMode: 'auto' | 'with-design' | 'without-design' = 'auto'
+  ) => {
     try {
       const db = loadEAuditSqliteDb(session);
       const { tables } = getStepTablesFromSqlite(db, targetNode, session.client);
@@ -817,6 +997,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         tables,
         document: documentData,
         session,
+        designMode,
       });
       onSqliteSynced?.(
         `Rapport Word « ${targetNode.label} » exporté (${res.filename} · ${res.tableCount} table(s))`
@@ -830,7 +1011,10 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     }
   };
 
-  const handleExportStepExcelFromMenu = async (targetNode: WorkflowTreeNode) => {
+  const handleExportStepExcelFromMenu = async (
+    targetNode: WorkflowTreeNode,
+    designMode: 'auto' | 'with-design' | 'without-design' = 'auto'
+  ) => {
     try {
       const db = loadEAuditSqliteDb(session);
       const { tables } = getStepTablesFromSqlite(db, targetNode, session.client);
@@ -838,6 +1022,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         node: targetNode,
         tables,
         session,
+        designMode,
       });
       onSqliteSynced?.(
         `Étape « ${targetNode.label} » exportée en Excel (${res.filename} · ${res.tableCount} table(s))`
@@ -1850,19 +2035,59 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         id="dossier-mission-panel"
         aria-label="Menu coulissant — Workflows documentaires"
         aria-hidden={!isOpen}
-        className={`wf-sliding-aside fixed top-0 right-0 z-50 flex h-full w-full flex-col border-l shadow-2xl transition-[transform,max-width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          openedWordDoc ||
-          integratedDataDoc ||
-          integratedCollectionDoc ||
-          (openedRecoInfoNode && openedRecoInfoRecord) ||
-          (openedRiskInfoNode && openedRiskInfoRecord) ||
-          openedAuditPlanState ||
-          openedExportEtat ||
-          openedMissionStepNode
-            ? 'max-w-[1440px]'
-            : 'max-w-[780px]'
+        style={
+          {
+            '--wf-drawer-max-w': `${
+              hasLeftDetailPane
+                ? drawerSplitMaxWidthPx ?? 1440
+                : drawerSingleMaxWidthPx ?? 780
+            }px`,
+          } as React.CSSProperties
+        }
+        className={`wf-sliding-aside fixed top-0 right-0 z-50 flex h-full w-full max-w-[var(--wf-drawer-max-w)] flex-col border-l shadow-2xl ${
+          isResizingDrawer
+            ? 'transition-none'
+            : 'transition-[transform,max-width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]'
         } ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
       >
+        {/* Poignée de redimensionnement manuelle sur la bordure gauche du panneau */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Élargir ou rétrécir le panneau workflows"
+          title="Glisser vers la gauche ou la droite pour élargir/rétrécir le panneau (double-clic pour réinitialiser)"
+          onPointerDown={handleStartDrawerResize}
+          onDoubleClick={() => {
+            if (hasLeftDetailPane) {
+              setDrawerSplitMaxWidthPx(null);
+              try {
+                window.localStorage.removeItem('eaudit_drawer_split_width_v1');
+              } catch {
+                // ignore
+              }
+            } else {
+              setDrawerSingleMaxWidthPx(null);
+              try {
+                window.localStorage.removeItem('eaudit_drawer_single_width_v1');
+              } catch {
+                // ignore
+              }
+            }
+          }}
+          className={`hidden md:flex absolute inset-y-0 left-0 z-40 w-2 -translate-x-1/2 cursor-ew-resize select-none items-center justify-center group ${
+            isResizingDrawer ? 'bg-sky-500/35' : 'hover:bg-sky-500/20'
+          }`}
+        >
+          <div
+            className={`flex h-10 w-4 items-center justify-center rounded-full border shadow transition-opacity ${
+              isResizingDrawer
+                ? 'opacity-100 border-sky-400 bg-sky-600 text-white'
+                : 'opacity-0 group-hover:opacity-100 border-slate-500 bg-slate-800 text-slate-200'
+            }`}
+          >
+            <MoveHorizontal className="h-3 w-3" aria-hidden="true" />
+          </div>
+        </div>
         {/* Header identité & accès API — masqué quand une étape de mission occupe toute la partie haute */}
         {!isMissionStepTopMode && (
         <div className="wf-theme-chrome relative flex items-center justify-between gap-4 border-b border-slate-800 px-5 py-3.5">
@@ -2696,8 +2921,11 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
           />
         )}
 
-        {/* Zone principale : Document Word / Data (large fenêtre) + Arborescence */}
-        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {/* Zone principale : Document Word / Data (large fenêtre) + séparateur redimensionnable + Arborescence */}
+        <div
+          ref={splitContainerRef}
+          className="flex min-h-0 flex-1 flex-col lg:flex-row"
+        >
           {/* Simulation d'un document source ouvert à gauche (Word / Excel / PDF · Type 4) */}
           {openedWordDoc && (() => {
             const lowerName = openedWordDoc.label.toLowerCase();
@@ -3100,18 +3328,84 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
               />
             )}
 
+          {/* Ligne de séparation interactive avec flèche de redimensionnement manuelle */}
+          {hasLeftDetailPane && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Redimensionner la fenêtre des étapes de mission et le menu TreeView"
+              aria-valuemin={240}
+              aria-valuemax={860}
+              aria-valuenow={treePaneWidthPx}
+              tabIndex={0}
+              title="Glisser vers la gauche ou la droite pour élargir/rétrécir la fenêtre des étapes ou le menu TreeView (double-clic pour réinitialiser)"
+              onPointerDown={handleStartSplitResize}
+              onDoubleClick={() => {
+                setTreePaneWidthPx(380);
+                try {
+                  window.localStorage.setItem('eaudit_treeview_pane_width_v1', '380');
+                } catch {
+                  // ignore
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault();
+                  setTreePaneWidthPx((w) => {
+                    const next = Math.min(860, w + 24);
+                    try {
+                      window.localStorage.setItem('eaudit_treeview_pane_width_v1', String(next));
+                    } catch {
+                      // ignore
+                    }
+                    return next;
+                  });
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  setTreePaneWidthPx((w) => {
+                    const next = Math.max(240, w - 24);
+                    try {
+                      window.localStorage.setItem('eaudit_treeview_pane_width_v1', String(next));
+                    } catch {
+                      // ignore
+                    }
+                    return next;
+                  });
+                }
+              }}
+              className={`hidden lg:flex relative z-30 w-2.5 shrink-0 select-none items-center justify-center cursor-ew-resize group transition-colors ${
+                isResizingSplit
+                  ? 'bg-sky-500/35'
+                  : 'bg-slate-800/90 hover:bg-sky-500/25'
+              }`}
+            >
+              <div
+                className={`h-full w-[1.5px] transition-colors ${
+                  isResizingSplit ? 'bg-sky-400' : 'bg-slate-600/80 group-hover:bg-sky-400'
+                }`}
+              />
+              <div
+                className={`absolute flex h-12 w-5 items-center justify-center rounded-full border shadow-lg transition-all ${
+                  isResizingSplit
+                    ? 'scale-105 border-sky-300 bg-sky-600 text-white'
+                    : 'border-slate-500/90 bg-slate-800 text-slate-100 group-hover:border-sky-400 group-hover:bg-sky-600 group-hover:text-white'
+                }`}
+              >
+                <MoveHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              </div>
+            </div>
+          )}
+
           {/* Arborescence Workflow & Team Workflow + Inspecteur contextuel */}
           <div
+            style={
+              hasLeftDetailPane
+                ? ({ '--wf-tree-width': `${treePaneWidthPx}px` } as React.CSSProperties)
+                : undefined
+            }
             className={`wf-theme-chrome relative flex min-h-0 flex-col overflow-hidden ${
-              openedWordDoc ||
-              integratedDataDoc ||
-              integratedCollectionDoc ||
-              (openedRecoInfoNode && openedRecoInfoRecord) ||
-              (openedRiskInfoNode && openedRiskInfoRecord) ||
-              openedAuditPlanState ||
-              openedExportEtat ||
-              openedMissionStepNode
-                ? 'min-h-[180px] shrink-0 lg:w-[360px] xl:w-[390px] lg:flex-none'
+              hasLeftDetailPane
+                ? 'min-h-[180px] w-full shrink-0 lg:w-[var(--wf-tree-width)] lg:flex-none'
                 : 'flex-1'
             }`}
           >
@@ -4443,12 +4737,15 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                               aria-label="Sous-menu format import étape de mission"
                               className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
                             >
+                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                Standard
+                              </div>
                               <button
                                 type="button"
                                 role="menuitem"
                                 disabled={nodeEffectivelyLocked || isImportingStepDoc}
                                 onClick={() => {
-                                  triggerStepDocImportFromMenu(ctxNode);
+                                  triggerStepDocImportFromMenu(ctxNode, 'without-design');
                                   setContextMenu(null);
                                 }}
                                 className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
@@ -4461,7 +4758,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 role="menuitem"
                                 disabled={nodeEffectivelyLocked || isImportingStepDoc}
                                 onClick={() => {
-                                  triggerStepReportDocImportFromMenu(ctxNode);
+                                  triggerStepReportDocImportFromMenu(ctxNode, 'without-design');
                                   setContextMenu(null);
                                 }}
                                 className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
@@ -4474,13 +4771,56 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 role="menuitem"
                                 disabled={nodeEffectivelyLocked || isImportingStepDoc}
                                 onClick={() => {
-                                  triggerStepExcelImportFromMenu(ctxNode);
+                                  triggerStepExcelImportFromMenu(ctxNode, 'without-design');
                                   setContextMenu(null);
                                 }}
                                 className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
                               >
                                 <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                                 <span>Excel (.xlsx / .xls)</span>
+                              </button>
+                              <div className="my-0.5 border-t border-slate-800" />
+                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                                Avec [Modélisation design]
+                              </div>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                onClick={() => {
+                                  triggerStepDocImportFromMenu(ctxNode, 'with-design');
+                                  setContextMenu(null);
+                                }}
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                                <span>Word · Tables + Design</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                onClick={() => {
+                                  triggerStepReportDocImportFromMenu(ctxNode, 'with-design');
+                                  setContextMenu(null);
+                                }}
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                                <span>Word · Rapport + Design</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                onClick={() => {
+                                  triggerStepExcelImportFromMenu(ctxNode, 'with-design');
+                                  setContextMenu(null);
+                                }}
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                                <span>Excel + Design (.xlsx)</span>
                               </button>
                             </div>
                           )}
@@ -4515,11 +4855,14 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                               aria-label="Sous-menu format export étape de mission"
                               className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
                             >
+                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                Standard
+                              </div>
                               <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => {
-                                  handleExportStepDocFromMenu(ctxNode);
+                                  handleExportStepDocFromMenu(ctxNode, 'without-design');
                                   setContextMenu(null);
                                 }}
                                 className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
@@ -4531,7 +4874,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 type="button"
                                 role="menuitem"
                                 onClick={() => {
-                                  handleExportStepDocReportFromMenu(ctxNode);
+                                  handleExportStepDocReportFromMenu(ctxNode, 'without-design');
                                   setContextMenu(null);
                                 }}
                                 className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
@@ -4543,13 +4886,53 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 type="button"
                                 role="menuitem"
                                 onClick={() => {
-                                  void handleExportStepExcelFromMenu(ctxNode);
+                                  void handleExportStepExcelFromMenu(ctxNode, 'without-design');
                                   setContextMenu(null);
                                 }}
                                 className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
                               >
                                 <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                                 <span>Excel (.xlsx)</span>
+                              </button>
+                              <div className="my-0.5 border-t border-slate-800" />
+                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                                Avec [Modélisation design]
+                              </div>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  handleExportStepDocFromMenu(ctxNode, 'with-design');
+                                  setContextMenu(null);
+                                }}
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                                <span>Word · Tables + Design</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  handleExportStepDocReportFromMenu(ctxNode, 'with-design');
+                                  setContextMenu(null);
+                                }}
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                                <span>Word · Rapport + Design</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  void handleExportStepExcelFromMenu(ctxNode, 'with-design');
+                                  setContextMenu(null);
+                                }}
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                                <span>Excel + Design (.xlsx)</span>
                               </button>
                             </div>
                           )}

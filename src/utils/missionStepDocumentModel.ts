@@ -136,7 +136,9 @@ export function syncDocumentWithTables(
   tables: ParsedBaseTable[]
 ): MissionStepDocumentData {
   const byId = new Map<string, number>();
-  tables.forEach((t, idx) => byId.set(t.id, idx));
+  tables.forEach((t, idx) => {
+    if (t.id) byId.set(t.id, idx);
+  });
 
   const seenIndices = new Set<number>();
   const nextBlocks: MissionStepDocBlock[] = [];
@@ -146,7 +148,7 @@ export function syncDocumentWithTables(
       nextBlocks.push(block);
       continue;
     }
-    let resolvedIdx = byId.get(block.tableId);
+    let resolvedIdx = block.tableId ? byId.get(block.tableId) : undefined;
     if (
       resolvedIdx === undefined &&
       typeof block.tableIndex === 'number' &&
@@ -195,6 +197,9 @@ function estimateBlockHeight(
     const lines = Math.max(1, Math.ceil((block.text?.length || 40) / 86));
     return lines * 21 + 14;
   }
+  const headerLevels = resolvedTable?.headerRows?.length
+    ? Math.max(1, resolvedTable.headerRows.length)
+    : 1;
   const rowsCount = resolvedTable ? Math.max(1, resolvedTable.rows.length) : 2;
   const approxTextLines = resolvedTable
     ? resolvedTable.rows.reduce((sum, row) => {
@@ -202,7 +207,7 @@ function estimateBlockHeight(
         return sum + Math.max(1, Math.ceil(longest / 46));
       }, 0)
     : rowsCount;
-  return 44 + approxTextLines * 24 + rowsCount * 10 + 24;
+  return 24 + headerLevels * 26 + approxTextLines * 24 + rowsCount * 10 + 24;
 }
 
 /**
@@ -215,7 +220,9 @@ export function paginateMissionStepDocument(
 ): PaginatedDocumentPage[] {
   const MAX_PAGE_HEIGHT = 780;
   const byId = new Map<string, { table: ParsedBaseTable; index: number }>();
-  tables.forEach((t, idx) => byId.set(t.id, { table: t, index: idx }));
+  tables.forEach((t, idx) => {
+    if (t.id) byId.set(t.id, { table: t, index: idx });
+  });
 
   const rawPages: RenderedDocumentPageItem[][] = [];
   let currentItems: RenderedDocumentPageItem[] = [];
@@ -241,7 +248,7 @@ export function paginateMissionStepDocument(
     let resolvedTable: ParsedBaseTable | undefined;
     let resolvedTableIndex: number | undefined;
     if (block.type === 'table') {
-      const hit = byId.get(block.tableId);
+      const hit = block.tableId ? byId.get(block.tableId) : undefined;
       if (hit) {
         resolvedTable = hit.table;
         resolvedTableIndex = hit.index;
@@ -263,7 +270,9 @@ export function paginateMissionStepDocument(
       const nextBlock = blocks[i + 1];
       if (nextBlock.type !== 'page-break') {
         const nextHit =
-          nextBlock.type === 'table' ? byId.get(nextBlock.tableId) : undefined;
+          nextBlock.type === 'table' && nextBlock.tableId
+            ? byId.get(nextBlock.tableId)
+            : undefined;
         neededWithFollower += Math.min(180, estimateBlockHeight(nextBlock, nextHit?.table));
       }
     }

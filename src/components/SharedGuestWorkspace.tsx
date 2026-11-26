@@ -21,6 +21,7 @@ import {
   Layers,
   Lock,
   MoreVertical,
+  MoveHorizontal,
   PanelRight,
   Pencil,
   RefreshCw,
@@ -192,6 +193,20 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   const [guestStepInitialViewMode, setGuestStepInitialViewMode] = useState<
     'tables' | 'document' | undefined
   >(undefined);
+  const [guestTreeWidthPx, setGuestTreeWidthPx] = useState<number>(() => {
+    if (typeof window === 'undefined') return 420;
+    try {
+      const saved = Number.parseInt(
+        window.localStorage.getItem('eaudit_guest_treeview_width_v1') || '',
+        10
+      );
+      if (Number.isFinite(saved) && saved >= 240 && saved <= 860) return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 420;
+  });
+  const [isResizingGuestSplit, setIsResizingGuestSplit] = useState(false);
   const [recoContextMenu, setRecoContextMenu] = useState<{
     x: number;
     y: number;
@@ -201,12 +216,16 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
 
   const mutationSeqRef = useRef(0);
   const isPatchingRef = useRef(false);
+  const guestSplitContainerRef = useRef<HTMLDivElement | null>(null);
   const fileUploadInputRef = useRef<HTMLInputElement | null>(null);
   const importTargetIdRef = useRef<string | null>(null);
   const stepDocUploadInputRef = useRef<HTMLInputElement | null>(null);
   const stepReportDocUploadInputRef = useRef<HTMLInputElement | null>(null);
   const stepExcelUploadInputRef = useRef<HTMLInputElement | null>(null);
   const stepDocTargetNodeRef = useRef<WorkflowTreeNode | null>(null);
+  const stepImportOptionsRef = useRef<{
+    designMode: 'auto' | 'with-design' | 'without-design';
+  }>({ designMode: 'auto' });
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
   const recoContextMenuRef = useRef<HTMLDivElement | null>(null);
   const knownFolderIdsRef = useRef<Set<string>>(new Set());
@@ -509,6 +528,49 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     window.setTimeout(() => setSyncMessage(null), 3400);
   };
 
+  const handleStartGuestSplitResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !guestSplitContainerRef.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const containerRect = guestSplitContainerRef.current.getBoundingClientRect();
+    setIsResizingGuestSplit(true);
+    document.body.style.cursor = 'ew-resize';
+    document.body.style.userSelect = 'none';
+
+    let latestWidth = guestTreeWidthPx;
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const minTreeWidth = 240;
+      const minLeftWidth = 340;
+      const maxTreeWidth = Math.max(
+        minTreeWidth,
+        Math.min(860, Math.round(containerRect.width - minLeftWidth))
+      );
+      const raw = Math.round(containerRect.right - moveEvent.clientX);
+      latestWidth = Math.max(minTreeWidth, Math.min(maxTreeWidth, raw));
+      setGuestTreeWidthPx(latestWidth);
+    };
+
+    const handlePointerUp = () => {
+      setIsResizingGuestSplit(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+      try {
+        window.localStorage.setItem('eaudit_guest_treeview_width_v1', String(latestWidth));
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+  };
+
   const handleGuestStepTablesChange = async (
     targetNode: WorkflowTreeNode,
     nextTables: ParsedBaseTable[],
@@ -557,6 +619,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   ) => {
     const file = e.target.files?.[0];
     const targetNode = stepDocTargetNodeRef.current;
+    const importOpts = stepImportOptionsRef.current;
     e.target.value = '';
     if (!file || !targetNode || !room || !room.allowEdit) return;
     const actor = guestActor.trim() || 'Collaborateur invité';
@@ -565,12 +628,15 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
         file,
         targetNode,
         room.clientName,
-        actor
+        actor,
+        importOpts
       );
+      const modeTag =
+        importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       await handleGuestStepTablesChange(
         targetNode,
         result.tables,
-        `Import .doc (${file.name} · ${result.tables.length} tables)`
+        `Import .doc (${file.name} · ${result.tables.length} tables${modeTag})`
       );
       setSelectedNodeId(targetNode.id);
     } catch (err) {
@@ -587,6 +653,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   ) => {
     const file = e.target.files?.[0];
     const targetNode = stepDocTargetNodeRef.current;
+    const importOpts = stepImportOptionsRef.current;
     e.target.value = '';
     if (!file || !targetNode || !room || !room.allowEdit) return;
     const actor = guestActor.trim() || 'Collaborateur invité';
@@ -595,12 +662,15 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
         file,
         targetNode,
         room.clientName,
-        actor
+        actor,
+        importOpts
       );
+      const modeTag =
+        importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       await handleGuestStepTablesChange(
         targetNode,
         result.tables,
-        `Import Excel (${file.name} · ${result.tables.length} tables)`
+        `Import Excel (${file.name} · ${result.tables.length} tables${modeTag})`
       );
       setSelectedNodeId(targetNode.id);
     } catch (err) {
@@ -617,6 +687,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   ) => {
     const file = e.target.files?.[0];
     const targetNode = stepDocTargetNodeRef.current;
+    const importOpts = stepImportOptionsRef.current;
     e.target.value = '';
     if (!file || !targetNode || !room || !room.allowEdit) return;
     const actor = guestActor.trim() || 'Collaborateur invité';
@@ -625,13 +696,16 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
         file,
         targetNode,
         room.clientName,
-        actor
+        actor,
+        importOpts
       );
+      const modeTag =
+        importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       setGuestStepInitialViewMode('document');
       await handleGuestStepTablesChange(
         targetNode,
         result.tables,
-        `Import Rapport Word (${file.name} · ${result.tables.length} tables)`
+        `Import Rapport Word (${file.name} · ${result.tables.length} tables${modeTag})`
       );
       setSelectedNodeId(targetNode.id);
     } catch (err) {
@@ -643,7 +717,10 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     }
   };
 
-  const handleExportGuestStepToDoc = (targetNode: WorkflowTreeNode) => {
+  const handleExportGuestStepToDoc = (
+    targetNode: WorkflowTreeNode,
+    designMode: 'auto' | 'with-design' | 'without-design' = 'auto'
+  ) => {
     if (!room) return;
     try {
       const explicitTables = room.tablesByNodeId?.[targetNode.id];
@@ -660,6 +737,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
         node: targetNode,
         tables,
         session: guestSession,
+        designMode,
       });
       showToast(`Export .doc généré : ${res.filename}`);
     } catch (err) {
@@ -671,7 +749,10 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     }
   };
 
-  const handleExportGuestStepToDocReport = (targetNode: WorkflowTreeNode) => {
+  const handleExportGuestStepToDocReport = (
+    targetNode: WorkflowTreeNode,
+    designMode: 'auto' | 'with-design' | 'without-design' = 'auto'
+  ) => {
     if (!room) return;
     try {
       const db = loadEAuditSqliteDb(guestSession);
@@ -687,6 +768,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
         tables,
         document: documentData,
         session: guestSession,
+        designMode,
       });
       showToast(`Export Rapport .doc généré : ${res.filename}`);
     } catch (err) {
@@ -698,7 +780,10 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     }
   };
 
-  const handleExportGuestStepToExcel = async (targetNode: WorkflowTreeNode) => {
+  const handleExportGuestStepToExcel = async (
+    targetNode: WorkflowTreeNode,
+    designMode: 'auto' | 'with-design' | 'without-design' = 'auto'
+  ) => {
     if (!room) return;
     try {
       const explicitTables = room.tablesByNodeId?.[targetNode.id];
@@ -715,6 +800,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
         node: targetNode,
         tables,
         session: guestSession,
+        designMode,
       });
       showToast(`Export Excel généré : ${res.filename}`);
     } catch (err) {
@@ -1723,17 +1809,14 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
         </header>
       )}
 
-      {/* Corps principal : tables pleine hauteur à gauche (~63-65%) / infos + TreeView workflow à droite (~35-37%) */}
+      {/* Corps principal : tables pleine hauteur à gauche + séparateur redimensionnable + TreeView workflow à droite */}
       {showWorkflowSplit && (
-        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div
+          ref={guestSplitContainerRef}
+          className="flex min-h-0 flex-1 flex-col lg:flex-row"
+        >
           {/* Gauche : Tables / Documents sur toute la hauteur */}
-          <div
-            className={
-              showWorkflowPane
-                ? 'flex min-h-0 w-full flex-1 flex-col lg:w-[62.5%] xl:w-[65%] lg:flex-none min-w-0'
-                : 'flex min-h-0 w-full flex-1 flex-col min-w-0'
-            }
-          >
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {hasPendingPhaseValidation ? (
               <div className="flex flex-1 flex-col items-center justify-center bg-slate-950 p-6 text-center">
                 <div className="max-w-lg rounded-xl border border-amber-700/60 bg-slate-900 p-6 shadow-xl">
@@ -1942,11 +2025,82 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
             )}
           </div>
 
-          {/* Droite (~35-37.5%, réduit de 25%) : Infos de partage en haut + TreeView workflow */}
+          {/* Ligne de séparation interactive avec flèche de redimensionnement manuelle */}
+          {showWorkflowPane && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Redimensionner la fenêtre des étapes de mission et le menu TreeView"
+              aria-valuemin={240}
+              aria-valuemax={860}
+              aria-valuenow={guestTreeWidthPx}
+              tabIndex={0}
+              title="Glisser vers la gauche ou la droite pour élargir/rétrécir la fenêtre des étapes ou la TreeView (double-clic pour réinitialiser)"
+              onPointerDown={handleStartGuestSplitResize}
+              onDoubleClick={() => {
+                setGuestTreeWidthPx(420);
+                try {
+                  window.localStorage.setItem('eaudit_guest_treeview_width_v1', '420');
+                } catch {
+                  // ignore
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault();
+                  setGuestTreeWidthPx((w) => {
+                    const next = Math.min(860, w + 24);
+                    try {
+                      window.localStorage.setItem('eaudit_guest_treeview_width_v1', String(next));
+                    } catch {
+                      // ignore
+                    }
+                    return next;
+                  });
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  setGuestTreeWidthPx((w) => {
+                    const next = Math.max(240, w - 24);
+                    try {
+                      window.localStorage.setItem('eaudit_guest_treeview_width_v1', String(next));
+                    } catch {
+                      // ignore
+                    }
+                    return next;
+                  });
+                }
+              }}
+              className={`hidden lg:flex relative z-30 w-2.5 shrink-0 select-none items-center justify-center cursor-ew-resize group transition-colors ${
+                isResizingGuestSplit
+                  ? 'bg-sky-500/35'
+                  : 'bg-slate-800/90 hover:bg-sky-500/25'
+              }`}
+            >
+              <div
+                className={`h-full w-[1.5px] transition-colors ${
+                  isResizingGuestSplit
+                    ? 'bg-sky-400'
+                    : 'bg-slate-600/80 group-hover:bg-sky-400'
+                }`}
+              />
+              <div
+                className={`absolute flex h-12 w-5 items-center justify-center rounded-full border shadow-lg transition-all ${
+                  isResizingGuestSplit
+                    ? 'scale-105 border-sky-300 bg-sky-600 text-white'
+                    : 'border-slate-500/90 bg-slate-800 text-slate-100 group-hover:border-sky-400 group-hover:bg-sky-600 group-hover:text-white'
+                }`}
+              >
+                <MoveHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              </div>
+            </div>
+          )}
+
+          {/* Droite : Infos de partage en haut + TreeView workflow */}
           {showWorkflowPane && (
             <aside
               aria-label="Arborescence partagée"
-              className="flex min-h-[280px] w-full flex-1 flex-col border-t border-slate-800 bg-slate-900 lg:w-[37.5%] xl:w-[35%] lg:flex-none min-w-0 lg:border-t-0 lg:border-l"
+              style={{ '--guest-tree-width': `${guestTreeWidthPx}px` } as React.CSSProperties}
+              className="flex min-h-[280px] w-full flex-1 flex-col border-t border-slate-800 bg-slate-900 lg:w-[var(--guest-tree-width)] lg:flex-none min-w-0 lg:border-t-0"
             >
               {/* Infos de session collaborative placées en haut de la TreeView */}
               <div className="shrink-0 space-y-2 border-b border-slate-800 bg-slate-950/80 px-3.5 py-2.5 text-xs">
@@ -2497,11 +2651,15 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         aria-label="Sous-menu format import étape de mission"
                         className="mx-1.5 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
                       >
+                        <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                          Standard
+                        </div>
                         <button
                           type="button"
                           role="menuitem"
                           onClick={() => {
                             stepDocTargetNodeRef.current = ctxNode;
+                            stepImportOptionsRef.current = { designMode: 'without-design' };
                             setContextMenu(null);
                             stepDocUploadInputRef.current?.click();
                           }}
@@ -2515,6 +2673,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           role="menuitem"
                           onClick={() => {
                             stepDocTargetNodeRef.current = ctxNode;
+                            stepImportOptionsRef.current = { designMode: 'without-design' };
                             setContextMenu(null);
                             stepReportDocUploadInputRef.current?.click();
                           }}
@@ -2528,6 +2687,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           role="menuitem"
                           onClick={() => {
                             stepDocTargetNodeRef.current = ctxNode;
+                            stepImportOptionsRef.current = { designMode: 'without-design' };
                             setContextMenu(null);
                             stepExcelUploadInputRef.current?.click();
                           }}
@@ -2535,6 +2695,52 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         >
                           <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                           <span>Excel (.xlsx / .xls)</span>
+                        </button>
+                        <div className="my-0.5 border-t border-slate-800" />
+                        <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                          Avec [Modélisation design]
+                        </div>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            stepDocTargetNodeRef.current = ctxNode;
+                            stepImportOptionsRef.current = { designMode: 'with-design' };
+                            setContextMenu(null);
+                            stepDocUploadInputRef.current?.click();
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                        >
+                          <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                          <span>Word · Tables + Design</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            stepDocTargetNodeRef.current = ctxNode;
+                            stepImportOptionsRef.current = { designMode: 'with-design' };
+                            setContextMenu(null);
+                            stepReportDocUploadInputRef.current?.click();
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                        >
+                          <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                          <span>Word · Rapport + Design</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            stepDocTargetNodeRef.current = ctxNode;
+                            stepImportOptionsRef.current = { designMode: 'with-design' };
+                            setContextMenu(null);
+                            stepExcelUploadInputRef.current?.click();
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                        >
+                          <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                          <span>Excel + Design (.xlsx)</span>
                         </button>
                       </div>
                     )}
@@ -2571,12 +2777,15 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       aria-label="Sous-menu format export étape de mission"
                       className="mx-1.5 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
                     >
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                        Standard
+                      </div>
                       <button
                         type="button"
                         role="menuitem"
                         onClick={() => {
                           setContextMenu(null);
-                          handleExportGuestStepToDoc(ctxNode);
+                          handleExportGuestStepToDoc(ctxNode, 'without-design');
                         }}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
@@ -2588,7 +2797,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         role="menuitem"
                         onClick={() => {
                           setContextMenu(null);
-                          handleExportGuestStepToDocReport(ctxNode);
+                          handleExportGuestStepToDocReport(ctxNode, 'without-design');
                         }}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
@@ -2600,12 +2809,52 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         role="menuitem"
                         onClick={() => {
                           setContextMenu(null);
-                          void handleExportGuestStepToExcel(ctxNode);
+                          void handleExportGuestStepToExcel(ctxNode, 'without-design');
                         }}
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                         <span>Excel (.xlsx)</span>
+                      </button>
+                      <div className="my-0.5 border-t border-slate-800" />
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                        Avec [Modélisation design]
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setContextMenu(null);
+                          handleExportGuestStepToDoc(ctxNode, 'with-design');
+                        }}
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                        <span>Word · Tables + Design</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setContextMenu(null);
+                          handleExportGuestStepToDocReport(ctxNode, 'with-design');
+                        }}
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                        <span>Word · Rapport + Design</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setContextMenu(null);
+                          void handleExportGuestStepToExcel(ctxNode, 'with-design');
+                        }}
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <span>Excel + Design (.xlsx)</span>
                       </button>
                     </div>
                   )}

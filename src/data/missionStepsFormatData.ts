@@ -4,16 +4,41 @@ import {
   SourceDocFormat,
   WorkflowTreeNode,
 } from '../types/workflow';
+import type {
+  DesignModelingPresetId,
+  TableBodyMerge,
+  TableCellStyle,
+  TableDesignMode,
+  TableHeaderCell,
+} from '../types/tableDesign';
 import {
   FEUILLE_COUVERTURE_JSON_TEMPLATES,
   FeuilleCouvertureDocument,
 } from './feuilleCouvertureTemplates';
+
+export type {
+  DesignModelingPresetId,
+  TableBodyMerge,
+  TableCellStyle,
+  TableDesignMode,
+  TableHeaderCell,
+};
 
 export interface ParsedBaseTable {
   id: string;
   title: string;
   headers: string[];
   rows: string[][];
+  /** [Modélisation design] Lignes d'en-tête hiérarchiques (colSpan / rowSpan) */
+  headerRows?: TableHeaderCell[][];
+  /** [Modélisation design] Fusions de cellules dans le corps du tableau (rowSpan / colSpan) */
+  bodyMerges?: TableBodyMerge[];
+  /** [Modélisation design] Styles/couleurs de cellules indexés par `${rowIdx}:${colIdx}` */
+  cellStyles?: Record<string, TableCellStyle>;
+  /** Mode actif ('with-design' | 'none') */
+  designMode?: TableDesignMode;
+  /** Noms des modélisations design appliquées */
+  appliedDesigns?: string[];
 }
 
 export interface MissionStepFormatPayload {
@@ -87,13 +112,19 @@ function buildStepMetaRubriqueTable(
 /**
  * Normalise automatiquement d'anciennes tables horizontales (table 0 / table 1 uniquement)
  * déjà persistées dans SQLite ou un partage collaboratif vers la structure verticale Rubrique | Description.
- * Ne transforme JAMAIS table 2 (ou >= 2) qui doit conserver ses rubriques en colonnes.
+ * Ne transforme JAMAIS table 2 (ou >= 2) ni une table dotée d'en-têtes multi-niveaux [Modélisation design].
  */
 export function normalizeWorkflowBaseTables(tables: ParsedBaseTable[]): ParsedBaseTable[] {
   if (!Array.isArray(tables)) return [];
   return tables.map((tbl, idx) => {
     const headers = Array.isArray(tbl.headers) ? tbl.headers : [];
     const rows = Array.isArray(tbl.rows) ? tbl.rows : [];
+    const hasMultiLevelHeaders =
+      Array.isArray(tbl.headerRows) && tbl.headerRows.length > 1;
+    if (hasMultiLevelHeaders) {
+      return tbl;
+    }
+
     const lowerTitle = (tbl.title || '').trim().toLowerCase();
     const alreadyRubrique =
       headers.length === 2 &&

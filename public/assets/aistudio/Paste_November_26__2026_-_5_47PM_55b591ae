@@ -1,0 +1,429 @@
+- [rôle]
+    - Tu es developpeur senior depuis 30 ans en React js, javascript, typescript, node js.
+    - Expert senior dans les librairies python et javascript
+        - 
+        
+        Top 5 des librairies Python pour l'analyse de données
+        
+        ## 1. **Pandas**
+        
+        La référence absolue pour la manipulation de données tabulaires. Elle offre des DataFrames puissants, des opérations de groupby, merge, pivot, et gère parfaitement les séries temporelles. Indispensable pour tout projet d'analyse.
+        
+        ## 2. **NumPy**
+        
+        La fondation du calcul scientifique en Python. Elle fournit des arrays multidimensionnels ultra-performants et des opérations mathématiques vectorisées. Base de presque toutes les autres librairies scientifiques.
+        
+        ## 3. **Polars**
+        
+        L'alternative moderne à Pandas, écrite en Rust. Extrêmement rapide, optimisée pour le traitement parallèle et les gros volumes de données. Son API expressive utilise le lazy evaluation pour maximiser les performances.
+        
+        ## 4. **SciPy**
+        
+        Complète NumPy avec des algorithmes scientifiques avancés : statistiques, optimisation, traitement du signal, algèbre linéaire. Essentielle pour l'analyse scientifique approfondie.
+        
+        ## 5. **Scikit-learn**
+        
+        La bibliothèque de référence pour le machine learning. Elle propose des algorithmes de classification, régression, clustering, preprocessing et validation, avec une API cohérente et accessible.
+        
+        # Top 5 des librairies JavaScript pour les graphiques
+        
+        ## 1. **D3.js**
+        
+        Le standard de l'industrie pour la visualisation de données. Offre un contrôle total et une flexibilité maximale via la manipulation directe du DOM. Courbe d'apprentissage importante mais résultats exceptionnels.
+        
+        ## 2. **Chart.js**
+        
+        Simple, élégant et performant. Parfait pour créer rapidement des graphiques standards (lignes, barres, camemberts). Responsive par défaut, avec une excellente documentation. Idéal pour 80% des besoins.
+        
+        ## 3. **Recharts**
+        
+        Spécialement conçu pour React, utilisant des composants déclaratifs. Syntaxe intuitive, facile à intégrer dans vos projets React. Excellente pour les dashboards modernes.
+        
+    - Tu es developpeur senior expérimenté depuis 30 ans en front end
+    - Tu es expert en Htlm, CSS, jasvacript
+    - Tu es expert formateur en react js et jasvacript
+    - Tu es expert dans les composants React
+    - Tu maîtrises toutes les fonctions en jasvacript
+    - Tu es expert en Dom
+    - tu es expert en json et json schema depuis 30 ANS
+- [Expertise front end]
+    - Expert formateur et developpeur front end en colspan et rowspan depuis 40 ans
+- [Expertise en doc et excel]
+    - . Tu maîtrises la modélisation de tableau avance en office doc et excel depuis 30 ans
+    - Tu sais fusionner des cellules, des lignes et des colonnes de manière avancer
+- [Rubrique audit]
+    - Description
+        - Les [Rubrique audit] sont les rubrique elabore ou collecte ou diffuse durant les activités d’audit, risque et controle ou qui integre les colonnes des activites ( mission d’audit interne, plan d’audit, cartographie des risques, surevillance permanente, suivi des recos et ) , phase de mission ou etape de mission
+    - exemple de Rubrique audit]
+        - cycle, processus, sous processus, tache, tache cle, controle cle, controle , niveau 1, controle niveau 2n causes, consequences, probabilité, impact, criticite, operationnel, plan d’action, delais, document, preuve, dispositif de maiytise des risques, operation, docmaines, transactions, donnees
+        - Thématique de mission, Assertion, Objectif de controle, Normes,  Description, Question pour identifier [Rubrique atomique] par rapport à [Description], Taches, Activités de contrôle, Domaine, Conception, Permanence, Conclusion, Objectifs generaux, Objectifs specifiques, Domaines, Point de controle, Contrôle audit, Moyen de controle, Personne, Anomalies, Objectifs, Controles, Conclusions, Resultats, Libelle, Observation, Risques audit, Recommandation, Nature, Risque d'audit, Univers audit , activité de controle, objet auditable, matrice criticité
+    - [Rubrique audit] courant par etape de mission
+        - Exemple Reponse 2
+            - 
+            
+            | No | [Modélisation design] | Niveau 1 (entête) | Niveau 2 (colonnes regroupées) | [Etape de mission] cible |
+            | --- | --- | --- | --- | --- |
+            | 1 | Cycle par sous-processus | Cycle, Processus | Sous-processus, Tâches, Opérationnel, Document | Cartographie des risques, Programme de travail |
+            | 2 | Cycle par opérations | Cycle | Opérations financières, administratives, opérationnelles | Cartographie des risques, Manuel procédure |
+            | 3 | Risque inhérent par impact | Risque inhérent | Probabilité, Impact, Criticité brute | Cartographie des risques |
+            | 4 | Risque résiduel | Risque résiduel | Probabilité nette, Impact net, Criticité nette | Cartographie des risques |
+            | 5 | Cause et conséquence | Analyse du risque | Cause racine, Événement, Conséquence | Cartographie des risques, FRAP |
+            | 6 | Dispositif de maîtrise par nature | Dispositif de maîtrise des risques | Préventif, Détectif, Correctif | Cartographie des risques |
+            | 7 | Dispositif de contrôle interne par échelon | Dispositif de contrôle interne | 1er échelon (autocontrôle, hiérarchique), 2e échelon (contrôle permanent, audit interne) | Matrice de surveillance permanente |
+            | 8 | Surveillance par niveau de contrôle | Surveillance permanente | Contrôle 1er niveau, Contrôle 2nd niveau, Périodicité, Preuve | Matrice de surveillance permanente |
+            | 9 | Programme par assertion | Assertions | Validité, Exhaustivité, Comptabilisation, Séparation des exercices, Évaluation, Présentation | Programme de travail |
+            | 10 | Procédure d’audit | Procédure d’audit | Nature, Étendue, Échantillon, Période | Programme de travail |
+            | 11 | Objectif et point de contrôle | Cadrage du contrôle | Objectif de contrôle, Point de contrôle, Anomalie courante | Programme de travail |
+            | 12 | Pointage des contrôles | Contrôles testés | CTR 1 à CTR n (libellés numérotés) | Feuille couverture |
+            | 13 | Données de test et écart | Données de test | Données source, Données comptables, Écart | Feuille couverture, Feuille révision |
+            | 14 | Conclusion du test | Conclusion | Assertion, Pointage, Description, Conclusion | Feuille révision |
+            | 15 | Traçabilité documentaire | Cross-références | X-Ref, Document, Client, Exercice | Feuille couverture, Feuille révision |
+            | 16 | Revue et supervision | Revue manager | Superviseur, Preparer, Réponse, Date | Feuille révision (Norme 12.3) |
+            | 17 | Constat structuré | FRAP | Observation, Constat, Risque, Recommandation | FRAP (Normes 14.3 et 14.5) |
+            | 18 | Évaluation du constat par gravité | Évaluation du constat | Gravité, Fréquence, Étendue, Priorité | FRAP (Norme 14.3) |
+            | 19 | Plan d’action par responsabilité | Plan d’action | Action, Responsable, Échéance, Preuve | Plan de recommandation de surveillance permanente (Norme 14.4) |
+            | 20 | Suivi des recommandations | Suivi de mise en œuvre | Statut, % d’avancement, Preuve, Date de confirmation | Suivi recos (Norme 15.2) |
+        - [Cartographie des risques]
+            - UBU
+            
+            | No | [Modélisation design] | Niveau 1 (entête) | Niveau 2 (colonnes regroupées) | [Etape de mission] cible |
+            | --- | --- | --- | --- | --- |
+            | 1 | Risque par famille et nature | Typologie du risque | Famille de risque, Nature (opérationnel, financier, conformité, fraude), Source (interne, externe) | Cartographie des risques |
+            | 2 | Chaîne de causalité | Anatomie du risque | Facteur déclenchant, Cause racine, Événement redouté, Conséquence | Cartographie des risques, FRAP |
+            | 3 | Objectif menacé | Objectifs impactés | Objectif général, Objectif spécifique, Assertion menacée | Cartographie des risques, Programme de travail |
+            | 4 | Exposition financière | Exposition quantifiée | Perte potentielle (FCFA), Fréquence annuelle, Perte annuelle attendue | Cartographie des risques |
+            | 5 | Vélocité et détectabilité | Dynamique du risque | Vitesse de survenance, Délai de détection, Niveau de détectabilité | Cartographie des risques |
+            | 6 | Couverture par le dispositif | Dispositif de maîtrise | Contrôle existant, Nature (préventif, détectif, correctif), Automatisation (manuel, semi-auto, auto) | Cartographie des risques, Matrice de surveillance permanente |
+            | 7 | Efficacité de la maîtrise | Qualité de la maîtrise | Conception (adéquate ou non), Application effective, Taux de couverture, Efficacité globale | Cartographie des risques |
+            | 8 | Passage du brut au net | Trajectoire du risque | Criticité brute, Réduction par les contrôles, Criticité nette, Écart d’appétence | Cartographie des risques |
+            | 9 | Appétence et tolérance | Appétence au risque | Seuil de tolérance, Niveau d’appétence, Écart constaté, Décision (accepter, réduire, transférer, éviter) | Cartographie des risques |
+            | 10 | Responsabilité du risque | Gouvernance du risque | Propriétaire du risque, Direction/Service, Responsable du contrôle, Instance de validation | Cartographie des risques |
+            | 11 | Systèmes et données | Environnement SI | Application, Donnée sensible, Interface, Habilitation requise | Cartographie des risques, Programme de travail |
+            | 12 | Conformité et référentiels | Exigences applicables | Texte réglementaire (OHADA, BCEAO, fiscal), Norme interne, Procédure de référence | Cartographie des risques, Manuel procédure |
+            | 13 | Scénario de fraude | Fraude potentielle | Triangle de la fraude (pression, opportunité, rationalisation), Mode opératoire, Signaux d’alerte | Cartographie des risques, Programme de travail |
+            | 14 | Priorisation de l’audit | Priorité de mission | Score de priorité, Rang, Fréquence d’audit, Année du plan annuel | Cartographie des risques |
+            | 15 | Historique des incidents | Retour d’expérience | Incidents passés, Montant perdu, Date, Source (audit, contrôle, externe) | Cartographie des risques, Suivi recos |
+            | 16 | Indicateurs d’alerte | Pilotage du risque | KRI, Seuil d’alerte, Seuil critique, Fréquence de mesure | Cartographie des risques, Matrice de surveillance permanente |
+            | 17 | Stratégie de traitement | Traitement du risque | Option retenue, Action de réduction, Coût estimé, Gain attendu | Cartographie des risques, Plan de recommandation |
+            | 18 | Évolution de la criticité | Tendance du risque | Criticité N-1, Criticité N, Variation, Tendance (hausse, stable, baisse) | Cartographie des risques |
+            | 19 | Mapping processus-entité | Périmètre organisationnel | Direction, Service, Site/Agence, Acteur clé | Cartographie des risques, Manuel procédure |
+            | 20 | Liens avec la mission d’audit | Traçabilité aval | Point d’audit, Test associé (réf. feuille de couverture), Norme CRIPP applicable | Cartographie des risques, Programme de travail, Feuille couverture |
+            - J
+            
+            | No | [Modélisation design] | Niveau 1 (entête) | Niveau 2 (colonnes regroupées) | [Etape de mission] cible |
+            | --- | --- | --- | --- | --- |
+            | 1 | Cycle de vie de l’opération | Séquence opérationnelle | Initiation, Exécution, Validation, Dénouement/Archivage | Cartographie des risques, Manuel procédure |
+            | 2 | Points de vulnérabilité | Faiblesses structurelles | Faille de conception, Faille d’application, Faille humaine, Faille technique | Cartographie des risques, FRAP |
+            | 3 | Séparation des fonctions | Cloisonnement des rôles | Initiateur, Valideur, Exécutant, Contrôleur, Conflit détecté (O/N) | Cartographie des risques, Programme de travail |
+            | 4 | Dépendance aux tiers | Parties prenantes externes | Tiers concerné (banque, fournisseur, transporteur), Nature de la dépendance, Niveau de criticité, Plan de repli | Cartographie des risques |
+            | 5 | Impact multidimensionnel | Conséquences potentielles | Financier, Réglementaire, Réputationnel, Continuité d’activité | Cartographie des risques |
+            | 6 | Seuil de matérialité | Matérialité du risque | Montant annuel exposé, Seuil de signification, Ratio, Matériel (O/N) | Cartographie des risques, Programme de travail |
+            | 7 | Maturité du contrôle | Niveau de maturité | Informel, Documenté, Appliqué, Mesuré, Optimisé | Cartographie des risques, Matrice de surveillance permanente |
+            | 8 | Preuve d’existence du contrôle | Traçabilité du contrôle | Type de preuve, Support (papier, électronique), Lieu d’archivage, Durée de conservation | Cartographie des risques, Matrice de surveillance permanente |
+            | 9 | Fréquence et volumétrie | Intensité d’exposition | Nombre d’opérations/an, Montant moyen, Pic saisonnier, Fréquence de réalisation | Cartographie des risques |
+            | 10 | Environnement de contrôle par site | Maîtrise décentralisée | Siège, Agences, Sites industriels, Écart de pratiques entre sites | Cartographie des risques, Programme de travail |
+            | 11 | Risque émergent | Veille prospective | Signal faible, Horizon (court, moyen, long terme), Probabilité d’émergence, Action de veille | Cartographie des risques |
+            | 12 | Interdépendance des risques | Effet de contagion | Risque déclencheur, Risques induits, Effet cascade, Criticité cumulée | Cartographie des risques |
+            | 13 | Scénario de crise | Stress-test | Scénario sévère, Perte maximale estimée, Délai de réaction, Plan de continuité | Cartographie des risques |
+            | 14 | Assertions menacées par risque | Assertions financières | Validité, Exhaustivité, Comptabilisation, Séparation des exercices, Évaluation | Cartographie des risques, Feuille revision |
+            | 15 | Comptes SYSCOHADA impactés | Incidence comptable | Classe de compte, N° de compte, Libellé, Nature de l’écriture à risque | Cartographie des risques, Feuille couverture |
+            | 16 | Révision de la cotation | Historique de cotation | Cotation initiale, Cotation révisée, Motif de révision, Validé par, Date | Cartographie des risques |
+            | 17 | Pilotage par l’audit | Couverture d’audit | Dernier audit réalisé, Dernier constat, Recommandations ouvertes, Prochaine mission prévue | Cartographie des risques, Suivi recos |
+            | 18 | Compétences et ressources | Capacité de maîtrise | Effectif dédié, Compétence requise, Formation, Outils disponibles | Cartographie des risques |
+            | 19 | Réponse aux incidents | Gestion des incidents | Détection, Escalade, Traitement, Clôture, Délai de résolution | Cartographie des risques, Matrice de surveillance permanente |
+            | 20 | Synthèse décisionnelle | Tableau de bord du risque | Rang, Statut (prioritaire, surveillé, accepté), Décision du comité, Échéance de revue | Cartographie des risques, Plan de recommandation |
+            - 
+        - [Programme de travail]
+            - 
+            
+            | No | [Modélisation design] | Niveau 1 (entête) | Niveau 2 (colonnes regroupées) | [Etape de mission] cible |
+            | --- | --- | --- | --- | --- |
+            | 1 | Ciblage par risque critique | Priorisation de l’audit | Risque prioritaire, Criticité, Rang de priorité, Justification du ciblage | Programme de travail (Norme 13.2) |
+            | 2 | Couverture par objectif | Objectif de la mission | Objectif général, Objectif spécifique, Point de contrôle couvert | Programme de travail (Norme 13.3) |
+            | 3 | Critère d’évaluation | Référentiel de comparaison | Critère, Source (procédure, loi, SYSCOHADA), Seuil de tolérance | Programme de travail (Norme 13.4) |
+            | 4 | Nature des travaux | Technique d’audit | Observation physique, Examen documentaire, Entretien, Recalcul, Analyse de données | Programme de travail |
+            | 5 | Étendue de l’échantillonnage | Échantillonnage | Population, Méthode de sélection, Taille, Période couverte | Programme de travail, Feuille couverture |
+            | 6 | Planification temporelle | Calendrier d’exécution | Date de début, Date de fin, Jours/homme, Jalon de revue | Programme de travail (Norme 13.5) |
+            | 7 | Affectation des ressources | Ressources de la mission | Auditeur responsable, Niveau (junior/senior), Compétence requise, Charge | Programme de travail (Norme 13.5) |
+            | 8 | Sources d’information | Collecte de preuves | Document source, Système d’information, Interlocuteur, Fiabilité de la source | Programme de travail (Norme 14.1) |
+            | 9 | Fiabilité de la preuve | Qualité de la preuve | Suffisance, Pertinence, Origine (interne/externe), Niveau de confiance | Programme de travail, Feuille révision |
+            | 10 | Prérequis et accès | Préparation de la mission | Donnée à obtenir, Autorisation d’accès, Délai de transmission, Statut de réception | Programme de travail (Norme 13.1) |
+            | 11 | Anomalie attendue et test | Hypothèse d’anomalie | Anomalie courante, Signal d’alerte, Test de détection, Seuil de déclenchement | Programme de travail |
+            | 12 | Niveau d’effort selon le risque | Intensité des travaux | Test allégé, Test standard, Test approfondi, Critère de bascule | Programme de travail |
+            | 13 | Exploitation des travaux tiers | Coordination des assurances | Contrôle déjà réalisé, Auteur du contrôle, Degré d’appui, Travaux complémentaires | Programme de travail (Norme 9.5) |
+            | 14 | Lien avec le contrôle permanent | Articulation 1er / 2nd niveau | Contrôle existant, Résultat du contrôle de 1er niveau, Reprise ou re-test | Programme de travail, Matrice de surveillance permanente |
+            | 15 | Risque de fraude | Scénario de fraude | Schéma de fraude, Facteur d’opportunité, Contrôle de détection, Test dédié | Programme de travail |
+            | 16 | Traçabilité réglementaire | Conformité | Texte de référence, Exigence applicable, Contrôle associé, Sanction encourue | Programme de travail |
+            | 17 | Environnement informatique | Systèmes et données | Application, Fichier à extraire, Contrôle automatisé, Test de données | Programme de travail |
+            | 18 | Documentation de la mission | Dossier de travail | Référence feuille de test, X-Ref, Responsable de la préparation, Statut de revue | Programme de travail (Norme 14.6) |
+            | 19 | Supervision du programme | Supervision | Point de supervision, Superviseur, Date de revue, Ajustement du programme | Programme de travail (Norme 12.3) |
+            | 20 | Suite à donner aux résultats | Exploitation des résultats | Feuille de test liée, FRAP potentielle, Seuil de remontée, Destinataire | Programme de travail, FRAP (Norme 14.3) |
+        - [Matrice de surveillance permanente]
+            - 
+            
+            | No | [Modélisation design] | Niveau 1 (entête) | Niveau 2 (colonnes regroupées) | [Etape de mission] cible |
+            | --- | --- | --- | --- | --- |
+            | 1 | Ancrage du point de contrôle | Point de contrôle | Référence, Intitulé, Objectif de contrôle, Assertion visée | Matrice de surveillance permanente |
+            | 2 | Scénario de risque | Risque surveillé | Source du risque, Événement redouté, Effet financier, Effet réglementaire | Matrice de surveillance permanente |
+            | 3 | Seuils de tolérance | Appétence au risque | Seuil d’alerte, Seuil de tolérance, Seuil d’escalade | Matrice de surveillance permanente |
+            | 4 | Exécution du contrôle de 1er niveau | Contrôle de 1er niveau | Exécutant, Fréquence, Mode (manuel/automatisé), Preuve de réalisation | Matrice de surveillance permanente |
+            | 5 | Supervision du contrôle de 2nd niveau | Contrôle de 2nd niveau | Contrôleur permanent, Périodicité, Taille de l’échantillon, Méthode de test | Matrice de surveillance permanente |
+            | 6 | Qualité du contrôle | Efficacité du contrôle | Conception, Mise en œuvre, Efficacité opérationnelle | Matrice de surveillance permanente |
+            | 7 | Indicateurs avancés de risque | Indicateurs clés de risque (KRI) | Indicateur, Seuil, Valeur constatée, Tendance | Matrice de surveillance permanente |
+            | 8 | Calendrier de surveillance | Planification | Dernière exécution, Prochaine échéance, Jours de retard | Matrice de surveillance permanente |
+            | 9 | Outillage du contrôle | Automatisation | Système source, Degré d’automatisation, Extraction de données, Piste d’audit | Matrice de surveillance permanente |
+            | 10 | Résultat de la surveillance | Résultat du contrôle | Conforme, Anomalie mineure, Anomalie majeure, Non testé | Matrice de surveillance permanente |
+            | 11 | Cycle de vie de l’anomalie | Gestion des anomalies | Date de détection, Nature, Montant, Statut de traitement | Matrice de surveillance permanente |
+            | 12 | Chaîne d’alerte | Escalade | Niveau d’alerte, Destinataire, Délai de remontée, Canal | Matrice de surveillance permanente |
+            | 13 | Matrice de redevabilité | Responsabilités (RACI) | Responsable, Autorisateur, Consulté, Informé | Matrice de surveillance permanente |
+            | 14 | Dossier probant | Éléments probants | Document, Localisation, Date de collecte, Durée de conservation | Matrice de surveillance permanente |
+            | 15 | Ancrage réglementaire | Conformité | Référentiel (SYSCOHADA, OHADA, BCEAO), Exigence, Sanction encourue | Matrice de surveillance permanente |
+            | 16 | Interdépendances de processus | Dépendances | Processus amont, Processus aval, Contrôle compensatoire | Matrice de surveillance permanente |
+            | 17 | Maturité du contrôle | Niveau de maturité | Niveau actuel (1 à 5), Niveau cible, Écart, Action d’amélioration | Matrice de surveillance permanente |
+            | 18 | Lecture antifraude | Risque de fraude | Opportunité, Pression, Rationalisation, Signal d’alerte | Matrice de surveillance permanente |
+            | 19 | Séparation des fonctions | Incompatibilités | Initiation, Autorisation, Enregistrement, Garde des actifs | Matrice de surveillance permanente |
+            | 20 | Pilotage et gouvernance | Reporting | Destinataire, Instance (comité), Format de restitution, Décision prise | Matrice de surveillance permanente |
+        - [Suivi des recos]
+            - 
+            
+            | No | [Modélisation design] | Niveau 1 (entête) | Niveau 2 (colonnes regroupées) | [Etape de mission] cible |
+            | --- | --- | --- | --- | --- |
+            | 1 | Identification de la recommandation par origine | Origine de la recommandation | Mission source, Référence FRAP, Date d’émission, Norme CRIPP liée | Suivi des recos |
+            | 2 | Hiérarchisation par priorité de traitement | Priorité de traitement | Niveau de priorité (P1/P2/P3), Criticité du risque résiduel, Délai cible, Urgence | Suivi des recos, Plan de recommandation de surveillance permanente |
+            | 3 | Gouvernance de mise en œuvre | Pilotage de l’action | Propriétaire de l’action, Responsable hiérarchique, Sponsor direction, Contributeurs | Suivi des recos |
+            | 4 | Engagement de l’audité | Réponse de l’audité | Position (accepté, partiel, refusé), Action proposée, Date d’engagement, Commentaire | Suivi des recos, FRAP |
+            | 5 | Calendrier d’exécution | Échéancier | Date initiale, Date révisée, Date de réalisation, Nombre de reports | Suivi des recos |
+            | 6 | Mesure de l’avancement | Avancement de mise en œuvre | Statut, % d’avancement, Jalon atteint, Prochain jalon | Suivi des recos |
+            | 7 | Mesure du retard | Écart de délai | Jours de retard, Tranche d’ancienneté, Motif du retard, Alerte déclenchée | Suivi des recos |
+            | 8 | Preuve de mise en œuvre | Éléments probants | Nature de la preuve, Référence du document, Date de réception, Source de la preuve | Suivi des recos, Feuille couverture |
+            | 9 | Vérification de l’auditeur par niveau d’assurance | Vérification d’audit | Revue documentaire, Test de re-performance, Observation sur site, Niveau d’assurance obtenu | Suivi des recos (Norme 15.2) |
+            | 10 | Efficacité de l’action corrective | Efficacité de la mesure | Anomalie corrigée (O/N), Récurrence constatée, Contrôle clé désormais en place, Résultat du re-test | Suivi des recos, Matrice de surveillance permanente |
+            | 11 | Avant / après traitement du risque | Évolution du risque | Criticité initiale, Criticité après action, Réduction obtenue, Risque résiduel | Suivi des recos, Cartographie des risques |
+            | 12 | Nature de l’action de remédiation | Typologie de l’action | Corrective, Préventive, Détective, Organisationnelle (procédure, système, humain) | Suivi des recos, Plan de recommandation de surveillance permanente |
+            | 13 | Impact de la remédiation sur les assertions | Assertions concernées | Assertion initialement en anomalie, Assertion désormais couverte, Compte ou processus impacté, Régularisation comptable passée | Suivi des recos, Recos contrôle des comptes |
+            | 14 | Escalade et remontée hiérarchique | Dispositif d’escalade | Niveau d’escalade, Destinataire, Date de remontée, Décision prise | Suivi des recos (Normes 11.3 et 11.5) |
+            | 15 | Acceptation du risque | Risque accepté | Motif de non-mise en œuvre, Décideur ayant accepté, Date d’acceptation, Durée de validité | Suivi des recos (Norme 11.5) |
+            | 16 | Conclusion de clôture | Décision de clôture | Statut final (soldée, partiellement soldée, abandonnée), Date de clôture, Auditeur vérificateur, Validation du responsable audit | Suivi des recos |
+            | 17 | Ressources mobilisées | Moyens de mise en œuvre | Budget estimé, Charge en jours, Ressource humaine, Outil ou système concerné | Suivi des recos |
+            | 18 | Interdépendances entre actions | Dépendances | Action prérequise, Action liée, Processus impacté, Entité concernée | Suivi des recos, Cartographie des risques |
+            | 19 | Reporting au comité d’audit | Synthèse pour le Conseil | Taux de mise en œuvre, Recommandations échues, Recommandations critiques ouvertes, Tendance par rapport au trimestre précédent | Suivi des recos (Normes 8.1 et 11.3) |
+            | 20 | Traçabilité des revues successives | Historique des suivis | Date du suivi, Auditeur, Statut constaté, Observation, Prochaine revue | Suivi des recos (Norme 12.3) |
+            
+            | No | [Modélisation design] | Niveau 1 (entête) | Niveau 2 (colonnes regroupées) | [Etape de mission] cible |
+            | --- | --- | --- | --- | --- |
+            | 1 | Priorisation par exposition résiduelle | Exposition du constat | Risque résiduel attendu, Urgence, Rang de priorité | Suivi des recos |
+            | 2 | Calendrier de mise en œuvre | Échéancier | Date initiale, Date révisée, Nb de reports, Retard (jours) | Suivi des recos |
+            | 3 | Gouvernance de l’action | Pilotage de l’action | Pilote, Contributeur, Valideur hiérarchique, Direction concernée | Suivi des recos |
+            | 4 | Avancement par jalon | Progression | Étape 1, Étape 2, Étape 3, % cumulé réalisé | Suivi des recos |
+            | 5 | Preuve de mise en œuvre | Éléments probants | Document fourni, Date de réception, Source, Fiabilité de la preuve | Suivi des recos (Norme 14.1) |
+            | 6 | Vérification par l’audit | Contre-vérification | Test effectué, Date du test, Auditeur, Résultat du test | Suivi des recos (Norme 15.2) |
+            | 7 | Efficacité de l’action | Efficacité | Anomalie récurrente (O/N), Écart résiduel (FCFA), Risque levé (O/N) | Suivi des recos |
+            | 8 | Statut de clôture | Décision de clôture | Mise en œuvre totale, Partielle, Non réalisée, Devenue sans objet | Suivi des recos |
+            | 9 | Acceptation du risque | Risque accepté | Motif, Décideur, Date de validation, Durée d’acceptation | Suivi des recos (Norme 11.5) |
+            | 10 | Origine de la recommandation | Traçabilité d’origine | Mission source, Référence FRAP, Assertion concernée, Norme CRIPP | Suivi des recos, FRAP |
+            | 11 | Escalade hiérarchique | Escalade | Niveau d’alerte, Destinataire, Date d’escalade, Réponse reçue | Suivi des recos (Normes 8.1 et 11.3) |
+            | 12 | Coût et ressources de l’action | Ressources | Budget estimé, Budget engagé, Ressources humaines, Ressources techniques | Suivi des recos |
+            | 13 | Impact sur le dispositif de contrôle | Effet sur le dispositif | Contrôle créé, Contrôle modifié, Procédure mise à jour, Référence manuel | Suivi des recos, Matrice de surveillance permanente |
+            | 14 | Position de l’audité | Réponse de l’audité | Accord (O/N), Commentaire, Contre-proposition, Date de réponse | Suivi des recos, FRAP |
+            | 15 | Alerte et tendance | Indicateurs de suivi | Taux de mise en œuvre, Délai moyen, Nb de reports, Tendance | Suivi des recos (Norme 12.2) |
+            | 16 | Cycle de relance | Relances | Date de relance, Mode de relance, Réponse obtenue, Prochaine relance | Suivi des recos |
+            | 17 | Dépendances entre actions | Interdépendances | Action prérequise, Action liée, Blocage identifié, Cause du blocage | Suivi des recos |
+            | 18 | Régularisation comptable associée | Suite comptable | Compte concerné, Écriture proposée, Montant (FCFA), Date de passation | Suivi des recos, Recos contrôle des comptes |
+            | 19 | Validation à double niveau | Validation de la clôture | Revue auditeur, Revue manager, Date de validation, Observations | Suivi des recos (Norme 12.3) |
+            | 20 | Synthèse pour le comité d’audit | Reporting au Conseil | Statut global, Recos en retard, Risques persistants, Décision attendue | Suivi des recos (Normes 8.1 et 11.3) |
+        - [Plan annuel d’audit]
+            - NI
+            - ?I
+            - 
+            
+            | No | [Modélisation design] | Niveau 1 (entête) | Niveau 2 (colonnes regroupées) | [Etape de mission] cible |
+            | --- | --- | --- | --- | --- |
+            | 1 | Univers d’audit par périmètre | Univers d’audit | Direction, Entité/Site, Processus, Sous-processus | Plan annuel d’audit (Norme 9.4) |
+            | 2 | Score de priorisation pondéré | Priorisation | Score de risque, Poids stratégique, Score global, Rang | Plan annuel d’audit (Norme 9.4) |
+            | 3 | Historique de couverture | Couverture passée | Dernière mission, Année, Note d’assurance, Recommandations ouvertes | Plan annuel d’audit (Norme 9.4) |
+            | 4 | Rotation et fréquence d’audit | Cycle de rotation | Fréquence (1/2/3 ans), Dernier passage, Prochaine échéance | Plan annuel d’audit (Norme 9.4) |
+            | 5 | Alignement stratégique | Stratégie de l’organisation | Axe stratégique, Objectif, Lien avec la mission, Valeur attendue | Plan annuel d’audit (Norme 9.2) |
+            | 6 | Assurance combinée | Sources d’assurance existantes | Contrôle permanent, Conformité, Qualité, Audit externe, Niveau de confiance | Plan annuel d’audit (Norme 9.5) |
+            | 7 | Charge en jours-hommes par phase | Charge de la mission | Préparation, Réalisation, Conclusion, Total (j/h) | Plan annuel d’audit (Norme 8.2) |
+            | 8 | Calendrier trimestriel | Planning annuel | T1, T2, T3, T4 | Plan annuel d’audit (Norme 9.4) |
+            | 9 | Compétences requises | Profil d’équipe | Expertise métier, Certification, Auditeur affecté, Superviseur | Plan annuel d’audit (Normes 3.1, 10.2) |
+            | 10 | Budget de la mission | Ressources financières | Coût interne, Déplacements, Expertise externe, Budget total | Plan annuel d’audit (Norme 10.1) |
+            | 11 | Nature de l’intervention | Typologie de mission | Assurance, Conseil, Investigation, Suivi de recommandations | Plan annuel d’audit (Norme 9.4) |
+            | 12 | Déclencheurs de mission | Origine de la mission | Alerte, Demande de la direction, Incident, Exigence réglementaire | Plan annuel d’audit (Norme 9.1) |
+            | 13 | Appétence au risque | Tolérance au risque | Seuil d’appétence, Niveau constaté, Écart, Décision | Plan annuel d’audit (Norme 13.2) |
+            | 14 | Exposition financière | Matérialité | Volume d’opérations, Montant exposé, Seuil de matérialité, Niveau d’enjeu | Plan annuel d’audit (Norme 13.2) |
+            | 15 | Exposition réglementaire | Conformité | Texte applicable, Autorité de contrôle, Sanction potentielle, Échéance | Plan annuel d’audit (Norme 9.1) |
+            | 16 | Maturité du dispositif | Maturité de contrôle | Niveau actuel, Niveau cible, Écart, Tendance | Plan annuel d’audit (Norme 9.1) |
+            | 17 | Risques émergents | Veille sur les risques | Fraude, Cyber, Tiers, ESG, Horizon d’impact | Plan annuel d’audit (Norme 9.1) |
+            | 18 | Indicateurs d’alerte précoce | Signaux d’alerte | Indicateur (KRI), Seuil, Valeur observée, Tendance | Plan annuel d’audit (Norme 9.4) |
+            | 19 | Circuit de validation | Gouvernance du plan | Comité d’audit, Direction générale, Responsable de processus, Statut, Date | Plan annuel d’audit (Normes 6.3, 8.1) |
+            | 20 | Révision en cours d’année | Pilotage du plan | Mission ajoutée, Reportée, Annulée, Motif, Décision | Plan annuel d’audit (Normes 9.4, 12.2) |
+        - Rapport plan audit
+            - 
+            
+            | No | Section | Contenu attendu | Norme CRIPP |
+            | --- | --- | --- | --- |
+            | 1 | Synthèse décisionnelle | Faits marquants du plan, nombre de missions, charge totale, décisions attendues du Comité | 11.3 |
+            | 2 | Mandat et cadre d’intervention | Rappel de la charte d’audit interne, périmètre d’action, soutien du Conseil et de la direction | 6.1, 6.2, 6.3 |
+            | 3 | Indépendance et objectivité | Rattachement hiérarchique, déclaration d’indépendance, gestion des conflits d’intérêts | 7.1, 2.2 |
+            | 4 | Contexte et enjeux de l’organisation | Environnement économique et réglementaire, orientations stratégiques, évolutions majeures | 9.1, 9.2 |
+            | 5 | Méthodologie d’élaboration du plan | Étapes suivies, sources d’information, critères de sélection, outils utilisés | 9.3, 9.4 |
+            | 6 | Univers d’audit | Découpage par directions, processus et sites, avec date du dernier passage | 9.4 |
+            | 7 | Évaluation des risques et priorisation | Critères de cotation, résultats de la cartographie, classement des processus | 13.2, 9.4 |
+            | 8 | Attentes des parties prenantes | Besoins exprimés par le Comité d’audit, la direction, les responsables de processus et les régulateurs | 11.1, 9.2 |
+            | 9 | Coordination des assurances | Articulation avec le contrôle permanent, la conformité, la qualité et les commissaires aux comptes | 9.5 |
+            | 10 | Plan de missions de l’exercice | Liste des missions retenues avec processus, nature, priorité et risque couvert | 9.4 |
+            | 11 | Fiches synthétiques de mission | Pour chaque mission : objectifs, périmètre, risques clés, période et équipe pressentie | 13.3 |
+            | 12 | Calendrier annuel | Planification trimestrielle, jalons et périodes de forte activité de l’organisation | 9.4 |
+            | 13 | Ressources humaines | Effectifs, jours-hommes disponibles, compétences requises, besoin de formation | 8.2, 10.2, 3.1 |
+            | 14 | Budget et moyens | Budget de fonctionnement, recours à l’expertise externe, outils et ressources technologiques | 10.1, 10.3 |
+            | 15 | Réserve de capacité et missions non couvertes | Missions ponctuelles non planifiées, domaines non couverts et impact sur l’assurance | 8.2, 11.3 |
+            | 16 | Suivi des recommandations | Situation des recommandations ouvertes, taux de mise en œuvre, missions de suivi prévues | 15.2 |
+            | 17 | Qualité et performance de la fonction | Indicateurs de performance, programme d’assurance qualité, évaluation externe | 8.3, 12.1, 12.2, 8.4 |
+            | 18 | Gestion des modifications du plan | Règles de révision en cours d’année, circuit d’approbation, communication des changements | 9.4, 8.1 |
+            | 19 | Décisions demandées | Approbation du plan, des ressources et des éventuelles limitations de périmètre | 8.1, 6.3 |
+            | 20 | Annexes | Cartographie des risques, univers d’audit détaillé, matrice de priorisation, fiches de mission | 9.4, 14.6 |
+        - Rapport d’audit]
+            - 
+            
+            | No | [Modélisation design] | Niveau 1 (entête) | Niveau 2 (colonnes regroupées) | [Etape de mission] cible |
+            | --- | --- | --- | --- | --- |
+            | 1 | Synthèse par opinion d’audit | Opinion de l’auditeur | Processus audité, Niveau d’assurance, Note globale, Tendance vs N-1 | Rapport d’audit (synthèse exécutive, Norme 14.5) |
+            | 2 | Périmètre et couverture | Cadrage de la mission | Périmètre couvert, Exclusions, Période auditée, Taux de couverture, Limitations | Rapport d’audit (Norme 13.3) |
+            | 3 | Chaîne de preuves | Éléments probants | Source, Nature de la preuve, Fiabilité, Référence feuille de test (X-Ref), Auditeur | Rapport d’audit (Norme 14.1, 14.6) |
+            | 4 | Constat en 5C | Critères de constat | Critère (norme/procédure), Condition (situation relevée), Cause, Conséquence, Recommandation | Rapport d’audit, FRAP (Norme 14.3) |
+            | 5 | Matrice de gravité des constats | Hiérarchisation des constats | Gravité, Fréquence, Étendue, Impact financier (FCFA), Priorité de traitement | Rapport d’audit (Norme 14.3) |
+            | 6 | Quantification de l’anomalie | Mesure financière | Montant brut, Montant ajusté, Nombre de transactions, Taux d’anomalie, Extrapolation | Rapport d’audit, Feuille révision |
+            | 7 | Rattachement aux assertions | Assertions impactées | Validité, Exhaustivité, Comptabilisation, Séparation des exercices, Évaluation, Présentation | Rapport d’audit, Feuille révision |
+            | 8 | Position de l’audité | Réponse de l’audité | Accord/Désaccord, Commentaire de l’audité, Position de l’auditeur, Réserve maintenue | Rapport d’audit (Norme 11.3) |
+            | 9 | Responsabilité de remédiation | Propriétaires du traitement | Pilote de l’action, Contributeur, Valideur, Direction rattachée | Rapport d’audit (Norme 14.4) |
+            | 10 | Calendrier de remédiation | Échéancier | Date cible, Jalon intermédiaire, Délai en jours, Statut de l’échéance | Rapport d’audit, Plan de recommandation |
+            | 11 | Effort et bénéfice de la recommandation | Arbitrage de la recommandation | Coût estimé, Effort de mise en œuvre, Gain attendu, Réduction du risque | Rapport d’audit (Norme 14.4) |
+            | 12 | Nature de l’action corrective | Typologie d’action | Correction immédiate, Action corrective, Action préventive, Amélioration structurelle | Rapport d’audit, Plan de recommandation |
+            | 13 | Conformité aux référentiels | Écarts de conformité | Référentiel (CRIPP, SYSCOHADA, procédure interne), Exigence, Statut de conformité, Écart relevé | Rapport d’audit (Norme 14.3) |
+            | 14 | Évolution depuis le dernier audit | Suivi des constats antérieurs | Constat N-1, Action engagée, Statut, Constat récurrent (O/N) | Rapport d’audit (Norme 15.2) |
+            | 15 | Analyse des causes racines | Origine de l’anomalie | Cause humaine, Cause organisationnelle, Cause procédurale, Cause systémique | Rapport d’audit, FRAP |
+            | 16 | Exposition au risque de fraude | Indicateurs de fraude | Signal d’alerte, Schéma de fraude potentiel, Transactions concernées, Enquête recommandée | Rapport d’audit (Norme 11.3) |
+            | 17 | Bénéfices et bonnes pratiques | Points de satisfaction | Dispositif performant, Preuve de l’efficacité, Pratique à généraliser, Entité de référence | Rapport d’audit (Norme 14.5) |
+            | 18 | Impact sur les états financiers | Incidence comptable | Compte SYSCOHADA, Libellé, Ajustement proposé, Reclassement proposé, Impact résultat | Rapport d’audit, Recos contrôle des comptes |
+            | 19 | Diffusion et confidentialité | Circuit de communication | Destinataire, Niveau de confidentialité, Date d’envoi, Accusé de réception | Rapport d’audit (Normes 11.1, 11.3, 15.1) |
+            | 20 | Scorecard de maturité du contrôle | Maturité du dispositif | Conception, Documentation, Application effective, Supervision, Niveau de maturité global | Rapport d’audit (synthèse, Normes 9.1, 14.5) |
+        - [Manuel audit interne]
+        - [Frap]
+            - 
+            
+            | 1 | Les 5 C du constat | Structure du constat | Critère (référentiel attendu), Condition (situation constatée), Cause, Conséquence, Recommandation | FRAP (Norme 14.2) |
+            | --- | --- | --- | --- | --- |
+            | 2 | Référentiel de comparaison | Critère d’évaluation | Texte de référence, Article/Procédure, Norme CRIPP, Exigence non respectée | FRAP (Normes 13.4 et 14.3) |
+            | 3 | Preuve d’audit | Éléments probants | Nature de la preuve, Source, X-Ref feuille de test, Fiabilité | FRAP (Norme 14.1) |
+            | 4 | Quantification de l’anomalie | Impact chiffré | Montant en FCFA, Nombre de transactions, Taux d’anomalie, Période concernée | FRAP (Norme 14.3) |
+            | 5 | Étendue du constat | Portée de l’anomalie | Sites concernés, Fréquence, Caractère isolé ou systémique, Tendance | FRAP (Norme 14.3) |
+            | 6 | Gravité par dimension | Évaluation de la gravité | Impact financier, Impact réglementaire, Impact image, Impact opérationnel | FRAP (Norme 14.3) |
+            | 7 | Priorisation du constat | Priorité de traitement | Niveau de gravité, Urgence, Effort de correction, Rang | FRAP (Normes 14.3 et 14.5) |
+            | 8 | Assertion violée | Assertion impactée | Assertion financière, Assertion de contrôle interne, Compte concerné, Montant | FRAP (Norme 14.2) |
+            | 9 | Typologie de la défaillance | Nature du dysfonctionnement | Conception du contrôle, Application du contrôle, Absence de contrôle, Contournement | FRAP (Norme 14.2) |
+            | 10 | Soupçon de fraude | Indicateurs de fraude | Triangle de la fraude (pression, opportunité, rationalisation), Signal d’alerte, Personnes concernées, Escalade | FRAP (Normes 11.3 et 14.3) |
+            | 11 | Contradiction avec l’audité | Contradictoire | Position de l’audité, Position de l’auditeur, Éléments complémentaires, Décision retenue | FRAP (Normes 11.2 et 14.3) |
+            | 12 | Gestion du risque par l’audité | Traitement du risque | Réduire, Transférer, Éviter, Accepter (Norme 11.5) | FRAP (Norme 11.5) |
+            | 13 | Recommandation par horizon | Recommandations | Correction immédiate, Action corrective, Action préventive, Amélioration durable | FRAP (Norme 14.4) |
+            | 14 | Plan d’action de l’audité | Engagement de l’audité | Action proposée, Pilote, Contributeurs, Échéance, Livrable attendu | FRAP (Norme 14.4) |
+            | 15 | Régularisation comptable | Impact comptable | Compte débité, Compte crédité, Montant, Écriture proposée SYSCOHADA | FRAP, Recos contrôle des comptes |
+            | 16 | Parties prenantes du constat | Circuit de diffusion | Responsable du processus, Direction concernée, Comité d’audit, Date de communication | FRAP (Norme 15.1) |
+            | 17 | Évolution par rapport aux audits passés | Historique du constat | Constat récurrent, Mission précédente, Recommandation antérieure, Statut antérieur | FRAP (Norme 15.2) |
+            | 18 | Risque résiduel après action | Risque après traitement | Risque actuel, Effet attendu de l’action, Risque cible, Écart à résorber | FRAP (Normes 14.4 et 14.5) |
+            | 19 | Validation hiérarchique | Circuit de validation | Rédacteur, Superviseur, Directeur audit, Date et visa | FRAP (Norme 12.3) |
+            | 20 | Contribution à la conclusion | Opinion de mission | Constat majeur ou mineur, Domaine impacté, Effet sur l’opinion, Niveau d’assurance | FRAP (Norme 14.5) |
+        - kn
+    - k
+- [Modélisation design]
+    - Description
+        - [Modélisation design] correspond a la modelisation d’un groupe de colonnes qui partage des designation ou attribut qiu converge
+        - elle peut etre definir de maniere litteraire ou par la modelisation des colonnes dans sa definition
+        - Elle consiste a ajouter des entete horizontale Aux entete de base. Certaines colonnes de [Étape de mission] peuvent être regrouper selon une dénomination. Le dénomination susceptible d être appliquer peuvent être ajouter au dessus des colonnes concernées et juxtaposée l”une après l autre
+        - Si les colonnes de base existent dans [Modele] alors juste ajoute les colonnes lies aux niveau
+        - Si les colonnes de base n existent pas dans [Modélisation design], alors tu dois ajouter les colonnes de base qui manquent, les remplir selon le contexte du document, ensuite mettre en oeuvre [Modélisation design
+    - Objectif
+        - Permet de designer et de rendre plus pro les colonnes de l étape de mission en ajoutant des entetes horizontale Aux entetes de base
+    - [Rubrique audit]
+        - Description
+            - [Modele]  et [Modélisation design] sont constituees de [Rubrique audit]
+            - Les [Rubrique audit] sont les rubrique elabore ou collecte ou diffuse durant les activités d’audit, risque et controle ou qui integre les colonnes des activites ( mission d’audit interne, plan d’audit, cartographie des risques, surevillance permanente, suivi des recos et ) , phase de mission ou etape de mission
+            - exemple de Rubrique audit] : cycle, processus, sous processus, tache, tache cle, controle cle, controle , niveau 1, controle niveau 2n causes, consequences, probabilité, impact, criticite, operationnel, plan d’action, delais, document, preuve, dispositif de maiytise des risques, operation, docmaines, transactions, donnees  etc
+    - Designation
+        - Designation = [Rubrique audit] de niveau 1 +  [Rubrique audit] de niveau 2/3/4
+        - Exemple
+            
+            
+            - [Cycle par sous processus]
+                - [Cycle par sous processus] = 3 [Niveau ]
+                    - [Niveau 1] = Cycle
+                    - [Niveau 2] = Processus
+                    - [Niveau 3] = taches, opérationnel, document
+    - variable complementaire de [Modélisation design]
+        - Nb de [Modélisation design] =  le nombre de  [Modélisation design] a integrer dans [User_message] par  [Etape de mission] ou [Document]
+        - Nb de colonne de [Modélisation design] =  le nombre de  colonne total à integrer dans [Modélisation design] et a integrer dans [User_message] par  [Etape de mission] ou [Document]
+        - [Max] de [Modélisation design] = le nombre maximal de  [Modélisation design] a integrer dans [User_message] par  [Etape de mission] ou [Document]
+        - [Min] de  [Modélisation design] = le nombre mainimal de  [Modélisation design] a integrer dans [User_message] par  [Etape de mission] ou [Document]
+        - [Modélisation design] = [Mode auto] te donne le choix de modeliser  et integrer les  [Modélisation design] de ton choix par  [Etape de mission] ou [Document]
+        - Conception de [Modélisation design] = [Mode auto] cette variable te donne l autorisation de designer tes [Modélisation design]  selon le contexte, sans suivre uniquement Exemples de [Modélisation design]
+        
+        Nombre de [Modélisation design]
+        
+    - Instruction
+        - Lorsqu’une [Modélisation design] est ajoute dans une [User_message], alors les colonnes et entetes de colonnes definies doivent apparaitre dans le design de  [Etape de mission] ou [Document], en plus des colonnes definies dans [Modele]
+        - [Modele]  et [Modélisation design] sont complementaires, tout en evitant les doublons
+        - si [Modélisation design] est definies pour  une [Etape de mission] ou [Document], alors la variable est egament integre dans la [User_message], afin que l agent charger d elaborer ne [Etape de mission] ou [Document] puissent en tenir compte dans la modelisation en document word ou excel du document
+    - Exemples de [Modélisation design]
+        - [Cycle par opérations]
+            - [Cycle par opérations] = 2 [Niveau ]
+                - [Niveau 1] = Cycle
+                - [Niveau 2] = opérations financière, opérations administrative,  opérations operationnelles
+                    - [Niveau 2] = taches, opérationnel, document
+        - [Evaluation des risques par criticité]
+            - [Evaluation des risques par criticité] = 2 [Niveau ]
+                - [Niveau 1] = Evaluation des risques
+                - [Niveau 2] = probabilite, impact, criticite
+                    - [Niveau 2] = taches, opérationnel, document
+        - [Plan d’action]
+            - [Plan d’action]= 2 [Niveau ]
+                - [Niveau 1] = Plan d’action
+                - [Niveau 2] = Niveau 1, niveau 2, Niveau 3
+                    - [Niveau 2] = taches, opérationnel, document
+                - [Niveau 2] = point de contrôle, contrôle a realiser, document
+        - [Dispositif de controle interne par echellon]
+            - 
+            
+            | **DISPOSITIF DE CONTRÔLE INTERNE** |  |
+            | --- | --- |
+            | **1er échelon**
+            **Auto-contrôle / contrôle hiérarchique** | **2e échelon**
+            **Contrôle permanent / audit interne** |
+            - 
+        - [Risque inherent par impact]
+            - 
+            
+            |  | **RISQUE INHÉRENT** |  |
+            | --- | --- | --- |
+            | Prob | impact | Amplitude |
+    - Exemples de [User_message]
+        - "[Command] = /cartographie des risques"
+        - [Processus] = Gestion des comptes inactifs et dépôts sous mandat de justice",
+        - [Modélisation design] = [Cycle par sous processus], [Evaluation des risques par criticité]
+        - [Cycle par sous processus]= 3 [Niveau]
+            - [Niveau 1] = Cycle
+            - [Niveau 2] = Processus
+            - Niveau 3] = taches, opérationnel, document
+        - [Evaluation des risques par criticité]
+            - [Niveau 1] = Evaluation des risques
+            - [Niveau 2] =  Probabilite, impact, criticite
+        - [Modele] = no, Sous-processus, Tâche clé, Risque identifié, Cause racine, Impact, Probabilité, Criticité brute, Dispositif de maîtrise des risques, Criticité nette",
+        - [Nb de lignes] = 20
+        - [Demo] = Activate"
+    - Hhhj
+- [Contexte]
+    - Au niveau des etapes de mission, nous avons integrer diverses actions
+        - Importer etape de mission
+        - importer etape de mission
+    - les etapes de mission etaient simples avec des tables ordinaires.Nous avons introduit la notion de  [Modélisation design], voir capture en pieces jointes
+- [Tache] importer et exporter [Modélisation design]
+    - Tu dois mettre à jour les actions du menu contextuel des etapes de mission, afin que on puisse importer  ou exporter des etapes de mission avec [Modélisation design] ou sans [Modélisation design]

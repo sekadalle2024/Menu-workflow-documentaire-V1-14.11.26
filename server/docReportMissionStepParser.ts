@@ -8,6 +8,13 @@ import type {
   MissionStepDocBlock,
   MissionStepDocumentData,
 } from '../src/types/missionStepDocument';
+import type { DesignModelingPresetId } from '../src/types/tableDesign';
+import { resolveTablesForDesignMode } from '../src/utils/tableDesignModeling';
+import {
+  extractStructuredHtmlTable,
+  extractStructuredWordXmlTable,
+  extractStructuredWordXmlTables,
+} from './tableSpanExtractor';
 
 const require = createRequire(import.meta.url);
 const WordExtractor = require('word-extractor') as new () => {
@@ -17,6 +24,11 @@ const WordExtractor = require('word-extractor') as new () => {
     getFooters?: (options?: { includeFootnotes?: boolean }) => string;
   }>;
 };
+
+export interface DocReportParseOptions {
+  designMode?: 'auto' | 'with-design' | 'without-design';
+  designPreset?: DesignModelingPresetId;
+}
 
 export interface DocReportParseResult {
   document: MissionStepDocumentData;
@@ -138,16 +150,7 @@ function finalizeMatrixToTable(
 }
 
 function parseSingleHtmlTable(tableHtml: string, tableIndex: number, hintTitle?: string): ParsedBaseTable | null {
-  const rowMatches = tableHtml.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) || [];
-  const matrix: string[][] = [];
-  for (const rowHtml of rowMatches) {
-    const cellMatches = rowHtml.match(/<(th|td)\b[^>]*>[\s\S]*?<\/(th|td)>/gi) || [];
-    const rowCells = cellMatches.map((cellHtml) =>
-      stripTags(cellHtml.replace(/^<(th|td)\b[^>]*>/i, '').replace(/<\/(th|td)>$/i, ''), true)
-    );
-    if (rowCells.length > 0) matrix.push(rowCells);
-  }
-  return finalizeMatrixToTable(matrix, tableIndex, hintTitle);
+  return extractStructuredHtmlTable(tableHtml, tableIndex, hintTitle, 'doc-report-tbl');
 }
 
 function parseHtmlReportToDocument(
@@ -157,7 +160,6 @@ function parseHtmlReportToDocument(
   defaultHeaderText?: string,
   defaultFooterText?: string
 ): { blocks: MissionStepDocBlock[]; tables: ParsedBaseTable[]; headerText: string; footerText: string } {
-  // Extraire en-tête/pied de page Word HTML s'ils existent (mso-element:header / footer)
   let extractedHeader = defaultHeaderText || '';
   let extractedFooter = defaultFooterText || '';
 
@@ -172,7 +174,6 @@ function parseHtmlReportToDocument(
     if (ftrText) extractedFooter = ftrText;
   }
 
-  // Isoler la section principale si possible, en retirant les conteneurs mso header/footer du flux principal
   const bodyMatch = html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
   let bodyContent = bodyMatch ? bodyMatch[1] : html;
   bodyContent = bodyContent
@@ -184,7 +185,6 @@ function parseHtmlReportToDocument(
   const blocks: MissionStepDocBlock[] = [];
   const tables: ParsedBaseTable[] = [];
 
-  // Tokeniser séquentiellement les tableaux, sauts de page, titres, paragraphes et items de liste sans capture imbriquée destructrice
   const tokenRegex =
     /(<table\b[^>]*>[\s\S]*?<\/table>|<hr\b[^>]*\/?>|<br\b[^>]*page-break[^>]*>|<h([1-6])\b[^>]*>[\s\S]*?<\/h\2>|<li\b[^>]*>[\s\S]*?<\/li>|<p\b[^>]*>[\s\S]*?<\/p>)/gi;
 
@@ -273,7 +273,6 @@ function parseHtmlReportToDocument(
       const text = stripTags(token, true);
       if (!text || text === '\u00a0') continue;
 
-      // Vérifier si ce <p> vient d'un style Word MsoTitle / Heading1 / Titre1 / numérotation hiérarchique
       const isHeadingClass = /class\s*=\s*["'][^"']*(MsoTitle|MsoHeading|Heading|Titre)/i.test(
         token
       );
@@ -347,28 +346,7 @@ function parseWordXmlParagraphText(pXml: string): {
 }
 
 function parseWordXmlTable(tblXml: string, tableIndex: number, hintTitle?: string): ParsedBaseTable | null {
-  const rowMatches = tblXml.match(/<w:tr\b[\s\S]*?<\/w:tr>/gi) || [];
-  const matrix: string[][] = [];
-
-  for (const tr of rowMatches) {
-    const cellMatches = tr.match(/<w:tc\b[\s\S]*?<\/w:tc>/gi) || [];
-    const rowCells = cellMatches.map((tc) => {
-      const pMatches = tc.match(/<w:p\b[\s\S]*?<\/w:p>/gi) || [];
-      if (pMatches.length === 0) {
-        const rawT = (tc.match(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/gi) || [])
-          .map((t) => t.replace(/<[^>]+>/g, ''))
-          .join('');
-        return decodeXmlEntities(rawT);
-      }
-      return pMatches
-        .map((p) => parseWordXmlParagraphText(p).text)
-        .filter((s) => s.length > 0)
-        .join('\n');
-    });
-    if (rowCells.length > 0) matrix.push(rowCells);
-  }
-
-  return finalizeMatrixToTable(matrix, tableIndex, hintTitle);
+  return extractStructuredWordXmlTable(tblXml, tableIndex, hintTitle, 'doc-report-tbl');
 }
 
 function parseWordXmlReport(
@@ -378,7 +356,6 @@ function parseWordXmlReport(
   headerText?: string,
   footerText?: string
 ): { blocks: MissionStepDocBlock[]; tables: ParsedBaseTable[]; headerText: string; footerText: string } {
-  // Extraire le corps <w:body>...</w:body> et itérer ses enfants directs <w:p> et <w:tbl> dans l'ordre exact
   const bodyMatch = xml.match(/<w:body\b[^>]*>([\s\S]*?)<\/w:body>/i);
   const bodyXml = bodyMatch ? bodyMatch[1] : xml;
 
@@ -387,7 +364,6 @@ function parseWordXmlReport(
   let blockIdx = 0;
   let lastHeading: string | undefined;
 
-  // Analyser séquentiellement en cherchant le prochain <w:tbl ou <w:p de premier niveau
   let cursor = 0;
   while (cursor < bodyXml.length) {
     const nextTbl = bodyXml.indexOf('<w:tbl', cursor);
@@ -413,7 +389,6 @@ function parseWordXmlReport(
       continue;
     }
 
-    // Assurer qu'on matche bien <w:p> ou <w:p ...> et pas <w:pPr>/<w:pStyle>
     const afterChar = bodyXml[nextP + 4];
     if (afterChar !== '>' && afterChar !== ' ' && afterChar !== '/') {
       cursor = nextP + 4;
@@ -548,10 +523,23 @@ function parsePlainReportText(
   };
 }
 
+function applyDesignOptionToTables(
+  tables: ParsedBaseTable[],
+  options?: DocReportParseOptions
+): ParsedBaseTable[] {
+  const capped = tables.slice(0, 10);
+  return resolveTablesForDesignMode(
+    capped,
+    options?.designMode ?? 'auto',
+    options?.designPreset ?? 'auto'
+  );
+}
+
 export async function parseDocReportFileToMissionStep(
   buffer: Buffer,
   fileName: string,
-  stepLabel = 'Étape de mission'
+  stepLabel = 'Étape de mission',
+  options?: DocReportParseOptions
 ): Promise<DocReportParseResult> {
   const warnings: string[] = [];
   const headAscii = buffer.subarray(0, 128).toString('utf8');
@@ -591,6 +579,12 @@ export async function parseDocReportFileToMissionStep(
         }
       }
 
+      const docXmlFile = zip.file('word/document.xml');
+      const docXml = docXmlFile ? await docXmlFile.async('string') : null;
+      const xmlTables = docXml
+        ? extractStructuredWordXmlTables(docXml, 'doc-report-tbl')
+        : [];
+
       // Préférer Mammoth pour un HTML riche avec <h1>/<h2>/<h3>/<p>/<table> dans l'ordre du document
       const mammothRes = await mammoth.convertToHtml({ buffer });
       if (mammothRes.messages?.length) {
@@ -604,6 +598,16 @@ export async function parseDocReportFileToMissionStep(
         ftrText
       );
       if (parsedFromHtml.blocks.length > 0) {
+        // Enrichir chaque table Mammoth avec les spans multi-niveaux & couleurs <w:shd> de word/document.xml
+        const enrichedTables = parsedFromHtml.tables.map((t, idx) => {
+          const xmlMatch = xmlTables[idx];
+          if (!xmlMatch) return t;
+          return {
+            ...xmlMatch,
+            id: t.id,
+            title: t.title || xmlMatch.title,
+          };
+        });
         return {
           document: {
             headerText: parsedFromHtml.headerText,
@@ -612,16 +616,14 @@ export async function parseDocReportFileToMissionStep(
             sourceFileName: fileName,
             updatedAt: Date.now(),
           },
-          tables: parsedFromHtml.tables.slice(0, 10),
-          parserEngine: 'mammoth + jszip (Rapport .docx)',
+          tables: applyDesignOptionToTables(enrichedTables, options),
+          parserEngine: 'mammoth + jszip OOXML spans/couleurs (Rapport .docx)',
           detectedFormat: 'docx',
           warnings,
         };
       }
 
-      const docXmlFile = zip.file('word/document.xml');
-      if (docXmlFile) {
-        const docXml = await docXmlFile.async('string');
+      if (docXml) {
         const parsedXml = parseWordXmlReport(docXml, fileName, stepLabel, hdrText, ftrText);
         if (parsedXml.blocks.length > 0) {
           return {
@@ -632,8 +634,8 @@ export async function parseDocReportFileToMissionStep(
               sourceFileName: fileName,
               updatedAt: Date.now(),
             },
-            tables: parsedXml.tables.slice(0, 10),
-            parserEngine: 'jszip (word/document.xml)',
+            tables: applyDesignOptionToTables(parsedXml.tables, options),
+            parserEngine: 'jszip (word/document.xml · spans & couleurs)',
             detectedFormat: 'docx',
             warnings,
           };
@@ -672,7 +674,7 @@ export async function parseDocReportFileToMissionStep(
           sourceFileName: fileName,
           updatedAt: Date.now(),
         },
-        tables: parsed.tables.slice(0, 10),
+        tables: applyDesignOptionToTables(parsed.tables, options),
         parserEngine: 'word-extractor + cfb (Rapport OLE2 .doc)',
         detectedFormat: 'doc-ole2',
         warnings,
@@ -708,8 +710,8 @@ export async function parseDocReportFileToMissionStep(
           sourceFileName: fileName,
           updatedAt: Date.now(),
         },
-        tables: parsedHtml.tables.slice(0, 10),
-        parserEngine: 'HTML/Word .doc report parser',
+        tables: applyDesignOptionToTables(parsedHtml.tables, options),
+        parserEngine: 'HTML/Word .doc report span parser',
         detectedFormat: 'doc-html',
         warnings,
       };
@@ -728,8 +730,8 @@ export async function parseDocReportFileToMissionStep(
           sourceFileName: fileName,
           updatedAt: Date.now(),
         },
-        tables: parsedXml.tables.slice(0, 10),
-        parserEngine: 'Word 2003 XML report parser',
+        tables: applyDesignOptionToTables(parsedXml.tables, options),
+        parserEngine: 'Word 2003 XML report span parser',
         detectedFormat: 'doc-wordxml',
         warnings,
       };
@@ -752,7 +754,7 @@ export async function parseDocReportFileToMissionStep(
         sourceFileName: fileName,
         updatedAt: Date.now(),
       },
-      tables: parsedTxt.tables.slice(0, 10),
+      tables: applyDesignOptionToTables(parsedTxt.tables, options),
       parserEngine: 'Text/RTF report parser',
       detectedFormat: trimmedLower.startsWith('{\\rtf') ? 'doc-rtf' : 'text',
       warnings,
