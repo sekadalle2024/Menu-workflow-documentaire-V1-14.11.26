@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  BookMarked,
   BookOpen,
   Check,
   ChevronDown,
@@ -13,6 +14,7 @@ import {
   FileText,
   FileUp,
   Heading1,
+  Layers,
   Loader2,
   Lock,
   MessageSquarePlus,
@@ -22,9 +24,11 @@ import {
   RotateCcw,
   SeparatorHorizontal,
   Share2,
+  Sparkles,
   Table2,
   Trash2,
   Type,
+  Wand2,
   X,
 } from 'lucide-react';
 import {
@@ -59,7 +63,10 @@ import {
   syncDocumentWithTables,
 } from '../utils/missionStepDocumentModel';
 import { exportMissionStepToExcel } from '../utils/missionStepExcelExporter';
-import type { DesignModelingPresetId } from '../types/tableDesign';
+import type {
+  DesignModelingPresetId,
+  N8nDesignModelingMode,
+} from '../types/tableDesign';
 import {
   applyDesignModelingToTables,
   buildBodyMergeLookup,
@@ -70,6 +77,12 @@ import {
   stepHasAnyDesignModeling,
   stripDesignModelingFromTables,
 } from '../utils/tableDesignModeling';
+import {
+  buildStarterDesignBlocks,
+  loadSavedN8nDesignConfig,
+  N8N_DESIGN_MODES,
+} from '../utils/n8nDesignModeling';
+import { ModelisationDesignPanel } from './ModelisationDesignPanel';
 import {
   getWorkflowTheme,
   loadSavedWorkflowTheme,
@@ -88,6 +101,8 @@ interface MissionStepTableViewerProps {
   flushTop?: boolean;
   compactHeader?: boolean;
   initialViewMode?: 'tables' | 'document';
+  initialN8nDesignMode?: N8nDesignModelingMode | null;
+  n8nDesignNonce?: number;
   onSendStepToChat: (node: WorkflowTreeNode, tables: ParsedBaseTable[]) => void;
   onSqliteSynced?: (
     detail: string,
@@ -109,6 +124,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   flushTop = false,
   compactHeader = false,
   initialViewMode,
+  initialN8nDesignMode = null,
+  n8nDesignNonce = 0,
   onSendStepToChat,
   onSqliteSynced,
   onClose,
@@ -145,10 +162,21 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   const [importingDoc, setImportingDoc] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
-  const [openHeaderSubmenu, setOpenHeaderSubmenu] = useState<'import' | 'export' | null>(null);
-  const [openRowSubmenu, setOpenRowSubmenu] = useState<'import' | 'export' | null>(null);
+  const [openHeaderSubmenu, setOpenHeaderSubmenu] = useState<
+    'import' | 'export' | 'modelisation-design' | null
+  >(null);
+  const [openRowSubmenu, setOpenRowSubmenu] = useState<
+    'import' | 'export' | 'modelisation-design' | null
+  >(null);
   const [selectedDesignPreset, setSelectedDesignPreset] =
     useState<DesignModelingPresetId>('auto');
+  const [openN8nDesignPanel, setOpenN8nDesignPanel] = useState<boolean>(
+    Boolean(initialN8nDesignMode)
+  );
+  const [activeN8nDesignMode, setActiveN8nDesignMode] =
+    useState<N8nDesignModelingMode>(initialN8nDesignMode ?? 'auto');
+  const [n8nPanelNonce, setN8nPanelNonce] = useState<number>(n8nDesignNonce);
+  const [n8nFocusBlockIndex, setN8nFocusBlockIndex] = useState<number | null>(null);
 
   const prevNodeIdRef = useRef<string | null>(null);
   const editingCellRef = useRef(editingCell);
@@ -182,6 +210,49 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
       setViewMode(initialViewMode);
     }
   }, [initialViewMode]);
+
+  useEffect(() => {
+    if (initialN8nDesignMode) {
+      setActiveN8nDesignMode(initialN8nDesignMode);
+      setOpenN8nDesignPanel(true);
+      setN8nPanelNonce((n) => n + 1);
+      setN8nFocusBlockIndex(null);
+    }
+  }, [initialN8nDesignMode, n8nDesignNonce]);
+
+  const contextMenuDesignBlocks = useMemo(() => {
+    const saved = loadSavedN8nDesignConfig(node.id, node.label, tables);
+    if (saved && saved.blocks.length > 0) return saved.blocks;
+    return buildStarterDesignBlocks(activeN8nDesignMode, tables, node.label);
+  }, [node.id, node.label, tables, activeN8nDesignMode, openN8nDesignPanel]);
+
+  const handleOpenN8nDesignMode = (
+    targetMode: N8nDesignModelingMode,
+    focusBlockIdx: number | null = null
+  ) => {
+    setActiveN8nDesignMode(targetMode);
+    setN8nFocusBlockIndex(focusBlockIdx);
+    setOpenN8nDesignPanel(true);
+    setN8nPanelNonce((n) => n + 1);
+    setOpenHeaderSubmenu(null);
+    setOpenRowSubmenu(null);
+    setRowMenu(null);
+  };
+
+  const handleN8nTablesReplaced = (nextTables: ParsedBaseTable[], detail: string) => {
+    const normalized = normalizeWorkflowBaseTables(nextTables);
+    setTables(normalized);
+    setDocData((prevDoc) =>
+      prevDoc
+        ? syncDocumentWithTables(prevDoc, normalized)
+        : buildDefaultMissionStepReportDocument(node, normalized, session.client)
+    );
+    setLastSyncNote(detail);
+    if (onExternalTablesChange) {
+      onExternalTablesChange(normalized, detail);
+    }
+    onSqliteSynced?.(detail, node, normalized);
+  };
 
   const formatPayload = useMemo(
     () => buildFormatageDataForNode(node, session.client, '2026'),
@@ -1224,6 +1295,89 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                 </div>
               )}
             </div>
+
+            {!isLocked && (
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-expanded={openHeaderSubmenu === 'modelisation-design'}
+                  onClick={() =>
+                    setOpenHeaderSubmenu((prev) =>
+                      prev === 'modelisation-design' ? null : 'modelisation-design'
+                    )
+                  }
+                  title="Configurer et exécuter la [Modélisation design] via workflow n8n"
+                  className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    openN8nDesignPanel
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-amber-500/90 text-slate-950 hover:bg-amber-400'
+                  }`}
+                >
+                  <Layers className="h-3 w-3" aria-hidden="true" />
+                  <span>[Modélisation design]</span>
+                  <ChevronDown className="h-3 w-3 opacity-85" aria-hidden="true" />
+                </button>
+
+                {openHeaderSubmenu === 'modelisation-design' && (
+                  <div
+                    role="menu"
+                    aria-label="Modes de Modélisation design"
+                    className="absolute right-0 top-full z-40 mt-1.5 w-64 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-xs text-slate-100 shadow-2xl"
+                  >
+                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                      Workflow n8n · Modélisation design
+                    </div>
+                    {N8N_DESIGN_MODES.map((m) => {
+                      const ModeIcon =
+                        m.id === 'auto'
+                          ? Wand2
+                          : m.id === 'manuel'
+                          ? Pencil
+                          : m.id === 'intelligent'
+                          ? Sparkles
+                          : BookMarked;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => handleOpenN8nDesignMode(m.id)}
+                          className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-100 hover:bg-slate-800 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2">
+                            <ModeIcon className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                            <span>{m.tag}</span>
+                          </span>
+                          <ChevronRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                    <div className="my-1 border-t border-slate-800" />
+                    <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                      Blocs en cours ({contextMenuDesignBlocks.length})
+                    </div>
+                    <div className="max-h-36 space-y-0.5 overflow-y-auto">
+                      {contextMenuDesignBlocks.map((blk, bIdx) => (
+                        <button
+                          key={blk.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleOpenN8nDesignMode(activeN8nDesignMode, bIdx)
+                          }
+                          className="flex w-full items-center justify-between gap-2 rounded px-2.5 py-1 text-left text-[11px] text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <span className="truncate">{blk.title}</span>
+                          <span className="shrink-0 text-[9px] text-amber-300">
+                            {blk.colonnesCouvertes.length}c
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             {!isLocked && (
               <button
                 type="button"
@@ -1396,7 +1550,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
           </div>
         )}
 
-        {/* Zone de contenu (pleine hauteur disponible) */}
+        {/* Zone de contenu split : Tables / Document à gauche + Fenêtre [Modélisation design] à droite */}
+        <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           onScroll={() => rowMenu && setRowMenu(null)}
           className={`min-h-0 flex-1 overflow-y-auto ${
@@ -2189,6 +2344,20 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
             </div>
           )}
         </div>
+        {openN8nDesignPanel && (
+          <ModelisationDesignPanel
+            node={node}
+            tables={tables}
+            session={session}
+            initialMode={activeN8nDesignMode}
+            modeNonce={n8nPanelNonce}
+            initialFocusBlockIndex={n8nFocusBlockIndex}
+            isLocked={isLocked}
+            onTablesReplaced={handleN8nTablesReplaced}
+            onClose={() => setOpenN8nDesignPanel(false)}
+          />
+        )}
+        </div>
       </div>
 
       {/* Menu contextuel clic droit / ⋮ sur cellule & ligne de table partagée */}
@@ -2339,6 +2508,88 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
 
             {!isLocked && (
               <>
+                <div className="my-1 border-t border-slate-800" />
+                <div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-expanded={openRowSubmenu === 'modelisation-design'}
+                    onClick={() =>
+                      setOpenRowSubmenu((prev) =>
+                        prev === 'modelisation-design' ? null : 'modelisation-design'
+                      )
+                    }
+                    className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-300 hover:bg-slate-800 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Layers className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                      <span>[Modélisation design]</span>
+                    </span>
+                    <ChevronRight
+                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                        openRowSubmenu === 'modelisation-design' ? 'rotate-90' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {openRowSubmenu === 'modelisation-design' && (
+                    <div
+                      role="menu"
+                      aria-label="Sous-menu Modélisation design"
+                      className="mx-1.5 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
+                    >
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                        Modes Workflow n8n
+                      </div>
+                      {N8N_DESIGN_MODES.map((m) => {
+                        const ModeIcon =
+                          m.id === 'auto'
+                            ? Wand2
+                            : m.id === 'manuel'
+                            ? Pencil
+                            : m.id === 'intelligent'
+                            ? Sparkles
+                            : BookMarked;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleOpenN8nDesignMode(m.id)}
+                            className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2">
+                              <ModeIcon className="h-3 w-3 text-amber-400" aria-hidden="true" />
+                              <span>{m.tag}</span>
+                            </span>
+                            <ChevronRight className="h-3 w-3 text-slate-500" aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                      <div className="my-0.5 border-t border-slate-800" />
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                        Détail des blocs ({contextMenuDesignBlocks.length})
+                      </div>
+                      {contextMenuDesignBlocks.map((blk, bIdx) => (
+                        <button
+                          key={blk.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() =>
+                            handleOpenN8nDesignMode(activeN8nDesignMode, bIdx)
+                          }
+                          className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[10px] text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <span className="truncate">{blk.title}</span>
+                          <span className="shrink-0 text-[9px] text-amber-300">
+                            {blk.colonnesCouvertes.length}c
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div className="my-1 border-t border-slate-800" />
                 <div>
                   <button

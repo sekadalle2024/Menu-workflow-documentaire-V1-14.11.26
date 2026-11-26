@@ -196,14 +196,19 @@ export function resolveCellVisualStyle(
     headerNorm.includes('evaluation');
 
   if (isSemanticCol) {
+    const valBase = valNorm.replace(/\([^)]*\)/g, '').trim();
     if (
-      valNorm === 'eleve' ||
-      valNorm === 'elevee' ||
-      valNorm === 'tres eleve' ||
-      valNorm === 'critique' ||
-      valNorm === 'forte' ||
-      valNorm === 'fort' ||
-      valNorm === 'majeur'
+      valBase === 'eleve' ||
+      valBase === 'elevee' ||
+      valBase === 'tres eleve' ||
+      valBase === 'tres elevee' ||
+      valBase === 'critique' ||
+      valBase === 'forte' ||
+      valBase === 'fort' ||
+      valBase === 'majeur' ||
+      valBase === 'majeure' ||
+      valBase.startsWith('critique ') ||
+      valBase.startsWith('eleve')
     ) {
       return {
         bgColor: '#FF0000',
@@ -212,7 +217,14 @@ export function resolveCellVisualStyle(
         align: 'center',
       };
     }
-    if (valNorm === 'moyen' || valNorm === 'moyenne' || valNorm === 'modere' || valNorm === 'moderee') {
+    if (
+      valBase === 'moyen' ||
+      valBase === 'moyenne' ||
+      valBase === 'modere' ||
+      valBase === 'moderee' ||
+      valBase.startsWith('moyen') ||
+      valBase.startsWith('modere')
+    ) {
       return {
         bgColor: '#FFFF00',
         textColor: '#000000',
@@ -221,11 +233,13 @@ export function resolveCellVisualStyle(
       };
     }
     if (
-      valNorm === 'faible' ||
-      valNorm === 'bas' ||
-      valNorm === 'basse' ||
-      valNorm === 'mineur' ||
-      valNorm === 'negligeable'
+      valBase === 'faible' ||
+      valBase === 'bas' ||
+      valBase === 'basse' ||
+      valBase === 'mineur' ||
+      valBase === 'mineure' ||
+      valBase === 'negligeable' ||
+      valBase.startsWith('faible')
     ) {
       return {
         bgColor: '#00B050',

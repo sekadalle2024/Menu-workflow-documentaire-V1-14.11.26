@@ -6,7 +6,11 @@ import {
 } from '../data/missionStepsFormatData';
 import { ClientSessionConfig, MissionStepFormatType, WorkflowTreeNode } from '../types/workflow';
 import type { MissionStepDocumentData } from '../types/missionStepDocument';
-import type { DesignModelingPresetId } from '../types/tableDesign';
+import type {
+  DesignModelingPresetId,
+  N8nDesignBlock,
+  N8nDesignModelingMode,
+} from '../types/tableDesign';
 
 export interface SqliteUserRow {
   id: string;
@@ -1077,6 +1081,99 @@ export async function importMissionStepFromExcelFile(
     parserEngine: payload.parserEngine || 'excel-parser',
     detectedFormat: payload.detectedFormat || 'xlsx',
     warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
+    messageRow,
+  };
+}
+
+export interface N8nModelisationDesignExecutionResult {
+  tables: ParsedBaseTable[];
+  blocks: N8nDesignBlock[];
+  stepTitle: string;
+  mode: N8nDesignModelingMode;
+  parserEngine: string;
+  userMessagePreview?: string;
+  messageRow: SqliteMessageRow;
+}
+
+/**
+ * Collecte les tables courantes de l'étape (vides ou renseignées), les envoie vers le workflow n8n
+ * `modelisation_designer`, écrase les tables existantes avec la réponse structurée et persiste dans SQLite.
+ */
+export async function runN8nModelisationDesignOnStep(options: {
+  node: WorkflowTreeNode;
+  tables: ParsedBaseTable[];
+  mode: N8nDesignModelingMode;
+  blocks: N8nDesignBlock[];
+  stepTitle?: string;
+  nbLignes?: number;
+  clientName?: string;
+  userId?: string;
+}): Promise<N8nModelisationDesignExecutionResult> {
+  const {
+    node,
+    tables,
+    mode,
+    blocks,
+    stepTitle = node.label,
+    nbLignes = 20,
+    clientName = 'Banque Atlantique UMOA',
+    userId = 'user_admin_oha',
+  } = options;
+
+  const msgId = node.sqliteMessageId || `msg_${node.id.replace(/^(user|team)-/, '')}`;
+  const convId = node.sqliteConversationId || 'conv_tres_2026_mission';
+
+  const res = await fetch('/api/mission-steps/n8n-modelisation-design', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      nodeId: node.id,
+      stepLabel: node.label,
+      stepTitle,
+      conversationId: convId,
+      messageId: msgId,
+      updatedBy: userId,
+      client: clientName,
+      mode,
+      nbLignes,
+      blocks,
+      tables,
+    }),
+  });
+
+  const payload = (await res.json()) as {
+    error?: string;
+    tables?: ParsedBaseTable[];
+    blocks?: N8nDesignBlock[];
+    stepTitle?: string;
+    mode?: N8nDesignModelingMode;
+    parserEngine?: string;
+    userMessagePreview?: string;
+  };
+
+  if (!res.ok || !Array.isArray(payload.tables) || payload.tables.length === 0) {
+    throw new Error(
+      payload.error ||
+        'Le workflow n8n [Modélisation design] n’a pas retourné de tables valides.'
+    );
+  }
+
+  const normalizedTables = normalizeWorkflowBaseTables(payload.tables);
+  const { messageRow } = updateStepTablesInSqlite(
+    node,
+    normalizedTables,
+    userId,
+    `Workflow n8n [Modélisation design · Mode ${mode}] (${normalizedTables.length} table(s))`,
+    clientName
+  );
+
+  return {
+    tables: normalizedTables,
+    blocks: Array.isArray(payload.blocks) ? payload.blocks : blocks,
+    stepTitle: payload.stepTitle || stepTitle,
+    mode: payload.mode || mode,
+    parserEngine: payload.parserEngine || `n8n (${mode})`,
+    userMessagePreview: payload.userMessagePreview,
     messageRow,
   };
 }

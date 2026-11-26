@@ -8,6 +8,7 @@ import {
   ArrowRightLeft,
   ArrowUp,
   BarChart3,
+  BookMarked,
   BookOpen,
   CalendarRange,
   Check,
@@ -54,6 +55,7 @@ import {
   Search,
   Share2,
   ShieldAlert,
+  Sparkles,
   Table2,
   Trash2,
   Undo2,
@@ -62,6 +64,7 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  Wand2,
   X,
 } from 'lucide-react';
 import { WORKFLOW_SIDEBAR_ITEMS } from '../data/workflowCatalog';
@@ -151,6 +154,8 @@ import {
   WORKFLOW_THEMES,
   WorkflowThemeId,
 } from '../utils/workflowTheme';
+import { N8nDesignModelingMode } from '../types/tableDesign';
+import { N8N_DESIGN_MODES } from '../utils/n8nDesignModeling';
 
 interface TriCheckboxProps {
   state: 'checked' | 'unchecked' | 'indeterminate';
@@ -548,12 +553,16 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const [missionStepInitialViewMode, setMissionStepInitialViewMode] = useState<
     'tables' | 'document' | undefined
   >(undefined);
+  const [openedStepN8nDesignMode, setOpenedStepN8nDesignMode] =
+    useState<N8nDesignModelingMode | null>(null);
+  const [stepN8nDesignNonce, setStepN8nDesignNonce] = useState(0);
   const [showStepHeaderSubmenu, setShowStepHeaderSubmenu] = useState(false);
   const [showHeaderThemeSubmenu, setShowHeaderThemeSubmenu] = useState(false);
   const [showStepMenuThemesOpen, setShowStepMenuThemesOpen] = useState(false);
   const [showCtxThemeSubmenu, setShowCtxThemeSubmenu] = useState(false);
   const [showStepImportSubmenu, setShowStepImportSubmenu] = useState(false);
   const [showStepExportSubmenu, setShowStepExportSubmenu] = useState(false);
+  const [showStepDesignSubmenu, setShowStepDesignSubmenu] = useState(false);
   const [isImportingStepDoc, setIsImportingStepDoc] = useState(false);
   const [treePaneWidthPx, setTreePaneWidthPx] = useState<number>(() => {
     if (typeof window === 'undefined') return 380;
@@ -774,7 +783,8 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
   const openMissionStepPanel = (
     targetNode: WorkflowTreeNode,
-    preferredViewMode?: 'tables' | 'document'
+    preferredViewMode?: 'tables' | 'document',
+    n8nDesignMode?: N8nDesignModelingMode | null
   ) => {
     if (isNodeLockedOrWithinLockedAncestor(trees, targetNode.id) || targetNode.locked) {
       return;
@@ -789,6 +799,12 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     setOpenedAuditPlanState(null);
     setOpenedExportEtat(null);
     setMissionStepInitialViewMode(preferredViewMode);
+    if (n8nDesignMode) {
+      setOpenedStepN8nDesignMode(n8nDesignMode);
+      setStepN8nDesignNonce((n) => n + 1);
+    } else if (n8nDesignMode === null) {
+      setOpenedStepN8nDesignMode(null);
+    }
     setOpenedMissionStepNode(targetNode);
     setShowStepHeaderSubmenu(false);
     onJumpToNode(targetNode.id);
@@ -1426,6 +1442,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     setShowCtxThemeSubmenu(false);
     setShowStepImportSubmenu(false);
     setShowStepExportSubmenu(false);
+    setShowStepDesignSubmenu(false);
     setShowExportEtatSubmenu(
       node?.natureId === 'suivi-recos' || node?.natureId === 'plan-audit'
     );
@@ -3307,6 +3324,8 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 session={session}
                 refreshKey={sqliteRefreshNonce}
                 initialViewMode={missionStepInitialViewMode}
+                initialN8nDesignMode={openedStepN8nDesignMode}
+                n8nDesignNonce={stepN8nDesignNonce}
                 flushTop
                 isLocked={
                   isNodeLockedOrWithinLockedAncestor(trees, openedMissionStepNode.id) ||
@@ -3323,6 +3342,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 onSqliteSynced={onSqliteSynced}
                 onClose={() => {
                   setOpenedMissionStepNode(null);
+                  setOpenedStepN8nDesignMode(null);
                   setShowStepHeaderSubmenu(false);
                 }}
               />
@@ -4938,6 +4958,82 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           )}
                         </div>
                       </>
+                    )}
+
+                    {(resolveMissionStepClassification(ctxNode).isStep ||
+                      ctxNode.nodeType === 'document') && (
+                      <div>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-expanded={showStepDesignSubmenu}
+                          disabled={nodeEffectivelyLocked}
+                          onClick={() => {
+                            setShowStepImportSubmenu(false);
+                            setShowStepExportSubmenu(false);
+                            setShowStepDesignSubmenu((v) => !v);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-amber-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Layers className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                            <span>Modélisation design</span>
+                          </span>
+                          <ChevronRight
+                            className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                              showStepDesignSubmenu ? 'rotate-90' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+
+                        {showStepDesignSubmenu && (
+                          <div
+                            role="menu"
+                            aria-label="Modes de Modélisation design"
+                            className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
+                          >
+                            <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                              [Modélisation design] · n8n
+                            </div>
+                            {N8N_DESIGN_MODES.map((m) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                role="menuitem"
+                                disabled={nodeEffectivelyLocked}
+                                onClick={() => {
+                                  openMissionStepPanel(
+                                    ctxNode,
+                                    m.id === 'manuel' || m.id === 'auto' ? 'tables' : undefined,
+                                    m.id
+                                  );
+                                  setContextMenu(null);
+                                }}
+                                className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <span className="mt-0.5 shrink-0">
+                                  {m.id === 'auto' ? (
+                                    <Wand2 className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                                  ) : m.id === 'manuel' ? (
+                                    <Pencil className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                                  ) : m.id === 'intelligent' ? (
+                                    <Sparkles className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                                  ) : (
+                                    <BookMarked className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                  )}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block font-semibold text-white">{m.label}</span>
+                                  <span className="block text-[9.5px] leading-tight text-slate-400">
+                                    {m.shortDesc}
+                                  </span>
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     )}
 
                     {onShareNode && (

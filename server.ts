@@ -12,7 +12,16 @@ import {
 } from './server/sqliteMissionStore';
 import type { ParsedBaseTable } from './src/data/missionStepsFormatData';
 import type { MissionStepDocumentData } from './src/types/missionStepDocument';
-import type { DesignModelingPresetId } from './src/types/tableDesign';
+import type {
+  DesignModelingPresetId,
+  N8nDesignBlock,
+  N8nDesignModelingMode,
+} from './src/types/tableDesign';
+import {
+  buildN8nUserMessagePayload,
+  N8N_MODELISATION_WEBHOOK_URL,
+  parseN8nWebhookResponseToTables,
+} from './src/utils/n8nDesignModeling';
 
 interface ShareChangeLogEntry {
   id: string;
@@ -352,6 +361,112 @@ async function startServer() {
           ? err.message
           : 'Impossible de lire le document rapport Word (.doc/.docx).';
       res.status(422).json({ error: msg });
+    }
+  });
+
+  app.post('/api/mission-steps/n8n-modelisation-design', async (req: Request, res: Response) => {
+    const body = req.body as {
+      nodeId?: string;
+      stepLabel?: string;
+      stepTitle?: string;
+      conversationId?: string;
+      messageId?: string;
+      updatedBy?: string;
+      client?: string;
+      mode?: N8nDesignModelingMode;
+      nbLignes?: number;
+      blocks?: N8nDesignBlock[];
+      tables?: ParsedBaseTable[];
+    };
+
+    if (!body?.nodeId) {
+      res.status(400).json({ error: 'Identifiant d’étape (nodeId) requis.' });
+      return;
+    }
+
+    const mode: N8nDesignModelingMode =
+      body.mode === 'manuel' ||
+      body.mode === 'intelligent' ||
+      body.mode === 'librairie'
+        ? body.mode
+        : 'auto';
+    const blocks = Array.isArray(body.blocks) ? body.blocks : [];
+    const tables = Array.isArray(body.tables) ? body.tables : [];
+    const stepLabel = body.stepLabel || body.nodeId;
+    const stepTitle = body.stepTitle || stepLabel;
+    const nbLignes =
+      typeof body.nbLignes === 'number' && body.nbLignes > 0 ? Math.min(200, Math.round(body.nbLignes)) : 20;
+
+    const { payload, userMessage } = buildN8nUserMessagePayload({
+      stepTitle,
+      mode,
+      blocks,
+      tables,
+      nbLignes,
+      nodeId: body.nodeId,
+      client: body.client,
+    });
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 55000);
+      let webhookRes: globalThis.Response;
+      try {
+        webhookRes = await fetch(N8N_MODELISATION_WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+
+      const rawText = await webhookRes.text();
+      if (!webhookRes.ok) {
+        res.status(502).json({
+          error: `Le workflow n8n a retourné HTTP ${webhookRes.status} : ${rawText.slice(0, 260) || webhookRes.statusText}`,
+        });
+        return;
+      }
+
+      let rawJson: unknown = rawText;
+      try {
+        rawJson = JSON.parse(rawText);
+      } catch {
+        // parseN8nWebhookResponseToTables sait aussi extraire un bloc ```json``` dans du texte
+      }
+
+      const parsed = parseN8nWebhookResponseToTables(rawJson, stepTitle, blocks);
+      const record = saveStepTablesToServerSqlite({
+        nodeId: body.nodeId,
+        stepLabel,
+        conversationId: body.conversationId,
+        messageId: body.messageId,
+        tables: parsed.tables,
+        sourceFile: `n8n:modelisation_designer (${mode})`,
+        parserEngine: `n8n · [Modélisation design] (${mode})`,
+        updatedBy: body.updatedBy || 'user_admin_oha',
+        action: `n8n_modelisation_design_${mode}`,
+      });
+
+      res.json({
+        tables: parsed.tables,
+        blocks: parsed.blocks,
+        stepTitle: parsed.stepTitle,
+        mode,
+        parserEngine: `n8n · [Modélisation design] (${mode})`,
+        userMessagePreview: userMessage,
+        record,
+      });
+    } catch (err) {
+      const isAbort = err instanceof Error && err.name === 'AbortError';
+      const msg = isAbort
+        ? 'Délai dépassé lors de la réponse du workflow n8n (55 s).'
+        : err instanceof Error
+        ? err.message
+        : 'Impossible de joindre le workflow n8n [Modélisation design].';
+      res.status(502).json({ error: msg });
     }
   });
 
