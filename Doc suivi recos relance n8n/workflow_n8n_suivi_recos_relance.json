@@ -1,0 +1,225 @@
+{
+  "name": "Suivi des Recos — Relance Email Echues (Manuel & Auto)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "suivi-recos-relance",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "wh-relance-recos",
+      "name": "Webhook · Relance Recos Échues (Manuel)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        280
+      ],
+      "webhookId": "suivi-recos-relance"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "sched-relance-recos",
+      "name": "Planificateur Auto (Désactivé · Futur)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        500
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Node Code JavaScript (n8n) — Validation, Regex Extraction HTML/JSON & Génération Mail Standard MIME RFC 2822\nconst inputItems = $input.all();\nconst rawRoot = inputItems[0]?.json || {};\nconst payload = rawRoot.body && typeof rawRoot.body === 'object' ? rawRoot.body : rawRoot;\n\nconst SENDER_EMAIL = String(payload.senderEmail || 'ohada.finance@gmail.com').trim();\nconst SENDER_NAME = String(payload.senderName || 'Audit Interne · E-audit Pro').trim();\nconst MODE = payload.mode === 'auto' ? 'auto' : 'manual';\nconst DRY_RUN = Boolean(payload.dryRun);\nconst GROUP_BY_RECIPIENT = payload.groupByRecipient !== false;\nconst REFERENCE_DATE = String(payload.referenceDate || new Date().toLocaleDateString('fr-FR')).trim();\nconst CUSTOM_SUBJECT = String(payload.customSubject || '').trim();\nconst CUSTOM_INTRO = String(payload.customIntro || '').trim();\nconst CUSTOM_CLOSING = String(payload.customClosing || '').trim();\n\nconst EMAIL_REGEX = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/i;\n\nfunction stripHtml(html) {\n  return String(html || '')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/gi, ' ')\n    .replace(/&amp;/gi, '&')\n    .replace(/&lt;/gi, '<')\n    .replace(/&gt;/gi, '>')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfunction escapeHtml(str) {\n  return String(str || '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#39;');\n}\n\nfunction extractOverdueItemsFromHtmlTable(htmlString) {\n  if (!htmlString || typeof htmlString !== 'string') return [];\n  const rows = [];\n  const trRegex = /<tr[^>]*>([\\s\\S]*?)<\\/tr>/gi;\n  const cellRegex = /<t[dh][^>]*>([\\s\\S]*?)<\\/t[dh]>/gi;\n  let trMatch;\n  let rowIndex = 0;\n  while ((trMatch = trRegex.exec(htmlString)) !== null) {\n    const cells = [];\n    let cellMatch;\n    cellRegex.lastIndex = 0;\n    while ((cellMatch = cellRegex.exec(trMatch[1])) !== null) {\n      cells.push(stripHtml(cellMatch[1]));\n    }\n    if (rowIndex > 0 && cells.length >= 6) {\n      const daysMatch = (cells[9] || '').match(/(\\d+)/);\n      rows.push({\n        no: Number.parseInt(cells[0], 10) || rowIndex,\n        refRecos: cells[1] || '',\n        intituleRecos: cells[2] || '',\n        mission: cells[3] || '',\n        direction: cells[4] || '',\n        responsable: cells[5] || '',\n        delai: cells[6] || '',\n        reportDelai: cells[7] || 'Néant',\n        effectiveDeadline: cells[8] || cells[6] || '',\n        daysOverdue: daysMatch ? Number.parseInt(daysMatch[1], 10) : 1,\n        evaluationRisque: cells[10] || 'Majeur',\n        statut: cells[11] || 'Non réalisé',\n        emailAudite: cells[12] || '',\n        emailAuditeur: cells[13] || ''\n      });\n    }\n    rowIndex++;\n  }\n  return rows;\n}\n\nlet recos = Array.isArray(payload.items) ? payload.items : [];\nif (recos.length === 0 && typeof payload.htmlTable === 'string') {\n  recos = extractOverdueItemsFromHtmlTable(payload.htmlTable);\n}\n\nif (recos.length === 0) {\n  return [{\n    json: {\n      canSend: false,\n      dryRun: DRY_RUN,\n      mode: MODE,\n      reason: 'Aucune recommandation échue fournie dans la requête.',\n      recipientEmail: '',\n      refSummary: 'Aucun'\n    }\n  }];\n}\n\nconst normalizedRecos = recos.map((item) => ({\n  no: item.no ?? '',\n  refRecos: String(item.refRecos || 'REC-N/A').trim(),\n  intituleRecos: String(item.intituleRecos || item.intitule || 'Recommandation').trim(),\n  intitule: String(item.intitule || item.intituleRecos || '').trim(),\n  mission: String(item.mission || 'Mission d’audit interne').trim(),\n  direction: String(item.direction || '').trim(),\n  processus: String(item.processus || '').trim(),\n  responsable: String(item.responsable || 'Responsable concerné').trim(),\n  emailAudite: String(item.emailAudite || '').trim(),\n  emailAuditeur: String(item.emailAuditeur || '').trim(),\n  delai: String(item.delai || '').trim(),\n  reportDelai: String(item.reportDelai || 'Néant').trim(),\n  effectiveDeadline: String(item.effectiveDeadline || item.delai || '').trim(),\n  daysOverdue: Number(item.daysOverdue || 1),\n  evaluationRisque: String(item.evaluationRisque || 'Majeur').trim(),\n  statut: String(item.statut || 'Non réalisé').trim(),\n  recommandation: String(item.recommandation || '').trim(),\n  planAction: String(item.planAction || '').trim(),\n  document: String(item.document || '').trim()\n}));\n\n// Regroupement par destinataire ou 1 mail par recommandation\nconst batches = [];\nif (GROUP_BY_RECIPIENT) {\n  const mapByEmail = new Map();\n  for (const r of normalizedRecos) {\n    const key = (r.emailAudite || `invalid:${r.refRecos}`).toLowerCase();\n    if (!mapByEmail.has(key)) mapByEmail.set(key, []);\n    mapByEmail.get(key).push(r);\n  }\n  for (const [, group] of mapByEmail.entries()) {\n    batches.push(group);\n  }\n} else {\n  for (const r of normalizedRecos) {\n    batches.push([r]);\n  }\n}\n\nfunction encodeMimeSubjectUtf8(subject) {\n  const b64 = Buffer.from(subject, 'utf-8').toString('base64');\n  return `=?UTF-8?B?${b64}?=`;\n}\n\nfunction toBase64Url(str) {\n  return Buffer.from(str, 'utf-8')\n    .toString('base64')\n    .replace(/\\+/g, '-')\n    .replace(/\\//g, '_')\n    .replace(/=+$/g, '');\n}\n\nreturn batches.map((group) => {\n  const first = group[0];\n  const recipientEmail = first.emailAudite;\n  const emailValid = EMAIL_REGEX.test(recipientEmail);\n  const ccList = Array.from(new Set(group.map((g) => g.emailAuditeur).filter((e) => EMAIL_REGEX.test(e) && e.toLowerCase() !== recipientEmail.toLowerCase())));\n\n  const maxDelay = Math.max(...group.map((g) => g.daysOverdue || 0));\n  const refs = group.map((g) => g.refRecos).join(', ');\n  const isMultiple = group.length > 1;\n\n  const defaultSubject = isMultiple\n    ? `[RELANCE AUDIT INTERNE] ${group.length} recommandations échues au ${REFERENCE_DATE} (${refs}) — Retard max ${maxDelay} j`\n    : `[RELANCE AUDIT INTERNE] Recommandation échue ${first.refRecos} — ${first.daysOverdue} jour(s) de retard (${first.evaluationRisque})`;\n\n  const subject = CUSTOM_SUBJECT\n    ? CUSTOM_SUBJECT\n        .replace(/\\{\\{refRecos\\}\\}/g, refs)\n        .replace(/\\{\\{daysOverdue\\}\\}/g, String(maxDelay))\n        .replace(/\\{\\{referenceDate\\}\\}/g, REFERENCE_DATE)\n        .replace(/\\{\\{responsable\\}\\}/g, first.responsable)\n    : defaultSubject;\n\n  const introText = CUSTOM_INTRO || (\n    isMultiple\n      ? `Dans le cadre du suivi périodique des recommandations d'audit interne arrêté à la date du ${REFERENCE_DATE}, nous constatons que ${group.length} recommandations dont vous assurez le pilotage présentent une échéance dépassée à ce jour.`\n      : `Dans le cadre du suivi périodique des recommandations d'audit interne arrêté à la date du ${REFERENCE_DATE}, nous vous informons que la recommandation ${first.refRecos} dont vous êtes responsable présente une échéance dépassée de ${first.daysOverdue} jour(s).`\n  );\n\n  const closingText = CUSTOM_CLOSING ||\n    `Nous vous prions de bien vouloir nous transmettre, sous 48 heures ouvrées, l'état d'avancement actualisé accompagné des pièces justificatives attendues ou, à défaut, un plan de rattrapage daté et validé.`;\n\n  const rowsHtml = group.map((r) => {\n    const riskColor = r.evaluationRisque === 'Critique' ? '#b91c1c' : r.evaluationRisque === 'Majeur' ? '#b45309' : '#0369a1';\n    return `\n      <tr>\n        <td style=\"padding:8px;border:1px solid #cbd5e1;font-family:monospace;font-weight:bold;white-space:nowrap;\">${escapeHtml(r.refRecos)}</td>\n        <td style=\"padding:8px;border:1px solid #cbd5e1;\"><strong>${escapeHtml(r.intituleRecos)}</strong><br/><span style=\"color:#475569;font-size:12px;\">${escapeHtml(r.mission)}</span></td>\n        <td style=\"padding:8px;border:1px solid #cbd5e1;text-align:center;white-space:nowrap;\">${escapeHtml(r.effectiveDeadline)}</td>\n        <td style=\"padding:8px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;color:#be123c;white-space:nowrap;\">+${r.daysOverdue} j</td>\n        <td style=\"padding:8px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;color:${riskColor};white-space:nowrap;\">${escapeHtml(r.evaluationRisque)}</td>\n        <td style=\"padding:8px;border:1px solid #cbd5e1;\">${escapeHtml(r.planAction || r.recommandation || '—')}</td>\n        <td style=\"padding:8px;border:1px solid #cbd5e1;\">${escapeHtml(r.document || 'Pièce probante attendue')}</td>\n      </tr>`;\n  }).join('');\n\n  const htmlBody = `\n<!DOCTYPE html>\n<html lang=\"fr\">\n<body style=\"font-family:Segoe UI,Arial,sans-serif;color:#0f172a;background-color:#f8fafc;margin:0;padding:20px;\">\n  <div style=\"max-width:860px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;\">\n    <div style=\"background:#881337;color:#ffffff;padding:16px 24px;\">\n      <div style=\"font-size:11px;text-transform:uppercase;letter-spacing:1px;opacity:0.9;\">Audit Interne · Suivi des Recommandations</div>\n      <h2 style=\"margin:4px 0 0;font-size:18px;\">Relance — Recommandation(s) échue(s) au ${escapeHtml(REFERENCE_DATE)}</h2>\n    </div>\n    <div style=\"padding:24px;font-size:14px;line-height:1.6;\">\n      <p>Bonjour <strong>${escapeHtml(first.responsable)}</strong>,</p>\n      <p>${escapeHtml(introText)}</p>\n      <table style=\"width:100%;border-collapse:collapse;margin:16px 0;font-size:12.5px;\">\n        <thead>\n          <tr style=\"background:#f1f5f9;color:#0f172a;text-align:left;\">\n            <th style=\"padding:8px;border:1px solid #cbd5e1;\">Réf.</th>\n            <th style=\"padding:8px;border:1px solid #cbd5e1;\">Recommandation &amp; Mission</th>\n            <th style=\"padding:8px;border:1px solid #cbd5e1;\">Échéance</th>\n            <th style=\"padding:8px;border:1px solid #cbd5e1;\">Retard</th>\n            <th style=\"padding:8px;border:1px solid #cbd5e1;\">Criticité</th>\n            <th style=\"padding:8px;border:1px solid #cbd5e1;\">Plan d'action attendu</th>\n            <th style=\"padding:8px;border:1px solid #cbd5e1;\">Pièces justificatives</th>\n          </tr>\n        </thead>\n        <tbody>${rowsHtml}</tbody>\n      </table>\n      <p>${escapeHtml(closingText)}</p>\n      <p style=\"margin-top:20px;\">Cordialement,<br/><strong>Direction de l'Audit Interne</strong><br/><span style=\"color:#64748b;font-size:12px;\">${escapeHtml(SENDER_EMAIL)}</span></p>\n    </div>\n  </div>\n</body>\n</html>`.trim();\n\n  const mimeHeaders = [\n    `From: \"${SENDER_NAME}\" <${SENDER_EMAIL}>`,\n    `To: ${recipientEmail}`,\n    ...(ccList.length > 0 ? [`Cc: ${ccList.join(', ')}`] : []),\n    `Subject: ${encodeMimeSubjectUtf8(subject)}`,\n    'MIME-Version: 1.0',\n    'Content-Type: text/html; charset=\"UTF-8\"',\n    'Content-Transfer-Encoding: 8bit'\n  ];\n  const rawMime = `${mimeHeaders.join('\\r\\n')}\\r\\n\\r\\n${htmlBody}`;\n  const gmailRawBase64Url = emailValid ? toBase64Url(rawMime) : '';\n\n  return {\n    json: {\n      canSend: emailValid && !DRY_RUN,\n      emailValid,\n      dryRun: DRY_RUN,\n      mode: MODE,\n      senderEmail: SENDER_EMAIL,\n      recipientEmail,\n      responsable: first.responsable,\n      ccEmails: ccList,\n      recoCount: group.length,\n      refSummary: refs,\n      maxDaysOverdue: maxDelay,\n      subject,\n      htmlBody,\n      gmailRawBase64Url,\n      reason: emailValid ? (DRY_RUN ? 'Simulation (dryRun) activée' : 'Prêt pour envoi') : `Email audité invalide ou manquant (${first.refRecos})`\n    }\n  };\n});"
+      },
+      "id": "code-parse-build-email",
+      "name": "Code · Validation & Modèle Mail Standard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-can-send",
+              "leftValue": "={{ $json.canSend }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-sendable-email",
+      "name": "IF · Email valide & Envoi réel",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        740,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ raw: $json.gmailRawBase64Url }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "http-gmail-send",
+      "name": "HTTP Request · Gmail Send (ohada.finance@gmail.com)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1020,
+        180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst results = items.map((item) => {\n  const j = item.json || {};\n  const gmailId = j.id || null;\n  const hasError = Boolean(j.error);\n  return {\n    recipientEmail: j.recipientEmail || null,\n    responsable: j.responsable || null,\n    refSummary: j.refSummary || null,\n    recoCount: j.recoCount || 0,\n    subject: j.subject || null,\n    status: hasError ? 'error' : gmailId ? 'sent' : (j.dryRun ? 'simulated' : 'skipped'),\n    gmailMessageId: gmailId,\n    reason: hasError ? (j.error.message || JSON.stringify(j.error)) : (j.reason || (gmailId ? 'Email envoyé via Gmail API' : 'Ignoré'))\n  };\n});\n\nconst sentCount = results.filter((r) => r.status === 'sent').length;\nconst simulatedCount = results.filter((r) => r.status === 'simulated').length;\nconst errorCount = results.filter((r) => r.status === 'error').length;\nconst skippedCount = results.filter((r) => r.status === 'skipped').length;\n\nreturn [{\n  json: {\n    ok: errorCount === 0,\n    sender: 'ohada.finance@gmail.com',\n    timestamp: new Date().toISOString(),\n    sentCount,\n    simulatedCount,\n    skippedCount,\n    errorCount,\n    totalBatches: results.length,\n    results\n  }\n}];"
+      },
+      "id": "code-aggregate-response",
+      "name": "Code · Agrégation Bilan d'Envoi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-webhook-relance",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1520,
+        280
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook · Relance Recos Échues (Manuel)": {
+      "main": [
+        [
+          {
+            "node": "Code · Validation & Modèle Mail Standard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Planificateur Auto (Désactivé · Futur)": {
+      "main": [
+        [
+          {
+            "node": "Code · Validation & Modèle Mail Standard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Validation & Modèle Mail Standard": {
+      "main": [
+        [
+          {
+            "node": "IF · Email valide & Envoi réel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Email valide & Envoi réel": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request · Gmail Send (ohada.finance@gmail.com)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code · Agrégation Bilan d'Envoi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request · Gmail Send (ohada.finance@gmail.com)": {
+      "main": [
+        [
+          {
+            "node": "Code · Agrégation Bilan d'Envoi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code · Agrégation Bilan d'Envoi": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1.0.0",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

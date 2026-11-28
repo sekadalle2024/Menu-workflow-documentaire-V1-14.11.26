@@ -644,6 +644,94 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.post('/api/suivi-recos/n8n-relance', async (req: Request, res: Response) => {
+    const body = req.body as {
+      mode?: 'manual' | 'auto';
+      dryRun?: boolean;
+      groupByRecipient?: boolean;
+      senderEmail?: string;
+      senderName?: string;
+      referenceDate?: string;
+      customSubject?: string;
+      customIntro?: string;
+      customClosing?: string;
+      items?: unknown[];
+    };
+
+    if (!Array.isArray(body?.items) || body.items.length === 0) {
+      res.status(400).json({
+        error: 'Aucune recommandation échue sélectionnée pour la relance.',
+      });
+      return;
+    }
+
+    const webhookUrl =
+      (process.env.N8N_RECOS_RELANCE_WEBHOOK_URL || '').trim() ||
+      'https://hkj0631c.rpcl.app/webhook/suivi-recos-relance';
+
+    const payload = {
+      mode: body.mode === 'auto' ? 'auto' : 'manual',
+      dryRun: Boolean(body.dryRun),
+      groupByRecipient: body.groupByRecipient !== false,
+      senderEmail: body.senderEmail || 'ohada.finance@gmail.com',
+      senderName: body.senderName || 'Audit Interne · E-audit Pro',
+      referenceDate: body.referenceDate || new Date().toLocaleDateString('fr-FR'),
+      customSubject: body.customSubject || '',
+      customIntro: body.customIntro || '',
+      customClosing: body.customClosing || '',
+      items: body.items,
+    };
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30000);
+      let webhookRes: globalThis.Response;
+      try {
+        webhookRes = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+
+      const rawText = await webhookRes.text();
+      if (!webhookRes.ok) {
+        res.status(502).json({
+          error: `Le webhook n8n (${webhookUrl}) a répondu HTTP ${webhookRes.status}. Vérifiez que le workflow "Doc suivi recos relance n8n/workflow_n8n_suivi_recos_relance.json" est importé et activé dans n8n. Détail : ${rawText.slice(0, 240) || webhookRes.statusText}`,
+        });
+        return;
+      }
+
+      let parsed: unknown = rawText;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        // garde la réponse texte si le nœud Respond to Webhook renvoie du texte brut
+      }
+
+      res.json({
+        ok: true,
+        webhookUrl,
+        dryRun: payload.dryRun,
+        response: parsed,
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Impossible de joindre le webhook n8n de relance.';
+      res.status(502).json({
+        error: `Erreur connexion webhook n8n (${webhookUrl}) : ${msg}`,
+      });
+    }
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },

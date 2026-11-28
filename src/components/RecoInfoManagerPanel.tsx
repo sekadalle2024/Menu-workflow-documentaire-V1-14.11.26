@@ -13,8 +13,10 @@ import {
   FileText,
   FolderKanban,
   Hash,
+  Mail,
   RotateCcw,
   Search,
+  Send,
   ShieldAlert,
   SquarePen,
   Table2,
@@ -183,6 +185,26 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
   >('days-desc');
   const [copiedOverdue, setCopiedOverdue] = useState(false);
   const [isExportingOverdue, setIsExportingOverdue] = useState(false);
+  const [selectedOverdueKeys, setSelectedOverdueKeys] = useState<Set<string>>(() => new Set());
+  const [showRelanceModal, setShowRelanceModal] = useState(false);
+  const [relanceGroupByRecipient, setRelanceGroupByRecipient] = useState(true);
+  const [relanceSubjectTemplate, setRelanceSubjectTemplate] = useState('');
+  const [relanceIntroTemplate, setRelanceIntroTemplate] = useState('');
+  const [relanceClosingTemplate, setRelanceClosingTemplate] = useState(
+    "Nous vous prions de bien vouloir nous transmettre, sous 48 heures ouvrées, l'état d'avancement actualisé accompagné des pièces justificatives attendues ou, à défaut, un plan de rattrapage daté et validé."
+  );
+  const [isSendingRelance, setIsSendingRelance] = useState(false);
+  const [relanceResult, setRelanceResult] = useState<{
+    ok: boolean;
+    message: string;
+    details?: Array<{
+      recipientEmail?: string | null;
+      responsable?: string | null;
+      refSummary?: string | null;
+      status?: string;
+      reason?: string;
+    }>;
+  } | null>(null);
 
   const [expandedAccordionIds, setExpandedAccordionIds] = useState<Set<string>>(
     () => new Set(['col-intitule'])
@@ -513,6 +535,173 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
       });
     } finally {
       setIsExportingOverdue(false);
+    }
+  };
+
+  const getOverdueKey = (item: { year: '2025' | '2024'; record: RecoSourceMetadata }) =>
+    `${item.year}-${item.record.no}-${item.record.refRecos}`;
+
+  const targetedOverdueRows = useMemo(() => {
+    if (selectedOverdueKeys.size === 0) return filteredOverdueRows;
+    const picked = filteredOverdueRows.filter((item) =>
+      selectedOverdueKeys.has(getOverdueKey(item))
+    );
+    return picked.length > 0 ? picked : filteredOverdueRows;
+  }, [filteredOverdueRows, selectedOverdueKeys]);
+
+  const allVisibleOverdueSelected = useMemo(
+    () =>
+      filteredOverdueRows.length > 0 &&
+      filteredOverdueRows.every((item) => selectedOverdueKeys.has(getOverdueKey(item))),
+    [filteredOverdueRows, selectedOverdueKeys]
+  );
+
+  const relancePreviewSample = useMemo(() => {
+    const first = targetedOverdueRows[0];
+    if (!first) return null;
+    const r = first.record;
+    const refDateStr = formatFrDate(referenceDate);
+    const sameRecipientRows = relanceGroupByRecipient
+      ? targetedOverdueRows.filter(
+          (row) =>
+            (row.record.emailAudite || '').toLowerCase() ===
+            (r.emailAudite || '').toLowerCase()
+        )
+      : [first];
+    const refs = sameRecipientRows.map((x) => x.record.refRecos).join(', ');
+    const maxDelay = Math.max(...sameRecipientRows.map((x) => x.daysOverdue));
+    const defaultSubj =
+      sameRecipientRows.length > 1
+        ? `[RELANCE AUDIT INTERNE] ${sameRecipientRows.length} recommandations échues au ${refDateStr} (${refs}) — Retard max ${maxDelay} j`
+        : `[RELANCE AUDIT INTERNE] Recommandation échue ${r.refRecos} — ${first.daysOverdue} jour(s) de retard (${r.evaluationRisque})`;
+    const subject = relanceSubjectTemplate.trim()
+      ? relanceSubjectTemplate
+          .replace(/\{\{refRecos\}\}/g, refs)
+          .replace(/\{\{daysOverdue\}\}/g, String(maxDelay))
+          .replace(/\{\{referenceDate\}\}/g, refDateStr)
+          .replace(/\{\{responsable\}\}/g, r.responsable)
+      : defaultSubj;
+    const intro =
+      relanceIntroTemplate.trim() ||
+      (sameRecipientRows.length > 1
+        ? `Dans le cadre du suivi périodique des recommandations d'audit interne arrêté à la date du ${refDateStr}, nous constatons que ${sameRecipientRows.length} recommandations dont vous assurez le pilotage présentent une échéance dépassée à ce jour.`
+        : `Dans le cadre du suivi périodique des recommandations d'audit interne arrêté à la date du ${refDateStr}, nous vous informons que la recommandation ${r.refRecos} dont vous êtes responsable présente une échéance dépassée de ${first.daysOverdue} jour(s).`);
+    return {
+      to: r.emailAudite,
+      cc: Array.from(
+        new Set(sameRecipientRows.map((x) => x.record.emailAuditeur).filter(Boolean))
+      ).join(', '),
+      responsable: r.responsable,
+      subject,
+      intro,
+      rows: sameRecipientRows,
+    };
+  }, [
+    targetedOverdueRows,
+    referenceDate,
+    relanceGroupByRecipient,
+    relanceSubjectTemplate,
+    relanceIntroTemplate,
+  ]);
+
+  const handleDispatchRelanceN8n = async (dryRun: boolean) => {
+    if (targetedOverdueRows.length === 0 || isSendingRelance) return;
+    setIsSendingRelance(true);
+    setRelanceResult(null);
+    try {
+      const res = await fetch('/api/suivi-recos/n8n-relance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'manual',
+          dryRun,
+          groupByRecipient: relanceGroupByRecipient,
+          senderEmail: 'ohada.finance@gmail.com',
+          senderName: 'Audit Interne · E-audit Pro',
+          referenceDate: formatFrDate(referenceDate),
+          customSubject: relanceSubjectTemplate.trim(),
+          customIntro: relanceIntroTemplate.trim(),
+          customClosing: relanceClosingTemplate.trim(),
+          items: targetedOverdueRows.map((item) => ({
+            no: item.record.no,
+            refRecos: item.record.refRecos,
+            intituleRecos: item.record.intituleRecos,
+            intitule: item.record.intitule,
+            mission: item.record.mission,
+            direction: item.record.direction,
+            processus: item.record.processus,
+            responsable: item.record.responsable,
+            emailAudite: item.record.emailAudite,
+            emailAuditeur: item.record.emailAuditeur,
+            delai: item.record.delai,
+            reportDelai: item.record.reportDelai,
+            effectiveDeadline: item.effectiveDeadlineStr,
+            daysOverdue: item.daysOverdue,
+            evaluationRisque: item.record.evaluationRisque,
+            statut: item.record.statut,
+            recommandation: item.record.recommandation,
+            planAction: item.record.planAction,
+            document: item.record.document,
+          })),
+        }),
+      });
+
+      const data = (await res.json().catch(() => null)) as {
+        error?: string;
+        response?: {
+          sentCount?: number;
+          simulatedCount?: number;
+          skippedCount?: number;
+          errorCount?: number;
+          totalBatches?: number;
+          results?: Array<{
+            recipientEmail?: string | null;
+            responsable?: string | null;
+            refSummary?: string | null;
+            status?: string;
+            reason?: string;
+          }>;
+        };
+      } | null;
+
+      if (!res.ok) {
+        setRelanceResult({
+          ok: false,
+          message:
+            data?.error ||
+            `Erreur HTTP ${res.status} lors de l'appel au workflow n8n.`,
+        });
+        return;
+      }
+
+      const rPayload = data?.response;
+      if (rPayload && typeof rPayload === 'object') {
+        const summaryMsg = dryRun
+          ? `Simulation réussie : ${rPayload.simulatedCount ?? 0} lot(s) d'email préparé(s), ${rPayload.skippedCount ?? 0} ignoré(s).`
+          : `Relance exécutée : ${rPayload.sentCount ?? 0} email(s) envoyé(s) via ohada.finance@gmail.com, ${rPayload.errorCount ?? 0} erreur(s), ${rPayload.skippedCount ?? 0} ignoré(s).`;
+        setRelanceResult({
+          ok: (rPayload.errorCount ?? 0) === 0,
+          message: summaryMsg,
+          details: Array.isArray(rPayload.results) ? rPayload.results : undefined,
+        });
+      } else {
+        setRelanceResult({
+          ok: true,
+          message: dryRun
+            ? 'Simulation n8n exécutée avec succès.'
+            : 'Webhook n8n déclenché avec succès.',
+        });
+      }
+    } catch (err) {
+      setRelanceResult({
+        ok: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Erreur réseau lors du déclenchement de la relance n8n.',
+      });
+    } finally {
+      setIsSendingRelance(false);
     }
   };
 
@@ -1457,6 +1646,25 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => {
+                    setRelanceResult(null);
+                    setShowRelanceModal((v) => !v);
+                  }}
+                  disabled={filteredOverdueRows.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-700 bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                >
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    Relancer par email (n8n ·{' '}
+                    {selectedOverdueKeys.size > 0
+                      ? `${targetedOverdueRows.length} sélect.`
+                      : `${filteredOverdueRows.length}`}
+                    )
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleCopyOverdueTable}
                   disabled={filteredOverdueRows.length === 0}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
@@ -1489,6 +1697,170 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                 </button>
               </div>
             </div>
+
+            {showRelanceModal && (
+              <div className="rounded-xl border border-rose-300 bg-white p-4 shadow-sm space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">
+                      Relance manuelle via Workflow n8n · Gmail OAuth2
+                    </div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Expéditeur : ohada.finance@gmail.com · {targetedOverdueRows.length} recommandation(s) échue(s) ciblée(s)
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRelanceModal(false)}
+                    aria-label="Fermer le panneau de relance n8n"
+                    className="rounded-lg border border-slate-200 p-1 text-slate-500 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  <div className="space-y-2.5 text-xs">
+                    <label className="flex items-center gap-2 font-medium text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={relanceGroupByRecipient}
+                        onChange={(e) => setRelanceGroupByRecipient(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-rose-700"
+                      />
+                      <span>
+                        Grouper les recommandations échues par destinataire (email audité)
+                      </span>
+                    </label>
+
+                    <label className="block">
+                      <span className="text-[11px] font-medium text-slate-600">
+                        Objet personnalisé (optionnel — vide = objet standard dynamique)
+                      </span>
+                      <input
+                        type="text"
+                        value={relanceSubjectTemplate}
+                        onChange={(e) => setRelanceSubjectTemplate(e.target.value)}
+                        placeholder="[RELANCE AUDIT INTERNE] Recommandation échue {{refRecos}} — {{daysOverdue}} jour(s) de retard"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <span className="text-[11px] font-medium text-slate-600">
+                        Introduction personnalisée (optionnel — vide = texte standard)
+                      </span>
+                      <textarea
+                        rows={2}
+                        value={relanceIntroTemplate}
+                        onChange={(e) => setRelanceIntroTemplate(e.target.value)}
+                        placeholder="Laisser vide pour utiliser l'introduction standard du modèle."
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <span className="text-[11px] font-medium text-slate-600">
+                        Formule de clôture / demande de pièces (Mail standard)
+                      </span>
+                      <textarea
+                        rows={2}
+                        value={relanceClosingTemplate}
+                        onChange={(e) => setRelanceClosingTemplate(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                      />
+                    </label>
+                  </div>
+
+                  {relancePreviewSample && (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        Aperçu du mail standard (1er destinataire)
+                      </div>
+                      <div className="text-[11px] text-slate-700">
+                        <strong>De :</strong> ohada.finance@gmail.com
+                      </div>
+                      <div className="text-[11px] text-slate-700">
+                        <strong>À :</strong> {relancePreviewSample.to || '—'} ({relancePreviewSample.responsable})
+                      </div>
+                      {relancePreviewSample.cc && (
+                        <div className="text-[11px] text-slate-700">
+                          <strong>Cc :</strong> {relancePreviewSample.cc}
+                        </div>
+                      )}
+                      <div className="text-[11px] text-slate-900">
+                        <strong>Objet :</strong> {relancePreviewSample.subject}
+                      </div>
+                      <div className="mt-2 rounded border border-slate-200 bg-white p-2.5 text-[11px] text-slate-700 space-y-1.5 leading-relaxed">
+                        <p>
+                          Bonjour <strong>{relancePreviewSample.responsable}</strong>,
+                        </p>
+                        <p>{relancePreviewSample.intro}</p>
+                        <div className="rounded bg-rose-50 px-2 py-1 font-mono text-[10.5px] text-rose-900">
+                          {relancePreviewSample.rows.length} reco(s) incluse(s) dans le tableau HTML :{' '}
+                          {relancePreviewSample.rows.map((x) => x.record.refRecos).join(', ')}
+                        </div>
+                        <p>{relanceClosingTemplate}</p>
+                        <p className="text-slate-500">
+                          Direction de l&apos;Audit Interne · ohada.finance@gmail.com
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {relanceResult && (
+                  <div
+                    className={`rounded-lg border px-3 py-2 text-xs ${
+                      relanceResult.ok
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                        : 'border-rose-200 bg-rose-50 text-rose-900'
+                    }`}
+                  >
+                    <div className="font-semibold">{relanceResult.message}</div>
+                    {relanceResult.details && relanceResult.details.length > 0 && (
+                      <ul className="mt-1.5 space-y-0.5 text-[11px]">
+                        {relanceResult.details.slice(0, 8).map((d, idx) => (
+                          <li key={idx}>
+                            • <strong>{d.recipientEmail || 'Sans email'}</strong> ({d.refSummary}) :{' '}
+                            {d.status} — {d.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
+                  <span className="text-[11px] text-slate-500">
+                    Workflow n8n : <code className="font-mono">Doc suivi recos relance n8n/workflow_n8n_suivi_recos_relance.json</code>
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isSendingRelance}
+                      onClick={() => void handleDispatchRelanceN8n(true)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                    >
+                      {isSendingRelance ? 'Traitement...' : 'Simuler (Dry-run n8n)'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSendingRelance}
+                      onClick={() => void handleDispatchRelanceN8n(false)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-700 bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {isSendingRelance
+                          ? 'Envoi en cours...'
+                          : 'Envoyer relances (ohada.finance@gmail.com)'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Cartes KPI synthétiques */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -1610,6 +1982,23 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="wf-table-head-row divide-x text-[12px] font-semibold">
+                    <th className="px-2.5 py-2.5 text-center whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={allVisibleOverdueSelected}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedOverdueKeys(
+                              new Set(filteredOverdueRows.map((it) => getOverdueKey(it)))
+                            );
+                          } else {
+                            setSelectedOverdueKeys(new Set());
+                          }
+                        }}
+                        aria-label="Sélectionner toutes les recos échues"
+                        className="h-3.5 w-3.5 rounded border-slate-300 cursor-pointer"
+                      />
+                    </th>
                     <th className="px-3 py-2.5 font-mono whitespace-nowrap">N°</th>
                     <th className="px-3 py-2.5 whitespace-nowrap">Réf. Recos</th>
                     <th className="px-3 py-2.5 min-w-[220px]">Intitulé de la recommandation</th>
@@ -1628,7 +2017,7 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                   {filteredOverdueRows.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={12}
+                        colSpan={13}
                         className="px-4 py-8 text-center text-xs text-slate-500"
                       >
                         Aucune recommandation échue par rapport au{' '}
@@ -1638,6 +2027,8 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                   ) : (
                     filteredOverdueRows.map((item) => {
                       const r = item.record;
+                      const rowKey = getOverdueKey(item);
+                      const isRowChecked = selectedOverdueKeys.has(rowKey);
                       const isCurrent =
                         r.refRecos === record.refRecos && r.no === record.no;
                       const riskBadgeClass =
@@ -1657,7 +2048,7 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
 
                       return (
                         <tr
-                          key={`${item.year}-${r.no}-${r.refRecos}`}
+                          key={rowKey}
                           onClick={() => {
                             if (item.nodeId && onSelectRecoNode) {
                               onSelectRecoNode(item.nodeId);
@@ -1667,8 +2058,27 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                           title="Cliquer pour ouvrir cette recommandation dans la vue accordéon"
                           className={`divide-x divide-slate-200 transition-colors hover:bg-[#EAF4FF] ${
                             item.nodeId && onSelectRecoNode ? 'cursor-pointer' : ''
-                          } ${isCurrent ? 'bg-[#EAF4FF]' : 'bg-white'}`}
+                          } ${isRowChecked || isCurrent ? 'bg-[#EAF4FF]' : 'bg-white'}`}
                         >
+                          <td
+                            onClick={(e) => e.stopPropagation()}
+                            className="px-2.5 py-2.5 text-center whitespace-nowrap"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isRowChecked}
+                              onChange={(e) => {
+                                setSelectedOverdueKeys((prev) => {
+                                  const next = new Set(prev);
+                                  if (e.target.checked) next.add(rowKey);
+                                  else next.delete(rowKey);
+                                  return next;
+                                });
+                              }}
+                              aria-label={`Sélectionner ${r.refRecos}`}
+                              className="h-3.5 w-3.5 rounded border-slate-300 cursor-pointer"
+                            />
+                          </td>
                           <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
                             {r.no}
                           </td>
