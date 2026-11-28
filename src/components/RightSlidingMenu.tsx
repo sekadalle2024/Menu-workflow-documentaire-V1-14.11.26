@@ -519,11 +519,16 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const [showNatureSubmenu, setShowNatureSubmenu] = useState(false);
   const [showStatusSubmenu, setShowStatusSubmenu] = useState(false);
   const [showExportEtatSubmenu, setShowExportEtatSubmenu] = useState(false);
+  const [showWfSuiviRecosSubmenu, setShowWfSuiviRecosSubmenu] = useState(false);
+  const [showWfPlanAuditSubmenu, setShowWfPlanAuditSubmenu] = useState(false);
+  const [showWfRiskMgmtSubmenu, setShowWfRiskMgmtSubmenu] = useState(false);
+  const [showWfMissionAuditSubmenu, setShowWfMissionAuditSubmenu] = useState(false);
   const [inspector, setInspector] = useState<NodeInspectorState | null>(null);
   const [readinessReport, setReadinessReport] = useState<AuditReadinessReport | null>(null);
   const [openedRecoInfoId, setOpenedRecoInfoId] = useState<string | null>(null);
   const [openedRecoInitialView, setOpenedRecoInitialView] =
     useState<RecoPanelViewMode>('accordeon');
+  const [openedRecoViewNonce, setOpenedRecoViewNonce] = useState(0);
   const [openedRecoScopeId, setOpenedRecoScopeId] = useState<string | undefined>(
     undefined
   );
@@ -1087,7 +1092,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   };
 
   const openRecoInfoPanel = (
-    targetNode: WorkflowTreeNode,
+    targetNode: WorkflowTreeNode | null,
     initialView: RecoPanelViewMode = 'accordeon',
     scopeId?: string
   ) => {
@@ -1101,19 +1106,25 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     setOpenedMissionStepNode(null);
 
     const directReco =
-      targetNode.recoMeta ??
-      (targetNode.nodeType === 'sous-section' && targetNode.natureId === 'suivi-recos'
+      targetNode?.recoMeta ??
+      (targetNode &&
+      targetNode.nodeType === 'sous-section' &&
+      targetNode.natureId === 'suivi-recos'
         ? findRecoRecordByRefOrLabel(targetNode.label)
         : undefined);
 
-    let resolvedNode: WorkflowTreeNode | undefined = directReco ? targetNode : undefined;
+    let resolvedNode: WorkflowTreeNode | undefined =
+      directReco && targetNode ? targetNode : undefined;
     let resolvedScopeId = scopeId;
 
     if (!resolvedNode) {
-      const scopedEntries = extractSuiviRecosFromTrees(trees, scopeId ?? targetNode.id);
+      const candidateScopeId = scopeId ?? targetNode?.id;
+      const scopedEntries = candidateScopeId
+        ? extractSuiviRecosFromTrees(trees, candidateScopeId)
+        : [];
       if (scopedEntries.length > 0) {
         resolvedNode = scopedEntries[0].node;
-        resolvedScopeId = scopeId ?? targetNode.id;
+        resolvedScopeId = candidateScopeId;
       } else {
         const fallbackEntries = extractSuiviRecosFromTrees(trees);
         resolvedNode = fallbackEntries[0]?.node;
@@ -1123,6 +1134,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
     if (!resolvedNode) return;
     setOpenedRecoInitialView(initialView);
+    setOpenedRecoViewNonce((n) => n + 1);
     setOpenedRecoScopeId(resolvedScopeId);
     setOpenedRecoInfoId(resolvedNode.id);
     onJumpToNode(resolvedNode.id);
@@ -1443,9 +1455,11 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     setShowStepImportSubmenu(false);
     setShowStepExportSubmenu(false);
     setShowStepDesignSubmenu(false);
-    setShowExportEtatSubmenu(
-      node?.natureId === 'suivi-recos' || node?.natureId === 'plan-audit'
-    );
+    setShowExportEtatSubmenu(false);
+    setShowWfSuiviRecosSubmenu(false);
+    setShowWfPlanAuditSubmenu(false);
+    setShowWfRiskMgmtSubmenu(false);
+    setShowWfMissionAuditSubmenu(false);
     setContextMenu({
       x: Math.max(12, clampedX),
       y: Math.max(12, clampedY),
@@ -3193,6 +3207,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 trees={trees}
                 scopeNodeId={openedRecoScopeId}
                 initialView={openedRecoInitialView}
+                initialViewNonce={openedRecoViewNonce}
                 onClose={() => {
                   setOpenedRecoInfoId(null);
                   setOpenedRecoScopeId(undefined);
@@ -3807,276 +3822,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             );
           })()}
 
-          {/* Actions spécifiques Workflow Plan annuel d'audit */}
-          {(() => {
-            const ctxNode = contextMenu.node;
-            const showPlanMenu =
-              !ctxNode ||
-              ctxNode.natureId === 'plan-audit' ||
-              ctxNode.nodeType === 'exercice' ||
-              ctxNode.nodeType === 'root';
-            if (!showPlanMenu) return null;
-
-            return (
-              <div className="border-b border-teal-800/60 bg-teal-950/20 py-1">
-                <div className="flex items-center justify-between gap-2 px-3 py-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-teal-300">
-                    Plan annuel d&apos;audit
-                  </span>
-                  <span className="font-mono text-[10px] text-teal-300/80">
-                    2026 · 08h/j
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    openAuditPlanPanel('integrer', ctxNode);
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
-                  <span>Intégrer le plan d&apos;audit (10 col. / 12 missions)</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    openAuditPlanPanel('integrale', ctxNode);
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
-                >
-                  <FolderKanban className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
-                  <span>Plan d&apos;audit intégrale (Détails mission)</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    openAuditPlanPanel('planification', ctxNode);
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
-                >
-                  <ListTodo className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
-                  <span>Planification des tâches (Écarts auto)</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    openAuditPlanPanel('gantt-mission', ctxNode);
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
-                >
-                  <Layers className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                  <span>Gantt par Mission (Phase/Étape/Auditeur)</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    openAuditPlanPanel('gantt-annuel', ctxNode);
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
-                >
-                  <GanttChart className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>Gantt Plan annuel d&apos;audit (2026)</span>
-                </button>
-              </div>
-            );
-          })()}
-
-          {/* Section Risk management & actions dynamiques sur le détail du risque */}
-          {(() => {
-            const ctxNode = contextMenu.node;
-            const showRiskMenu =
-              !ctxNode ||
-              ctxNode.natureId === 'risk-management' ||
-              Boolean(ctxNode.riskMeta) ||
-              Boolean(openedRiskInfoNode) ||
-              ctxNode.nodeType === 'root' ||
-              (ctxNode.nodeType === 'exercice' &&
-                extractRisksFromTrees(trees, ctxNode.id).length > 0);
-            if (!showRiskMenu) return null;
-
-            const targetRiskNode = resolveTargetRiskNode(ctxNode);
-            const targetRiskLocked = targetRiskNode
-              ? isNodeLockedOrWithinLockedAncestor(trees, targetRiskNode.id) ||
-                Boolean(targetRiskNode.locked)
-              : false;
-
-            return (
-              <div className="border-b border-rose-800/60 bg-rose-950/20 py-1">
-                <div className="flex items-center justify-between gap-2 px-3 py-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-300">
-                    Risk management
-                  </span>
-                  <span className="font-mono text-[10px] text-rose-300/80">
-                    {23 + riskCustomRubriques.length} col.
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    openRiskDetailPanel(ctxNode, undefined, 'detail');
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
-                >
-                  <ShieldAlert className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-                  <span>Détail du risque</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!onAddRisk}
-                  onClick={() => {
-                    handleRiskAddAction(ctxNode);
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                  <span>Ajouter risque</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!targetRiskNode || targetRiskLocked || !onDeleteRisk}
-                  onClick={() => {
-                    if (targetRiskNode) handleRiskDeleteAction(targetRiskNode.id);
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-red-300 hover:bg-red-950/60 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5 text-red-400" aria-hidden="true" />
-                  <span>Supprimer risque</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!targetRiskNode || targetRiskLocked || !onDuplicateRisk}
-                  onClick={() => {
-                    if (targetRiskNode) handleRiskDuplicateAction(targetRiskNode.id);
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <CopyPlus className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
-                  <span>Dupliquer risque</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!targetRiskNode || targetRiskLocked}
-                  onClick={() => {
-                    openRiskDetailPanel(
-                      targetRiskNode ?? ctxNode,
-                      undefined,
-                      'transfer',
-                      'Sélectionnez la destination (Cycle / Processus / Direction) pour transférer ce risque.'
-                    );
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <ArrowRightLeft className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
-                  <span>Transférer risque</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!targetRiskNode || targetRiskLocked}
-                  onClick={() => {
-                    openRiskDetailPanel(
-                      targetRiskNode ?? ctxNode,
-                      undefined,
-                      'edit-all',
-                      'Édition globale activée : modifiez les données du risque puis enregistrez.'
-                    );
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Pencil className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                  <span>Modifier données risque</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!onAddRiskRubrique}
-                  onClick={() => {
-                    openRiskDetailPanel(
-                      targetRiskNode ?? ctxNode,
-                      undefined,
-                      'add-rubrique',
-                      'Ajoutez une nouvelle rubrique : elle sera visible sur ce risque et tous les autres.'
-                    );
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
-                >
-                  <Layers className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                  <span>Ajouter Rubrique</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    openRiskDetailPanel(
-                      targetRiskNode ?? ctxNode,
-                      ctxNode?.riskMeta ? undefined : ctxNode?.id,
-                      'filter',
-                      'Filtrez les risques selon vos critères.'
-                    );
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
-                >
-                  <Search className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-                  <span>Filtrer risque</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    openRiskDetailPanel(
-                      targetRiskNode ?? ctxNode,
-                      ctxNode?.riskMeta ? undefined : ctxNode?.id,
-                      'sort',
-                      'Choisissez le critère et l’ordre de tri des risques.'
-                    );
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
-                >
-                  <ArrowUp className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                  <span>Trier Risques</span>
-                </button>
-              </div>
-            );
-          })()}
-
           <div className="py-1">
             <button
               type="button"
@@ -4590,6 +4335,859 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             )}
           </div>
 
+          {/* Sections dépliantes spécifiques par nature de workflow */}
+          {(() => {
+            const ctxNode = contextMenu.node;
+            const nodeEffectivelyLocked = ctxNode
+              ? isNodeLockedOrWithinLockedAncestor(trees, ctxNode.id)
+              : false;
+
+            const showSuiviRecosWf =
+              !ctxNode ||
+              ctxNode.natureId === 'suivi-recos' ||
+              Boolean(ctxNode.recoMeta) ||
+              ctxNode.nodeType === 'root' ||
+              (ctxNode.nodeType === 'exercice' &&
+                extractSuiviRecosFromTrees(trees, ctxNode.id).length > 0);
+
+            const showPlanAuditWf =
+              !ctxNode ||
+              ctxNode.natureId === 'plan-audit' ||
+              ctxNode.nodeType === 'exercice' ||
+              ctxNode.nodeType === 'root';
+
+            const showRiskMgmtWf =
+              !ctxNode ||
+              ctxNode.natureId === 'risk-management' ||
+              Boolean(ctxNode.riskMeta) ||
+              Boolean(openedRiskInfoNode) ||
+              ctxNode.nodeType === 'root' ||
+              (ctxNode.nodeType === 'exercice' &&
+                extractRisksFromTrees(trees, ctxNode.id).length > 0);
+
+            const isMissionStepNode = ctxNode
+              ? resolveMissionStepClassification(ctxNode).isStep
+              : false;
+            const showMissionAuditWf = Boolean(
+              ctxNode &&
+                ctxNode.nodeType !== 'root' &&
+                (isMissionStepNode || ctxNode.nodeType === 'document')
+            );
+
+            if (
+              !showSuiviRecosWf &&
+              !showPlanAuditWf &&
+              !showRiskMgmtWf &&
+              !showMissionAuditWf
+            ) {
+              return null;
+            }
+
+            const isDirectReco = Boolean(
+              ctxNode &&
+                (ctxNode.recoMeta ||
+                  (ctxNode.nodeType === 'sous-section' &&
+                    ctxNode.natureId === 'suivi-recos' &&
+                    findRecoRecordByRefOrLabel(ctxNode.label)))
+            );
+
+            const targetRiskNode = resolveTargetRiskNode(ctxNode);
+            const targetRiskLocked = targetRiskNode
+              ? isNodeLockedOrWithinLockedAncestor(trees, targetRiskNode.id) ||
+                Boolean(targetRiskNode.locked)
+              : false;
+
+            const closeAllWfAccordions = () => {
+              setShowExportEtatSubmenu(false);
+              setShowWfSuiviRecosSubmenu(false);
+              setShowWfPlanAuditSubmenu(false);
+              setShowWfRiskMgmtSubmenu(false);
+              setShowWfMissionAuditSubmenu(false);
+            };
+
+            return (
+              <>
+                {/* Workflow : Suivi des recos */}
+                {showSuiviRecosWf && (
+                  <div className="border-b border-sky-800/50 bg-sky-950/15 py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-expanded={showWfSuiviRecosSubmenu}
+                      onClick={() => {
+                        const next = !showWfSuiviRecosSubmenu;
+                        closeAllWfAccordions();
+                        setShowWfSuiviRecosSubmenu(next);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <ListTodo className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                        <span className="font-semibold text-sky-300">Suivi des recos</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="rounded border border-sky-800/60 bg-sky-950/60 px-1.5 py-0.5 font-mono text-[9px] text-sky-300">
+                          10 / 22 col.
+                        </span>
+                        <ChevronRight
+                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                            showWfSuiviRecosSubmenu ? 'rotate-90' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </button>
+
+                    {showWfSuiviRecosSubmenu && (
+                      <div
+                        role="menu"
+                        aria-label="Actions Workflow Suivi des recos"
+                        className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              ctxNode,
+                              'accordeon',
+                              isDirectReco ? undefined : ctxNode?.id
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-sky-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <Info className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <span>Détail du suivi (Accordéon 10 col.)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              ctxNode,
+                              'source-file',
+                              isDirectReco ? undefined : ctxNode?.id
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <Table2 className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                          <span>Détail informations sources (22 col.)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              ctxNode,
+                              'echues',
+                              isDirectReco ? undefined : ctxNode?.id
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-rose-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2">
+                            <ShieldAlert className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                            <span>Table des recos échues (à date)</span>
+                          </span>
+                          <span className="rounded border border-rose-800/60 bg-rose-950/60 px-1 py-0.5 font-mono text-[9px] text-rose-300">
+                            Échues
+                          </span>
+                        </button>
+
+                        {onOpenSuiviRecosAnalyticsTab && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              onOpenSuiviRecosAnalyticsTab();
+                              setContextMenu(null);
+                            }}
+                            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-blue-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          >
+                            <BarChart3 className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden="true" />
+                            <span>Analytics Recos</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Workflow : Plan annuel d'audit */}
+                {showPlanAuditWf && (
+                  <div className="border-b border-teal-800/50 bg-teal-950/15 py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-expanded={showWfPlanAuditSubmenu}
+                      onClick={() => {
+                        const next = !showWfPlanAuditSubmenu;
+                        closeAllWfAccordions();
+                        setShowWfPlanAuditSubmenu(next);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <CalendarRange className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                        <span className="font-semibold text-teal-300">
+                          Plan annuel d&apos;audit
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="rounded border border-teal-800/60 bg-teal-950/60 px-1.5 py-0.5 font-mono text-[9px] text-teal-300">
+                          2026 · 08h/j
+                        </span>
+                        <ChevronRight
+                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                            showWfPlanAuditSubmenu ? 'rotate-90' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </button>
+
+                    {showWfPlanAuditSubmenu && (
+                      <div
+                        role="menu"
+                        aria-label="Actions Workflow Plan annuel d'audit"
+                        className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openAuditPlanPanel('integrer', ctxNode);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <FileSpreadsheet className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                          <span>Intégrer le plan d&apos;audit (10 col. / 12 missions)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openAuditPlanPanel('integrale', ctxNode);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <FolderKanban className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                          <span>Plan d&apos;audit intégrale (Détails mission)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openAuditPlanPanel('planification', ctxNode);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <ListTodo className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                          <span>Planification des tâches (Écarts auto)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openAuditPlanPanel('gantt-mission', ctxNode);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <Layers className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <span>Gantt par Mission (Phase/Étape/Auditeur)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openAuditPlanPanel('gantt-annuel', ctxNode);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <GanttChart className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <span>Gantt Plan annuel d&apos;audit (2026)</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Workflow : Risk management */}
+                {showRiskMgmtWf && (
+                  <div className="border-b border-rose-800/50 bg-rose-950/15 py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-expanded={showWfRiskMgmtSubmenu}
+                      onClick={() => {
+                        const next = !showWfRiskMgmtSubmenu;
+                        closeAllWfAccordions();
+                        setShowWfRiskMgmtSubmenu(next);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <ShieldAlert className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                        <span className="font-semibold text-rose-300">Risk management</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="rounded border border-rose-800/60 bg-rose-950/60 px-1.5 py-0.5 font-mono text-[9px] text-rose-300">
+                          {23 + riskCustomRubriques.length} col.
+                        </span>
+                        <ChevronRight
+                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                            showWfRiskMgmtSubmenu ? 'rotate-90' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </button>
+
+                    {showWfRiskMgmtSubmenu && (
+                      <div
+                        role="menu"
+                        aria-label="Actions Workflow Risk management"
+                        className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openRiskDetailPanel(ctxNode, undefined, 'detail');
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <ShieldAlert className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                          <span>Détail du risque</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!onAddRisk}
+                          onClick={() => {
+                            handleRiskAddAction(ctxNode);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <span>Ajouter risque</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRiskNode || targetRiskLocked || !onDeleteRisk}
+                          onClick={() => {
+                            if (targetRiskNode) handleRiskDeleteAction(targetRiskNode.id);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-red-300 hover:bg-red-950/60 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-red-400 shrink-0" aria-hidden="true" />
+                          <span>Supprimer risque</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRiskNode || targetRiskLocked || !onDuplicateRisk}
+                          onClick={() => {
+                            if (targetRiskNode) handleRiskDuplicateAction(targetRiskNode.id);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                        >
+                          <CopyPlus className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                          <span>Dupliquer risque</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRiskNode || targetRiskLocked}
+                          onClick={() => {
+                            openRiskDetailPanel(
+                              targetRiskNode ?? ctxNode,
+                              undefined,
+                              'transfer',
+                              'Sélectionnez la destination (Cycle / Processus / Direction) pour transférer ce risque.'
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                        >
+                          <ArrowRightLeft className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden="true" />
+                          <span>Transférer risque</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRiskNode || targetRiskLocked}
+                          onClick={() => {
+                            openRiskDetailPanel(
+                              targetRiskNode ?? ctxNode,
+                              undefined,
+                              'edit-all',
+                              'Édition globale activée : modifiez les données du risque puis enregistrez.'
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                          <span>Modifier données risque</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!onAddRiskRubrique}
+                          onClick={() => {
+                            openRiskDetailPanel(
+                              targetRiskNode ?? ctxNode,
+                              undefined,
+                              'add-rubrique',
+                              'Ajoutez une nouvelle rubrique : elle sera visible sur ce risque et tous les autres.'
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Layers className="h-3.5 w-3.5 text-violet-400 shrink-0" aria-hidden="true" />
+                          <span>Ajouter Rubrique</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openRiskDetailPanel(
+                              targetRiskNode ?? ctxNode,
+                              ctxNode?.riskMeta ? undefined : ctxNode?.id,
+                              'filter',
+                              'Filtrez les risques selon vos critères.'
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <Search className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                          <span>Filtrer risque</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openRiskDetailPanel(
+                              targetRiskNode ?? ctxNode,
+                              ctxNode?.riskMeta ? undefined : ctxNode?.id,
+                              'sort',
+                              'Choisissez le critère et l’ordre de tri des risques.'
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <span>Trier Risques</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Workflow : Mission d'audit */}
+                {showMissionAuditWf && ctxNode && (
+                  <div className="border-b border-amber-800/50 bg-amber-950/15 py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-expanded={showWfMissionAuditSubmenu}
+                      onClick={() => {
+                        const next = !showWfMissionAuditSubmenu;
+                        closeAllWfAccordions();
+                        setShowWfMissionAuditSubmenu(next);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Table2 className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                        <span className="font-semibold text-amber-300">
+                          Mission d&apos;audit
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="rounded border border-amber-800/60 bg-amber-950/60 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
+                          {isMissionStepNode ? 'Étape' : 'Doc.'}
+                        </span>
+                        <ChevronRight
+                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                            showWfMissionAuditSubmenu ? 'rotate-90' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </button>
+
+                    {showWfMissionAuditSubmenu && (
+                      <div
+                        role="menu"
+                        aria-label="Actions Workflow Mission d'audit"
+                        className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                      >
+                        {isMissionStepNode && (
+                          <>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={nodeEffectivelyLocked}
+                              onClick={() => {
+                                openMissionStepPanel(ctxNode);
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                            >
+                              <Table2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                              <span>Ouvrir étape (Tables liées · Forme de base)</span>
+                            </button>
+
+                            <div>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                aria-expanded={showStepImportSubmenu}
+                                disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                onClick={() => {
+                                  setShowStepExportSubmenu(false);
+                                  setShowStepDesignSubmenu(false);
+                                  setShowStepImportSubmenu((v) => !v);
+                                }}
+                                className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                              >
+                                <span className="flex items-center gap-2">
+                                  <FileUp className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                                  <span>Importer étape mission</span>
+                                </span>
+                                <ChevronRight
+                                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                                    showStepImportSubmenu ? 'rotate-90' : ''
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              </button>
+
+                              {showStepImportSubmenu && (
+                                <div
+                                  role="menu"
+                                  aria-label="Sous-menu format import étape de mission"
+                                  className="mt-1 ml-2 space-y-0.5 rounded-lg border border-slate-800 bg-slate-900 p-1"
+                                >
+                                  <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                    Standard
+                                  </div>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                    onClick={() => {
+                                      triggerStepDocImportFromMenu(ctxNode, 'without-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                                    <span>Word · Tables (.doc / .docx)</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                    onClick={() => {
+                                      triggerStepReportDocImportFromMenu(ctxNode, 'without-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                                    <span>Word · Rapport (.doc / .docx)</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                    onClick={() => {
+                                      triggerStepExcelImportFromMenu(ctxNode, 'without-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                    <span>Excel (.xlsx / .xls)</span>
+                                  </button>
+                                  <div className="my-0.5 border-t border-slate-800" />
+                                  <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                                    Avec [Modélisation design]
+                                  </div>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                    onClick={() => {
+                                      triggerStepDocImportFromMenu(ctxNode, 'with-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                                    <span>Word · Tables + Design</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                    onClick={() => {
+                                      triggerStepReportDocImportFromMenu(ctxNode, 'with-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                                    <span>Word · Rapport + Design</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                    onClick={() => {
+                                      triggerStepExcelImportFromMenu(ctxNode, 'with-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                                    <span>Excel + Design (.xlsx)</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+
+                            <div>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                aria-expanded={showStepExportSubmenu}
+                                onClick={() => {
+                                  setShowStepImportSubmenu(false);
+                                  setShowStepDesignSubmenu(false);
+                                  setShowStepExportSubmenu((v) => !v);
+                                }}
+                                className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-rose-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <span className="flex items-center gap-2">
+                                  <FileDown className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                                  <span>Exporter étape mission</span>
+                                </span>
+                                <ChevronRight
+                                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                                    showStepExportSubmenu ? 'rotate-90' : ''
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              </button>
+
+                              {showStepExportSubmenu && (
+                                <div
+                                  role="menu"
+                                  aria-label="Sous-menu format export étape de mission"
+                                  className="mt-1 ml-2 space-y-0.5 rounded-lg border border-slate-800 bg-slate-900 p-1"
+                                >
+                                  <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                    Standard
+                                  </div>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      handleExportStepDocFromMenu(ctxNode, 'without-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                                    <span>Word · Tables (.doc)</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      handleExportStepDocReportFromMenu(ctxNode, 'without-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                                    <span>Word · Rapport (.doc)</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      void handleExportStepExcelFromMenu(ctxNode, 'without-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                    <span>Excel (.xlsx)</span>
+                                  </button>
+                                  <div className="my-0.5 border-t border-slate-800" />
+                                  <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                                    Avec [Modélisation design]
+                                  </div>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      handleExportStepDocFromMenu(ctxNode, 'with-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                                    <span>Word · Tables + Design</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      handleExportStepDocReportFromMenu(ctxNode, 'with-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                                    <span>Word · Rapport + Design</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      void handleExportStepExcelFromMenu(ctxNode, 'with-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                                    <span>Excel + Design (.xlsx)</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </>
+                        )}
+
+                        {(isMissionStepNode || ctxNode.nodeType === 'document') && (
+                          <div>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              aria-expanded={showStepDesignSubmenu}
+                              disabled={nodeEffectivelyLocked}
+                              onClick={() => {
+                                setShowStepImportSubmenu(false);
+                                setShowStepExportSubmenu(false);
+                                setShowStepDesignSubmenu((v) => !v);
+                              }}
+                              className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                            >
+                              <span className="flex items-center gap-2">
+                                <Layers className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                                <span>Modélisation design</span>
+                              </span>
+                              <ChevronRight
+                                className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                                  showStepDesignSubmenu ? 'rotate-90' : ''
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </button>
+
+                            {showStepDesignSubmenu && (
+                              <div
+                                role="menu"
+                                aria-label="Modes de Modélisation design"
+                                className="mt-1 ml-2 space-y-0.5 rounded-lg border border-slate-800 bg-slate-900 p-1"
+                              >
+                                <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                                  [Modélisation design] · n8n
+                                </div>
+                                {N8N_DESIGN_MODES.map((m) => (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={nodeEffectivelyLocked}
+                                    onClick={() => {
+                                      openMissionStepPanel(
+                                        ctxNode,
+                                        m.id === 'manuel' || m.id === 'auto' ? 'tables' : undefined,
+                                        m.id
+                                      );
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <span className="mt-0.5 shrink-0">
+                                      {m.id === 'auto' ? (
+                                        <Wand2 className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                                      ) : m.id === 'manuel' ? (
+                                        <Pencil className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                                      ) : m.id === 'intelligent' ? (
+                                        <Sparkles className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                                      ) : (
+                                        <BookMarked className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                      )}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block font-semibold text-white">{m.label}</span>
+                                      <span className="block text-[9.5px] leading-tight text-slate-400">
+                                        {m.shortDesc}
+                                      </span>
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            );
+          })()}
+
           {contextMenu.node && (() => {
             const ctxNode = contextMenu.node;
             const nodeEffectivelyLocked = isNodeLockedOrWithinLockedAncestor(trees, ctxNode.id);
@@ -4669,373 +5267,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
               <div className="border-t border-slate-800 py-1">
                 {ctxNode.nodeType !== 'root' && (
                   <>
-                    {(ctxNode.recoMeta ||
-                      (ctxNode.nodeType === 'sous-section' &&
-                        ctxNode.natureId === 'suivi-recos' &&
-                        findRecoRecordByRefOrLabel(ctxNode.label))) && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          openRecoInfoPanel(ctxNode, 'accordeon');
-                          setContextMenu(null);
-                        }}
-                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sky-300 hover:bg-slate-800 hover:text-white cursor-pointer"
-                      >
-                        <Info className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                        <span>Détail du suivi (Accordéon 10 col.)</span>
-                      </button>
-                    )}
-
-                    {ctxNode.natureId === 'suivi-recos' && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          const isDirectReco = Boolean(
-                            ctxNode.recoMeta ||
-                              (ctxNode.nodeType === 'sous-section' &&
-                                findRecoRecordByRefOrLabel(ctxNode.label))
-                          );
-                          openRecoInfoPanel(
-                            ctxNode,
-                            'source-file',
-                            isDirectReco ? undefined : ctxNode.id
-                          );
-                          setContextMenu(null);
-                        }}
-                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-amber-300 hover:bg-slate-800 hover:text-white cursor-pointer"
-                      >
-                        <Table2 className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                        <span>Détail informations sources (22 col.)</span>
-                      </button>
-                    )}
-
-                    {resolveMissionStepClassification(ctxNode).isStep && (
-                      <>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          disabled={nodeEffectivelyLocked}
-                          onClick={() => {
-                            openMissionStepPanel(ctxNode);
-                            setContextMenu(null);
-                          }}
-                          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-emerald-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                        >
-                          <Table2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                          <span>Ouvrir étape (Tables liées · Forme de base)</span>
-                        </button>
-
-                        <div>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            aria-expanded={showStepImportSubmenu}
-                            disabled={nodeEffectivelyLocked || isImportingStepDoc}
-                            onClick={() => {
-                              setShowStepExportSubmenu(false);
-                              setShowStepImportSubmenu((v) => !v);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-emerald-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                          >
-                            <span className="flex items-center gap-2.5">
-                              <FileUp className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                              <span>Importer étape mission</span>
-                            </span>
-                            <ChevronRight
-                              className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                                showStepImportSubmenu ? 'rotate-90' : ''
-                              }`}
-                              aria-hidden="true"
-                            />
-                          </button>
-
-                          {showStepImportSubmenu && (
-                            <div
-                              role="menu"
-                              aria-label="Sous-menu format import étape de mission"
-                              className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
-                            >
-                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
-                                Standard
-                              </div>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={nodeEffectivelyLocked || isImportingStepDoc}
-                                onClick={() => {
-                                  triggerStepDocImportFromMenu(ctxNode, 'without-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                                <span>Word · Tables (.doc / .docx)</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={nodeEffectivelyLocked || isImportingStepDoc}
-                                onClick={() => {
-                                  triggerStepReportDocImportFromMenu(ctxNode, 'without-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-                                <span>Word · Rapport (.doc / .docx)</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={nodeEffectivelyLocked || isImportingStepDoc}
-                                onClick={() => {
-                                  triggerStepExcelImportFromMenu(ctxNode, 'without-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                                <span>Excel (.xlsx / .xls)</span>
-                              </button>
-                              <div className="my-0.5 border-t border-slate-800" />
-                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
-                                Avec [Modélisation design]
-                              </div>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={nodeEffectivelyLocked || isImportingStepDoc}
-                                onClick={() => {
-                                  triggerStepDocImportFromMenu(ctxNode, 'with-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-                                <span>Word · Tables + Design</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={nodeEffectivelyLocked || isImportingStepDoc}
-                                onClick={() => {
-                                  triggerStepReportDocImportFromMenu(ctxNode, 'with-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
-                                <span>Word · Rapport + Design</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={nodeEffectivelyLocked || isImportingStepDoc}
-                                onClick={() => {
-                                  triggerStepExcelImportFromMenu(ctxNode, 'with-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                                <span>Excel + Design (.xlsx)</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        <div>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            aria-expanded={showStepExportSubmenu}
-                            onClick={() => {
-                              setShowStepImportSubmenu(false);
-                              setShowStepExportSubmenu((v) => !v);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-rose-300 hover:bg-slate-800 hover:text-white cursor-pointer"
-                          >
-                            <span className="flex items-center gap-2.5">
-                              <FileDown className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-                              <span>Exporter étape mission</span>
-                            </span>
-                            <ChevronRight
-                              className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                                showStepExportSubmenu ? 'rotate-90' : ''
-                              }`}
-                              aria-hidden="true"
-                            />
-                          </button>
-
-                          {showStepExportSubmenu && (
-                            <div
-                              role="menu"
-                              aria-label="Sous-menu format export étape de mission"
-                              className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
-                            >
-                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
-                                Standard
-                              </div>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  handleExportStepDocFromMenu(ctxNode, 'without-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                                <span>Word · Tables (.doc)</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  handleExportStepDocReportFromMenu(ctxNode, 'without-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-                                <span>Word · Rapport (.doc)</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  void handleExportStepExcelFromMenu(ctxNode, 'without-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                                <span>Excel (.xlsx)</span>
-                              </button>
-                              <div className="my-0.5 border-t border-slate-800" />
-                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
-                                Avec [Modélisation design]
-                              </div>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  handleExportStepDocFromMenu(ctxNode, 'with-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-                                <span>Word · Tables + Design</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  handleExportStepDocReportFromMenu(ctxNode, 'with-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
-                                <span>Word · Rapport + Design</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  void handleExportStepExcelFromMenu(ctxNode, 'with-design');
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                                <span>Excel + Design (.xlsx)</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </>
-                    )}
-
-                    {(resolveMissionStepClassification(ctxNode).isStep ||
-                      ctxNode.nodeType === 'document') && (
-                      <div>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          aria-expanded={showStepDesignSubmenu}
-                          disabled={nodeEffectivelyLocked}
-                          onClick={() => {
-                            setShowStepImportSubmenu(false);
-                            setShowStepExportSubmenu(false);
-                            setShowStepDesignSubmenu((v) => !v);
-                          }}
-                          className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-amber-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <Layers className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                            <span>Modélisation design</span>
-                          </span>
-                          <ChevronRight
-                            className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                              showStepDesignSubmenu ? 'rotate-90' : ''
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </button>
-
-                        {showStepDesignSubmenu && (
-                          <div
-                            role="menu"
-                            aria-label="Modes de Modélisation design"
-                            className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
-                          >
-                            <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
-                              [Modélisation design] · n8n
-                            </div>
-                            {N8N_DESIGN_MODES.map((m) => (
-                              <button
-                                key={m.id}
-                                type="button"
-                                role="menuitem"
-                                disabled={nodeEffectivelyLocked}
-                                onClick={() => {
-                                  openMissionStepPanel(
-                                    ctxNode,
-                                    m.id === 'manuel' || m.id === 'auto' ? 'tables' : undefined,
-                                    m.id
-                                  );
-                                  setContextMenu(null);
-                                }}
-                                className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <span className="mt-0.5 shrink-0">
-                                  {m.id === 'auto' ? (
-                                    <Wand2 className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                                  ) : m.id === 'manuel' ? (
-                                    <Pencil className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                                  ) : m.id === 'intelligent' ? (
-                                    <Sparkles className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                                  ) : (
-                                    <BookMarked className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                                  )}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                  <span className="block font-semibold text-white">{m.label}</span>
-                                  <span className="block text-[9.5px] leading-tight text-slate-400">
-                                    {m.shortDesc}
-                                  </span>
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
                     {onShareNode && (
                       <button
                         type="button"
