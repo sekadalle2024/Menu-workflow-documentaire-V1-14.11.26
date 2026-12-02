@@ -25,7 +25,7 @@ const RECO_BY_REF_MAP: Map<string, SuiviRecoRecord> = (() => {
   return map;
 })();
 
-export function findRecoRecordByRefOrLabel(labelOrRef: string): SuiviRecoRecord | undefined {
+export function findRecoRecordByRefOrLabel(labelOrRef: string): RecoSourceMetadata | undefined {
   const trimmed = (labelOrRef || '').trim();
   if (!trimmed) return undefined;
   const direct = RECO_BY_REF_MAP.get(trimmed.toUpperCase());
@@ -37,14 +37,14 @@ export function findRecoRecordByRefOrLabel(labelOrRef: string): SuiviRecoRecord 
   return undefined;
 }
 
-function parseFrDateToIso(dateStr: string): string {
+export function parseFrDateToIso(dateStr: string): string {
   const clean = (dateStr || '').trim();
   const match = clean.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (!match) return '2025-06-30';
   return `${match[3]}-${match[2]}-${match[1]}`;
 }
 
-function mapRecoStatutToNodeStatus(statut: string): WorkflowNodeStatus {
+export function mapRecoStatutToNodeStatus(statut: string): WorkflowNodeStatus {
   switch (statut.trim()) {
     case 'Réalisé':
       return 'validated';
@@ -515,6 +515,10 @@ export function updateRecoMetaInTree(
             patch.no !== undefined && Number.isFinite(Number(patch.no))
               ? Math.max(1, Math.round(Number(patch.no)))
               : currentMeta.no,
+          customFields: {
+            ...(currentMeta.customFields || {}),
+            ...(patch.customFields || {}),
+          },
         };
 
         const effectiveDate =

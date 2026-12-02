@@ -120,6 +120,25 @@ export interface AuditPlanStepMeta {
   statutProgression: AuditPlanScheduleStatus;
 }
 
+export interface RecoCustomRubrique {
+  id: string;
+  key: string;
+  label: string;
+  header: string;
+  multiline?: boolean;
+}
+
+export type RecoSortField =
+  | 'no'
+  | 'refRecos'
+  | 'evaluationRisque'
+  | 'delai'
+  | 'statut'
+  | 'direction'
+  | 'responsable';
+
+export type RecoSortDirection = 'asc' | 'desc';
+
 export interface RecoSourceMetadata {
   no: number;
   intitule: string;
@@ -143,6 +162,7 @@ export interface RecoSourceMetadata {
   reportDelai: string;
   refRecos: string;
   intituleRecos: string;
+  customFields?: Record<string, string>;
 }
 
 export interface RiskCustomRubrique {

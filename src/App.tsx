@@ -56,6 +56,9 @@ import {
   AuditPlanMissionMeta,
   ClientSessionConfig,
   MissionTodoTask,
+  RecoCustomRubrique,
+  RecoSortDirection,
+  RecoSortField,
   RecoSourceMetadata,
   RiskCustomRubrique,
   RiskManagementMetadata,
@@ -66,6 +69,18 @@ import {
   WorkflowTreeNode,
   WorkflowViewMode,
 } from './types/workflow';
+import {
+  addBlankRecoInTree,
+  batchUpdateRecosStatusInTree,
+  closeAndLockRecoInTree,
+  deleteRecosInTree,
+  duplicateRecoInTree,
+  findOrCreateRecoCollectionInTree,
+  importRecosBatchInTree,
+  recordRecoDelayReportInTree,
+  sortRecosInTrees,
+  transferOrReassignRecosInTree,
+} from './utils/suiviRecosOps';
 import {
   addTodoTaskOnNode,
   clockInTodoTaskOnNode,
@@ -317,6 +332,7 @@ export default function App() {
   const [undoStack, setUndoStack] = useState<HistorySnapshot[]>([]);
   const [redoStack, setRedoStack] = useState<HistorySnapshot[]>([]);
   const [riskCustomRubriques, setRiskCustomRubriques] = useState<RiskCustomRubrique[]>([]);
+  const [recoCustomRubriques, setRecoCustomRubriques] = useState<RecoCustomRubrique[]>([]);
 
   // Collaboration sans compte (Partage par URL)
   const [guestShareToken, setGuestShareToken] = useState<string | null>(() => {
@@ -2211,6 +2227,365 @@ export default function App() {
     [session.userSignature, pushUndoSnapshot, flashStatus]
   );
 
+  const handleAddBlankReco = useCallback(
+    (targetNodeId?: string): string | null => {
+      const result = addBlankRecoInTree(
+        workflowTrees,
+        targetNodeId,
+        session.userSignature
+      );
+      if (!result.createdNodeId) return null;
+      pushUndoSnapshot('Ajout recommandation (vierge)');
+      setWorkflowTrees(result.trees);
+      const path = findNodePath(result.trees, result.createdNodeId) || [];
+      setWfExpandedIds((prev) => {
+        const next = new Set(prev);
+        path.forEach((p) => next.add(p.id));
+        next.add(result.createdNodeId!);
+        return next;
+      });
+      setHighlightedNodeId(result.createdNodeId);
+      flashStatus('Nouvelle recommandation ajoutée.');
+      return result.createdNodeId;
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleDuplicateReco = useCallback(
+    (recoNodeId: string): string | null => {
+      const result = duplicateRecoInTree(
+        workflowTrees,
+        recoNodeId,
+        session.userSignature
+      );
+      if (!result.duplicatedNodeId) return null;
+      pushUndoSnapshot('Duplication recommandation');
+      setWorkflowTrees(result.trees);
+      const path = findNodePath(result.trees, result.duplicatedNodeId) || [];
+      setWfExpandedIds((prev) => {
+        const next = new Set(prev);
+        path.forEach((p) => next.add(p.id));
+        next.add(result.duplicatedNodeId!);
+        return next;
+      });
+      setHighlightedNodeId(result.duplicatedNodeId);
+      flashStatus('Recommandation dupliquée avec sa collection de preuves.');
+      return result.duplicatedNodeId;
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleDeleteRecos = useCallback(
+    (recoNodeIds: string[]): string | null => {
+      const result = deleteRecosInTree(workflowTrees, recoNodeIds);
+      if (result.deletedLabels.length === 0) {
+        if (result.skippedLockedCount > 0) {
+          flashStatus('Suppression bloquée : recommandation verrouillée par code PIN.');
+        }
+        return result.nextRecoNodeId;
+      }
+      pushUndoSnapshot(`Suppression de ${result.deletedLabels.length} recommandation(s)`);
+      setWorkflowTrees(result.trees);
+      setWfCheckedIds((prev) => {
+        const next = new Set(prev);
+        recoNodeIds.forEach((id) => next.delete(id));
+        return next;
+      });
+      if (result.nextRecoNodeId) {
+        const path = findNodePath(result.trees, result.nextRecoNodeId) || [];
+        setWfExpandedIds((prev) => {
+          const next = new Set(prev);
+          path.forEach((p) => next.add(p.id));
+          return next;
+        });
+        setHighlightedNodeId(result.nextRecoNodeId);
+      }
+      flashStatus(
+        `${result.deletedLabels.length} recommandation(s) supprimée(s).`
+      );
+      return result.nextRecoNodeId;
+    },
+    [workflowTrees, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleImportRecosBatch = useCallback(
+    (
+      records: RecoSourceMetadata[],
+      targetNodeId: string | undefined,
+      mode: 'append' | 'replace'
+    ): string | null => {
+      const result = importRecosBatchInTree(
+        workflowTrees,
+        records,
+        targetNodeId,
+        mode,
+        session.userSignature
+      );
+      if (result.importedCount === 0) {
+        flashStatus('Aucune recommandation valide importée.');
+        return null;
+      }
+      pushUndoSnapshot(
+        mode === 'replace'
+          ? `Remplacement (${result.importedCount} recos)`
+          : `Intégration (${result.importedCount} recos)`
+      );
+      setWorkflowTrees(result.trees);
+      if (result.firstCreatedNodeId) {
+        const path = findNodePath(result.trees, result.firstCreatedNodeId) || [];
+        setWfExpandedIds((prev) => {
+          const next = new Set(prev);
+          path.forEach((p) => next.add(p.id));
+          return next;
+        });
+        setHighlightedNodeId(result.firstCreatedNodeId);
+      }
+      flashStatus(
+        `${result.importedCount} recommandation(s) intégrée(s) dans Suivi des recos.`
+      );
+      return result.firstCreatedNodeId;
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleBatchUpdateRecosStatus = useCallback(
+    (
+      recoNodeIds: string[],
+      nextStatut: 'Non réalisé' | 'En attente' | 'Reporté' | 'Réalisé',
+      note?: string
+    ) => {
+      const result = batchUpdateRecosStatusInTree(
+        workflowTrees,
+        recoNodeIds,
+        nextStatut,
+        session.userSignature,
+        note
+      );
+      if (result.updatedCount === 0) {
+        if (result.skippedLockedCount > 0) {
+          flashStatus('Mise à jour bloquée : recommandation verrouillée par PIN.');
+        }
+        return;
+      }
+      pushUndoSnapshot(`Statut recos → ${nextStatut}`);
+      setWorkflowTrees(result.trees);
+      flashStatus(
+        `${result.updatedCount} recommandation(s) passée(s) au statut « ${nextStatut} ».`
+      );
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleRecordRecoDelayReport = useCallback(
+    (
+      recoNodeId: string,
+      input: {
+        reportDelai: string;
+        motif: string;
+        validator: string;
+        setStatusReporte: boolean;
+      }
+    ) => {
+      const result = recordRecoDelayReportInTree(
+        workflowTrees,
+        recoNodeId,
+        input,
+        session.userSignature
+      );
+      if (!result.updated) return;
+      pushUndoSnapshot(`Report délai → ${input.reportDelai}`);
+      setWorkflowTrees(result.trees);
+      flashStatus(`Report de délai enregistré (${input.reportDelai}).`);
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleAddRecoRubrique = useCallback(
+    (input: {
+      label: string;
+      multiline?: boolean;
+      initialValueForCurrent?: string;
+      recoNodeId: string;
+    }) => {
+      const cleanLabel = input.label.trim();
+      if (!cleanLabel) return;
+      const slug = cleanLabel
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 32);
+      const key = `${slug || 'rub_reco'}_${Date.now().toString(36)}`;
+      const newRubrique: RecoCustomRubrique = {
+        id: `sr-rub-${Date.now().toString(36)}`,
+        key,
+        label: cleanLabel,
+        header: cleanLabel,
+        multiline: input.multiline,
+      };
+      setRecoCustomRubriques((prev) => [...prev, newRubrique]);
+      if (input.initialValueForCurrent && input.recoNodeId) {
+        pushUndoSnapshot('Ajout rubrique personnalisée Suivi Recos');
+        setWorkflowTrees((prev) =>
+          updateRecoMetaInTree(
+            prev,
+            input.recoNodeId,
+            { customFields: { [key]: input.initialValueForCurrent! } },
+            session.userSignature
+          )
+        );
+      }
+      flashStatus(`Rubrique « ${cleanLabel} » ajoutée à toutes les recommandations.`);
+    },
+    [session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleTransferOrReassignRecos = useCallback(
+    (
+      recoNodeIds: string[],
+      opts: {
+        destinationNodeId?: string;
+        responsable?: string;
+        emailAudite?: string;
+        emailAuditeur?: string;
+      }
+    ) => {
+      const result = transferOrReassignRecosInTree(
+        workflowTrees,
+        recoNodeIds,
+        opts,
+        session.userSignature
+      );
+      if (result.updatedCount === 0) {
+        flashStatus('Transfert ignoré : recommandation verrouillée ou introuvable.');
+        return;
+      }
+      pushUndoSnapshot('Transfert / Réaffectation reco');
+      setWorkflowTrees(result.trees);
+      if (recoNodeIds[0]) {
+        const path = findNodePath(result.trees, recoNodeIds[0]) || [];
+        setWfExpandedIds((prev) => {
+          const next = new Set(prev);
+          path.forEach((p) => next.add(p.id));
+          return next;
+        });
+        setHighlightedNodeId(recoNodeIds[0]);
+      }
+      flashStatus(
+        `${result.updatedCount} recommandation(s) mise(s) à jour (${result.movedCount} déplacée(s)).`
+      );
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleCloseAndLockReco = useCallback(
+    (
+      recoNodeId: string,
+      opts: { pin?: string; closingNote?: string; bypassProofCheck?: boolean }
+    ): { closed: boolean; error?: string } => {
+      const result = closeAndLockRecoInTree(
+        workflowTrees,
+        recoNodeId,
+        opts,
+        session.userSignature
+      );
+      if (!result.closed) {
+        return { closed: false, error: result.error };
+      }
+      pushUndoSnapshot('Clôture probante recommandation');
+      setWorkflowTrees(result.trees);
+      flashStatus(
+        `Recommandation clôturée en « Réalisé »${opts.pin ? ' et verrouillée par PIN' : ''}.`
+      );
+      return { closed: true };
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleSortRecos = useCallback(
+    (field: RecoSortField, direction: RecoSortDirection, scopeNodeId?: string) => {
+      pushUndoSnapshot(`Tri des recos (${field})`);
+      setWorkflowTrees((prev) => sortRecosInTrees(prev, field, direction, scopeNodeId));
+      flashStatus(`Recommandations triées dans l’arborescence (${field} · ${direction}).`);
+    },
+    [pushUndoSnapshot, flashStatus]
+  );
+
+  const handleFindOrCreateRecoCollection = useCallback(
+    (recoNodeId: string): string | null => {
+      const res = findOrCreateRecoCollectionInTree(
+        workflowTrees,
+        recoNodeId,
+        session.userSignature
+      );
+      if (!res.collectionId) return null;
+      if (res.trees !== workflowTrees) {
+        pushUndoSnapshot('Création collection preuves Reco');
+        setWorkflowTrees(res.trees);
+      }
+      setWfExpandedIds((prev) => {
+        const next = new Set(prev);
+        next.add(recoNodeId);
+        next.add(res.collectionId!);
+        return next;
+      });
+      return res.collectionId;
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot]
+  );
+
+  const handleImportProofToReco = useCallback(
+    async (recoNodeId: string, files: FileList) => {
+      if (!recoNodeId || files.length === 0) return;
+      if (isNodeLockedOrWithinLockedAncestor(workflowTrees, recoNodeId)) {
+        flashStatus('Dépôt de preuve bloqué : recommandation verrouillée par PIN.');
+        return;
+      }
+      const { trees: ensuredTrees, collectionId } = findOrCreateRecoCollectionInTree(
+        workflowTrees,
+        recoNodeId,
+        session.userSignature
+      );
+      if (!collectionId) return;
+      try {
+        const { nodes: importedNodes, restoredWordBodies } = await parseImportedFiles(
+          files,
+          session.userSignature,
+          session.email
+        );
+        if (importedNodes.length === 0) {
+          flashStatus('Aucun fichier valide sélectionné comme preuve.');
+          return;
+        }
+        pushUndoSnapshot('Dépôt preuve(s) dans collection Reco');
+        setWorkflowTrees(
+          sortExercicesChronologically(
+            insertNodesAtTarget(ensuredTrees, collectionId, importedNodes)
+          )
+        );
+        if (Object.keys(restoredWordBodies).length > 0) {
+          setWordBodies((prev) => ({ ...prev, ...restoredWordBodies }));
+        }
+        setWfExpandedIds((prev) => {
+          const next = new Set(prev);
+          const path = findNodePath(ensuredTrees, collectionId);
+          path?.forEach((p) => next.add(p.id));
+          next.add(recoNodeId);
+          next.add(collectionId);
+          return next;
+        });
+        setHighlightedNodeId(importedNodes[0].id);
+        flashStatus(
+          `${importedNodes.length} pièce(s) justificative(s) déposée(s) dans la collection.`
+        );
+      } catch {
+        flashStatus("Impossible d'importer cette pièce justificative.");
+      }
+    },
+    [workflowTrees, session.userSignature, session.email, pushUndoSnapshot, flashStatus]
+  );
+
   const handleUpdateRiskMeta = useCallback(
     (riskNodeId: string, patch: Partial<RiskManagementMetadata>) => {
       pushUndoSnapshot('Modification fiche Risk management');
@@ -3543,6 +3918,19 @@ export default function App() {
         onUpdatePlanStepDates={handleUpdatePlanStepDates}
         onUpdatePlanMissionMeta={handleUpdatePlanMissionMeta}
         onUpdateRecoMeta={handleUpdateRecoMeta}
+        recoCustomRubriques={recoCustomRubriques}
+        onAddBlankReco={handleAddBlankReco}
+        onDuplicateReco={handleDuplicateReco}
+        onDeleteRecos={handleDeleteRecos}
+        onImportRecosBatch={handleImportRecosBatch}
+        onBatchUpdateRecosStatus={handleBatchUpdateRecosStatus}
+        onRecordRecoDelayReport={handleRecordRecoDelayReport}
+        onAddRecoRubrique={handleAddRecoRubrique}
+        onTransferOrReassignRecos={handleTransferOrReassignRecos}
+        onCloseAndLockReco={handleCloseAndLockReco}
+        onSortRecos={handleSortRecos}
+        onFindOrCreateRecoCollection={handleFindOrCreateRecoCollection}
+        onImportProofToReco={handleImportProofToReco}
         onUpdateRiskMeta={handleUpdateRiskMeta}
         riskCustomRubriques={riskCustomRubriques}
         onAddRisk={handleAddRisk}

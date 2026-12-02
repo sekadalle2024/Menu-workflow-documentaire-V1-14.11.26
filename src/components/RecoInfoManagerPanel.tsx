@@ -1,5 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRightLeft,
+  ArrowUpDown,
   Briefcase,
   Building2,
   CalendarRange,
@@ -9,19 +11,30 @@ import {
   ClipboardList,
   Clock,
   Copy,
+  CopyPlus,
   Download,
+  FileSpreadsheet,
   FileText,
+  FileUp,
+  Filter,
   FolderKanban,
   Hash,
+  Layers,
+  Link2,
+  Lock,
   Mail,
+  Plus,
   RotateCcw,
   Search,
   Send,
   ShieldAlert,
+  ShieldCheck,
   SquarePen,
   Table2,
   Target,
+  Trash2,
   TrendingUp,
+  Upload,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -32,6 +45,10 @@ import {
   SUIVI_RECOS_2025_DATA,
 } from '../data/suiviRecosSimulation';
 import {
+  ClientSessionConfig,
+  RecoCustomRubrique,
+  RecoSortDirection,
+  RecoSortField,
   RecoSourceMetadata,
   WorkflowNodeStatus,
   WorkflowTreeNode,
@@ -40,8 +57,33 @@ import {
   exportTableToExcelXlsx,
   sanitizeFilenameSegment,
 } from '../utils/etatExportEngine';
+import {
+  collectSuiviRecoDestinations,
+  collectWorkflowStepCandidates,
+  getProofCountForRecoNode,
+  getTodayFrDate,
+  mapRawRowsToRecos,
+  ParsedExcelSheetPreview,
+  parseCandidateRecosFromWordFile,
+  parseExcelFileRawRows,
+  sortRecoEntries,
+  WorkflowStepCandidateRecoSource,
+} from '../utils/suiviRecosOps';
 
-export type RecoPanelViewMode = 'accordeon' | 'source-file' | 'echues';
+export type RecoPanelViewMode =
+  | 'accordeon'
+  | 'source-file'
+  | 'echues'
+  | 'blank-new'
+  | 'edit-all'
+  | 'import-excel'
+  | 'import-word'
+  | 'report-delai'
+  | 'plan-diligences'
+  | 'add-rubrique'
+  | 'transfer'
+  | 'filter-sort'
+  | 'cloture';
 export type RecoSourceSubTab = 'ligne' | 'fichier';
 
 function getTodayIsoLocal(): string {
@@ -114,9 +156,63 @@ interface RecoInfoManagerPanelProps {
   scopeNodeId?: string;
   initialView?: RecoPanelViewMode;
   initialViewNonce?: number;
+  openRelanceNonce?: number;
+  actionBanner?: string | null;
+  customRubriques?: RecoCustomRubrique[];
+  checkedRecoIds?: string[];
+  session?: ClientSessionConfig;
   onClose: () => void;
   onSelectRecoNode?: (nodeId: string) => void;
   onUpdateRecoMeta?: (recoNodeId: string, patch: Partial<RecoSourceMetadata>) => void;
+  onAddBlankReco?: () => void;
+  onDuplicateReco?: (recoNodeId: string) => void;
+  onDeleteRecos?: (recoNodeIds: string[]) => void;
+  onImportRecosBatch?: (
+    records: RecoSourceMetadata[],
+    targetNodeId: string | undefined,
+    mode: 'append' | 'replace'
+  ) => void;
+  onBatchUpdateStatus?: (
+    recoNodeIds: string[],
+    nextStatut: 'Non réalisé' | 'En attente' | 'Reporté' | 'Réalisé',
+    note?: string
+  ) => void;
+  onRecordDelayReport?: (
+    recoNodeId: string,
+    input: {
+      reportDelai: string;
+      motif: string;
+      validator: string;
+      setStatusReporte: boolean;
+    }
+  ) => void;
+  onAddCustomRubrique?: (input: {
+    label: string;
+    multiline?: boolean;
+    initialValueForCurrent?: string;
+    recoNodeId: string;
+  }) => void;
+  onTransferOrReassignRecos?: (
+    recoNodeIds: string[],
+    opts: {
+      destinationNodeId?: string;
+      responsable?: string;
+      emailAudite?: string;
+      emailAuditeur?: string;
+    }
+  ) => void;
+  onCloseAndLockReco?: (
+    recoNodeId: string,
+    opts: { pin?: string; closingNote?: string; bypassProofCheck?: boolean }
+  ) => { closed: boolean; error?: string };
+  onSortRecos?: (
+    field: RecoSortField,
+    direction: RecoSortDirection,
+    scopeNodeId?: string
+  ) => void;
+  onTriggerProofUpload?: (recoNodeId: string) => void;
+  onOpenProofCrossRef?: (recoNodeId: string) => void;
+  onShareRecos?: (targetNodeId?: string) => void;
   onToggleManagerReview?: (nodeId: string) => void;
   onSetNodeStatus?: (status: WorkflowNodeStatus, nodeId: string) => void;
   onAddReviewNote?: (nodeId: string, text: string) => void;
@@ -127,16 +223,16 @@ interface RecoInfoManagerPanelProps {
   onExpandBranch?: (node: WorkflowTreeNode) => void;
 }
 
-const SOURCE_COLUMNS: Array<{ header: string; key: keyof RecoSourceMetadata }> = [
+const SOURCE_COLUMNS: Array<{ header: string; key: Exclude<keyof RecoSourceMetadata, 'customFields'>; multiline?: boolean }> = [
   { header: 'no', key: 'no' },
   { header: 'Intitule', key: 'intitule' },
-  { header: 'Observation', key: 'observation' },
-  { header: 'Constat', key: 'constat' },
-  { header: 'Risque', key: 'risque' },
-  { header: 'Recommandation', key: 'recommandation' },
-  { header: 'Commentaire audite', key: 'commentaireAudite' },
-  { header: 'Commentaire auditeur', key: 'commentaireAuditeur' },
-  { header: 'Plan action', key: 'planAction' },
+  { header: 'Observation', key: 'observation', multiline: true },
+  { header: 'Constat', key: 'constat', multiline: true },
+  { header: 'Risque', key: 'risque', multiline: true },
+  { header: 'Recommandation', key: 'recommandation', multiline: true },
+  { header: 'Commentaire audite', key: 'commentaireAudite', multiline: true },
+  { header: 'Commentaire auditeur', key: 'commentaireAuditeur', multiline: true },
+  { header: 'Plan action', key: 'planAction', multiline: true },
   { header: 'Responsable', key: 'responsable' },
   { header: 'Delai', key: 'delai' },
   { header: 'Evaluation Risque', key: 'evaluationRisque' },
@@ -152,6 +248,16 @@ const SOURCE_COLUMNS: Array<{ header: string; key: keyof RecoSourceMetadata }> =
   { header: 'Intitule recos', key: 'intituleRecos' },
 ];
 
+const RECO_SORT_FIELD_LABELS: Record<RecoSortField, string> = {
+  no: 'N° séquentiel',
+  refRecos: 'Référence Reco',
+  evaluationRisque: 'Criticité (Éval. Risque)',
+  delai: 'Échéance retenue',
+  statut: 'Statut',
+  direction: 'Direction',
+  responsable: 'Responsable',
+};
+
 export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
   node,
   record,
@@ -160,15 +266,34 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
   scopeNodeId,
   initialView = 'accordeon',
   initialViewNonce,
+  openRelanceNonce = 0,
+  actionBanner,
+  customRubriques = [],
+  checkedRecoIds = [],
+  session,
   onClose,
   onSelectRecoNode,
   onUpdateRecoMeta,
+  onAddBlankReco,
+  onDuplicateReco,
+  onDeleteRecos,
+  onImportRecosBatch,
+  onBatchUpdateStatus,
+  onRecordDelayReport,
+  onAddCustomRubrique,
+  onTransferOrReassignRecos,
+  onCloseAndLockReco,
+  onSortRecos,
+  onTriggerProofUpload,
+  onOpenProofCrossRef,
+  onShareRecos,
 }) => {
   const [viewMode, setViewMode] = useState<RecoPanelViewMode>(initialView);
   const [sourceSubTab, setSourceSubTab] = useState<RecoSourceSubTab>('ligne');
-  const [sourceYearFilter, setSourceYearFilter] = useState<'all' | '2025' | '2024'>('all');
+  const [sourceYearFilter, setSourceYearFilter] = useState<string>('all');
   const [sourceSearch, setSourceSearch] = useState('');
   const [copiedRow, setCopiedRow] = useState(false);
+  const [localBanner, setLocalBanner] = useState<string | null>(null);
 
   // États spécifiques à la vue Table des recos échues
   const [cutoffDateIso, setCutoffDateIso] = useState<string>(() => getTodayIsoLocal());
@@ -230,14 +355,171 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
   const [editReportDraft, setEditReportDraft] = useState(record.reportDelai);
   const [editStatutDraft, setEditStatutDraft] = useState(record.statut);
   const [editDocDraft, setEditDocDraft] = useState(record.document);
+  const [editCustomDraft, setEditCustomDraft] = useState('');
+
+  // États pour les nouveaux modes CRUD / Import / Report / Rubrique / Transfert / Filtre / Clôture
+  const [bulkDraft, setBulkDraft] = useState<Record<string, string>>({});
+  const [bulkCustomDraft, setBulkCustomDraft] = useState<Record<string, string>>({});
+
+  // Plan d'action & Diligences (#9)
+  const [planDilPlanDraft, setPlanDilPlanDraft] = useState('');
+  const [planDilAuditeDraft, setPlanDilAuditeDraft] = useState('');
+  const [planDilAuditeurDraft, setPlanDilAuditeurDraft] = useState('');
+  const [planDilDocDraft, setPlanDilDocDraft] = useState('');
+
+  // Report de délai (#7)
+  const [delayNewDate, setDelayNewDate] = useState('');
+  const [delayMotif, setDelayMotif] = useState('');
+  const [delayValidator, setDelayValidator] = useState('');
+  const [delaySetReporte, setDelaySetReporte] = useState(true);
+
+  // Ajouter rubrique personnalisée (#8)
+  const [newRubLabel, setNewRubLabel] = useState('');
+  const [newRubMultiline, setNewRubMultiline] = useState(false);
+  const [newRubInitialVal, setNewRubInitialVal] = useState('');
+
+  // Importer Excel (#2)
+  const excelInputRef = useRef<HTMLInputElement | null>(null);
+  const [excelFile, setExcelFile] = useState<File | null>(null);
+  const [excelPreview, setExcelPreview] = useState<ParsedExcelSheetPreview | null>(null);
+  const [excelMapping, setExcelMapping] = useState<Record<string, keyof RecoSourceMetadata | ''>>({});
+  const [excelImportMode, setExcelImportMode] = useState<'append' | 'replace'>('append');
+  const [excelTargetId, setExcelTargetId] = useState<string>('');
+  const [excelError, setExcelError] = useState<string | null>(null);
+  const [isParsingExcel, setIsParsingExcel] = useState(false);
+
+  // Importer depuis Word / Étape de mission (#3)
+  const wordImportInputRef = useRef<HTMLInputElement | null>(null);
+  const [wordSourceMode, setWordSourceMode] = useState<'step' | 'file'>('step');
+  const [selectedStepSourceId, setSelectedStepSourceId] = useState<string>('');
+  const [wordFileCandidates, setWordFileCandidates] = useState<RecoSourceMetadata[]>([]);
+  const [wordFileName, setWordFileName] = useState<string>('');
+  const [selectedCandidateIdxs, setSelectedCandidateIdxs] = useState<Set<number>>(() => new Set());
+  const [wordImportMode, setWordImportMode] = useState<'append' | 'replace'>('append');
+  const [wordTargetId, setWordTargetId] = useState<string>('');
+  const [wordError, setWordError] = useState<string | null>(null);
+  const [isParsingWord, setIsParsingWord] = useState(false);
+
+  // Transférer / Réaffecter (#10)
+  const [transferDestId, setTransferDestId] = useState<string>('');
+  const [transferResp, setTransferResp] = useState('');
+  const [transferEmailAudite, setTransferEmailAudite] = useState('');
+  const [transferEmailAuditeur, setTransferEmailAuditeur] = useState('');
+  const [transferApplyToChecked, setTransferApplyToChecked] = useState(false);
+
+  // Filtrer & Trier multi-critères (#14)
+  const [mfSearch, setMfSearch] = useState('');
+  const [mfStatut, setMfStatut] = useState('all');
+  const [mfCrit, setMfCrit] = useState('all');
+  const [mfDirection, setMfDirection] = useState('all');
+  const [mfResponsable, setMfResponsable] = useState('all');
+  const [mfMission, setMfMission] = useState('all');
+  const [mfExercice, setMfExercice] = useState('all');
+  const [mfEcheance, setMfEcheance] = useState<'all' | 'echues' | '30j' | 'avenir'>('all');
+  const [sortField, setSortField] = useState<RecoSortField>('no');
+  const [sortDir, setSortDir] = useState<RecoSortDirection>('asc');
+
+  // Clôture / Verrouillage probant (#12)
+  const [closurePin, setClosurePin] = useState('');
+  const [closureNote, setClosureNote] = useState('');
+  const [closureBypassProof, setClosureBypassProof] = useState(false);
+  const [closureError, setClosureError] = useState<string | null>(null);
+
+  // Confirm delete banner
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   useEffect(() => {
     setViewMode(initialView);
+    setConfirmDeleteOpen(false);
+    setClosureError(null);
+    setLocalBanner(null);
+
+    if (initialView === 'blank-new' || initialView === 'edit-all') {
+      const nextBulk: Record<string, string> = {};
+      SOURCE_COLUMNS.forEach((col) => {
+        nextBulk[String(col.key)] = String(record[col.key] ?? '');
+      });
+      const nextCustom: Record<string, string> = {};
+      customRubriques.forEach((r) => {
+        nextCustom[r.key] = record.customFields?.[r.key] ?? '';
+      });
+      setBulkDraft(nextBulk);
+      setBulkCustomDraft(nextCustom);
+    } else if (initialView === 'plan-diligences') {
+      setPlanDilPlanDraft(record.planAction || '');
+      setPlanDilAuditeDraft(record.commentaireAudite || '');
+      setPlanDilAuditeurDraft(record.commentaireAuditeur || '');
+      setPlanDilDocDraft(record.document || '');
+    } else if (initialView === 'report-delai') {
+      setDelayNewDate(
+        record.reportDelai && record.reportDelai !== 'Néant'
+          ? record.reportDelai
+          : getTodayFrDate()
+      );
+      setDelayMotif('');
+      setDelayValidator('');
+      setDelaySetReporte(true);
+    } else if (initialView === 'transfer') {
+      setTransferResp(record.responsable || '');
+      setTransferEmailAudite(record.emailAudite || '');
+      setTransferEmailAuditeur(record.emailAuditeur || '');
+      setTransferApplyToChecked(checkedRecoIds.length > 1);
+    }
   }, [initialView, initialViewNonce, node.id]);
+
+  useEffect(() => {
+    if (openRelanceNonce > 0) {
+      setViewMode('echues');
+      setShowRelanceModal(true);
+      setRelanceResult(null);
+    }
+  }, [openRelanceNonce]);
 
   useEffect(() => {
     setEditingAccordionId(null);
   }, [node.id]);
+
+  const destinationOptions = useMemo(
+    () => (trees ? collectSuiviRecoDestinations(trees) : []),
+    [trees]
+  );
+
+  useEffect(() => {
+    if (!excelTargetId && destinationOptions.length > 0) {
+      setExcelTargetId(scopeNodeId || destinationOptions[0].id);
+    }
+    if (!wordTargetId && destinationOptions.length > 0) {
+      setWordTargetId(scopeNodeId || destinationOptions[0].id);
+    }
+    if (!transferDestId && destinationOptions.length > 0) {
+      setTransferDestId(destinationOptions[0].id);
+    }
+  }, [destinationOptions, excelTargetId, wordTargetId, transferDestId, scopeNodeId]);
+
+  const workflowStepSources: WorkflowStepCandidateRecoSource[] = useMemo(() => {
+    if (viewMode !== 'import-word' || !trees || !session) return [];
+    return collectWorkflowStepCandidates(trees, session);
+  }, [viewMode, trees, session]);
+
+  useEffect(() => {
+    if (
+      viewMode === 'import-word' &&
+      wordSourceMode === 'step' &&
+      workflowStepSources.length > 0
+    ) {
+      const current =
+        workflowStepSources.find((s) => s.stepNodeId === selectedStepSourceId) ??
+        workflowStepSources[0];
+      if (current.stepNodeId !== selectedStepSourceId) {
+        setSelectedStepSourceId(current.stepNodeId);
+        setSelectedCandidateIdxs(
+          new Set(current.candidates.map((_, idx) => idx))
+        );
+      }
+    }
+  }, [viewMode, wordSourceMode, workflowStepSources, selectedStepSourceId]);
+
+  const proofCount = useMemo(() => getProofCountForRecoNode(node), [node]);
 
   const liveEntries: LiveSuiviRecoEntry[] = useMemo(() => {
     if (!trees || trees.length === 0) return [];
@@ -246,9 +528,213 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
     return extractSuiviRecosFromTrees(trees);
   }, [trees, scopeNodeId, node.id]);
 
+  const filterFacetOptions = useMemo(() => {
+    const statuts = new Set<string>();
+    const crits = new Set<string>();
+    const dirs = new Set<string>();
+    const resps = new Set<string>();
+    const missions = new Set<string>();
+    const exercices = new Set<string>();
+    liveEntries.forEach(({ record: r, exerciceLabel }) => {
+      if (r.statut.trim()) statuts.add(r.statut.trim());
+      if (r.evaluationRisque.trim()) crits.add(r.evaluationRisque.trim());
+      if (r.direction.trim()) dirs.add(r.direction.trim());
+      if (r.responsable.trim()) resps.add(r.responsable.trim());
+      if (r.mission.trim()) missions.add(r.mission.trim());
+      if (exerciceLabel.trim()) exercices.add(exerciceLabel.trim());
+    });
+    return {
+      statuts: Array.from(statuts),
+      crits: Array.from(crits),
+      dirs: Array.from(dirs).sort(),
+      resps: Array.from(resps).sort(),
+      missions: Array.from(missions).sort(),
+      exercices: Array.from(exercices).sort().reverse(),
+    };
+  }, [liveEntries]);
+
+  const filteredAndSortedEntries = useMemo(() => {
+    const q = mfSearch.trim().toLowerCase();
+    const today = new Date();
+    const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const in30Days = todayMid + 30 * 86400000;
+
+    const filtered = liveEntries.filter(({ record: r, exerciceLabel }) => {
+      if (mfStatut !== 'all' && r.statut.trim() !== mfStatut) return false;
+      if (mfCrit !== 'all' && r.evaluationRisque.trim() !== mfCrit) return false;
+      if (mfDirection !== 'all' && r.direction.trim() !== mfDirection) return false;
+      if (mfResponsable !== 'all' && r.responsable.trim() !== mfResponsable) return false;
+      if (mfMission !== 'all' && r.mission.trim() !== mfMission) return false;
+      if (mfExercice !== 'all' && exerciceLabel.trim() !== mfExercice) return false;
+
+      if (mfEcheance !== 'all') {
+        const effStr =
+          r.reportDelai && r.reportDelai.trim().toLowerCase() !== 'néant'
+            ? r.reportDelai
+            : r.delai;
+        const dt = parseRecoDateToLocalMidnight(effStr);
+        const dtTime = dt ? dt.getTime() : null;
+        const isDone = r.statut.trim().toLowerCase() === 'réalisé';
+        if (mfEcheance === 'echues' && (isDone || dtTime === null || dtTime >= todayMid)) {
+          return false;
+        }
+        if (
+          mfEcheance === '30j' &&
+          (isDone || dtTime === null || dtTime < todayMid || dtTime > in30Days)
+        ) {
+          return false;
+        }
+        if (mfEcheance === 'avenir' && (dtTime === null || dtTime <= in30Days)) {
+          return false;
+        }
+      }
+
+      if (!q) return true;
+      return (
+        r.refRecos.toLowerCase().includes(q) ||
+        r.intituleRecos.toLowerCase().includes(q) ||
+        r.intitule.toLowerCase().includes(q) ||
+        r.mission.toLowerCase().includes(q) ||
+        r.direction.toLowerCase().includes(q) ||
+        r.processus.toLowerCase().includes(q) ||
+        r.responsable.toLowerCase().includes(q) ||
+        r.recommandation.toLowerCase().includes(q) ||
+        r.planAction.toLowerCase().includes(q) ||
+        String(r.no).includes(q)
+      );
+    });
+
+    return sortRecoEntries(filtered, sortField, sortDir);
+  }, [
+    liveEntries,
+    mfSearch,
+    mfStatut,
+    mfCrit,
+    mfDirection,
+    mfResponsable,
+    mfMission,
+    mfExercice,
+    mfEcheance,
+    sortField,
+    sortDir,
+  ]);
+
+  const excelMappedPreviewRecos = useMemo(() => {
+    if (!excelPreview) return [];
+    return mapRawRowsToRecos(
+      excelPreview.headers,
+      excelPreview.rows,
+      excelMapping,
+      1,
+      record.mission || 'Mission importée Excel'
+    );
+  }, [excelPreview, excelMapping, record.mission]);
+
+  const activeWordCandidates = useMemo(() => {
+    if (wordSourceMode === 'file') return wordFileCandidates;
+    const src =
+      workflowStepSources.find((s) => s.stepNodeId === selectedStepSourceId) ??
+      workflowStepSources[0];
+    return src?.candidates ?? [];
+  }, [wordSourceMode, wordFileCandidates, workflowStepSources, selectedStepSourceId]);
+
+  const handleExcelFileSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setExcelFile(file);
+    setExcelError(null);
+    setIsParsingExcel(true);
+    try {
+      const parsed = await parseExcelFileRawRows(file);
+      setExcelPreview(parsed);
+      setExcelMapping(parsed.autoMapping);
+    } catch (err) {
+      setExcelError(
+        err instanceof Error ? err.message : 'Erreur de lecture Excel/CSV.'
+      );
+      setExcelPreview(null);
+    } finally {
+      setIsParsingExcel(false);
+    }
+  };
+
+  const handleExcelSheetSwitch = async (sheetName: string) => {
+    if (!excelFile) return;
+    setIsParsingExcel(true);
+    setExcelError(null);
+    try {
+      const parsed = await parseExcelFileRawRows(excelFile, sheetName);
+      setExcelPreview(parsed);
+      setExcelMapping(parsed.autoMapping);
+    } catch (err) {
+      setExcelError(
+        err instanceof Error ? err.message : 'Impossible de charger cette feuille.'
+      );
+    } finally {
+      setIsParsingExcel(false);
+    }
+  };
+
+  const handleWordFileSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setWordFileName(file.name);
+    setWordSourceMode('file');
+    setWordError(null);
+    setIsParsingWord(true);
+    try {
+      const candidates = await parseCandidateRecosFromWordFile(
+        file,
+        session?.client || 'Banque Atlantique UMOA',
+        session?.userSignature || 'OHA'
+      );
+      setWordFileCandidates(candidates);
+      setSelectedCandidateIdxs(new Set(candidates.map((_, i) => i)));
+      if (candidates.length === 0) {
+        setWordError(
+          `Aucune recommandation structurée détectée dans « ${file.name} » (vérifiez la présence de tableaux ou de paragraphes préfixés "Recommandation :").`
+        );
+      }
+    } catch (err) {
+      setWordError(
+        err instanceof Error ? err.message : 'Impossible d’analyser ce document Word.'
+      );
+    } finally {
+      setIsParsingWord(false);
+    }
+  };
+
+  const handleExportFilteredExcel = async (entriesToExport: LiveSuiviRecoEntry[], suffix: string) => {
+    const allHeaders = [
+      ...SOURCE_COLUMNS.map((c) => c.header),
+      ...customRubriques.map((r) => r.header),
+    ];
+    await exportTableToExcelXlsx({
+      filename: `suivi_recos_${sanitizeFilenameSegment(suffix)}_${getTodayIsoLocal()}.xlsx`,
+      sheetName: 'Suivi des recos',
+      title: `Export Suivi des recommandations (${entriesToExport.length} ligne(s))`,
+      headers: allHeaders,
+      rows: entriesToExport.map(({ record: r }) => [
+        ...SOURCE_COLUMNS.map((c) => String(r[c.key] ?? '')),
+        ...customRubriques.map((rub) => r.customFields?.[rub.key] ?? ''),
+      ]),
+      metadataPairs: [
+        ['Date d’export', getTodayIsoLocal()],
+        ['Recommandations exportées', entriesToExport.length],
+      ],
+    });
+    setLocalBanner(`Export Excel généré (${entriesToExport.length} recommandation(s)).`);
+  };
+
   const sourceRows: Array<{
     record: RecoSourceMetadata;
-    year: '2025' | '2024';
+    year: string;
     nodeId?: string;
   }> = useMemo(() => {
     const q = sourceSearch.trim().toLowerCase();
@@ -256,14 +742,13 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
       liveEntries.length > 0
         ? liveEntries.map((entry) => ({
             record: entry.record,
-            year: (entry.record.refRecos.includes('2024') || entry.exerciceLabel.includes('2024')
-              ? '2024'
-              : '2025') as '2025' | '2024',
+            year: entry.exerciceLabel.match(/\d{4}/)?.[0] ||
+              (entry.record.refRecos.match(/\d{4}/)?.[0] ?? '2025'),
             nodeId: entry.node.id,
           }))
         : [
-            ...SUIVI_RECOS_2025_DATA.map((r) => ({ record: r, year: '2025' as const })),
-            ...SUIVI_RECOS_2024_DATA.map((r) => ({ record: r, year: '2024' as const })),
+            ...SUIVI_RECOS_2025_DATA.map((r) => ({ record: r, year: '2025' })),
+            ...SUIVI_RECOS_2024_DATA.map((r) => ({ record: r, year: '2024' })),
           ];
 
     return rows.filter((item) => {
@@ -733,6 +1218,10 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
     setEditReportDraft(record.reportDelai);
     setEditStatutDraft(record.statut);
     setEditDocDraft(record.document);
+    const matchedRub = customRubriques.find((r) => r.id === tabId);
+    if (matchedRub) {
+      setEditCustomDraft(record.customFields?.[matchedRub.key] ?? '');
+    }
 
     setActiveAccordionId(tabId);
     setExpandedAccordionIds((prev) => {
@@ -744,13 +1233,23 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
   };
 
   const markdownLine = useMemo(() => {
-    const headerRow = `| ${SOURCE_COLUMNS.map((c) => c.header).join(' | ')} |`;
-    const sepRow = `| ${SOURCE_COLUMNS.map(() => '---').join(' | ')} |`;
-    const valRow = `| ${SOURCE_COLUMNS.map((c) =>
-      String(record[c.key] ?? '').replace(/\|/g, '/')
-    ).join(' | ')} |`;
+    const headers = [
+      ...SOURCE_COLUMNS.map((c) => c.header),
+      ...customRubriques.map((r) => r.header),
+    ];
+    const headerRow = `| ${headers.join(' | ')} |`;
+    const sepRow = `| ${headers.map(() => '---').join(' | ')} |`;
+    const vals = [
+      ...SOURCE_COLUMNS.map((c) =>
+        String(record[c.key] ?? '').replace(/\|/g, '/')
+      ),
+      ...customRubriques.map((r) =>
+        String(record.customFields?.[r.key] ?? '').replace(/\|/g, '/')
+      ),
+    ];
+    const valRow = `| ${vals.join(' | ')} |`;
     return `${headerRow}\n${sepRow}\n${valRow}`;
-  }, [record]);
+  }, [record, customRubriques]);
 
   const handleCopySourceLine = async () => {
     try {
@@ -773,6 +1272,7 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
     'col-responsable',
     'col-delai',
     'col-statut',
+    ...customRubriques.map((r) => r.id),
   ];
 
   const accordionTabs: Array<{
@@ -790,6 +1290,11 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
     { id: 'col-responsable', label: '8. Responsable', icon: UserCheck },
     { id: 'col-delai', label: '9. Délai & Report', icon: CalendarRange },
     { id: 'col-statut', label: '10. Statut & Document attendu', icon: TrendingUp },
+    ...customRubriques.map((r, idx) => ({
+      id: r.id,
+      label: `${11 + idx}. ${r.label}`,
+      icon: Layers,
+    })),
   ];
 
   const renderFormButtons = () => (
@@ -812,6 +1317,50 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
 
   const renderTabBody = (tabId: string) => {
     const isEditing = editingAccordionId === tabId;
+
+    const customRub = customRubriques.find((r) => r.id === tabId);
+    if (customRub) {
+      const currentVal = record.customFields?.[customRub.key] ?? '';
+      if (isEditing) {
+        return (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onUpdateRecoMeta?.(node.id, {
+                customFields: { [customRub.key]: editCustomDraft },
+              });
+              setEditingAccordionId(null);
+            }}
+            className="space-y-2.5 text-xs"
+          >
+            <label className="block">
+              <span className="text-[11px] text-slate-500">{customRub.label}</span>
+              {customRub.multiline ? (
+                <textarea
+                  rows={3}
+                  value={editCustomDraft}
+                  onChange={(e) => setEditCustomDraft(e.target.value)}
+                  className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                />
+              ) : (
+                <input
+                  type="text"
+                  value={editCustomDraft}
+                  onChange={(e) => setEditCustomDraft(e.target.value)}
+                  className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                />
+              )}
+            </label>
+            {renderFormButtons()}
+          </form>
+        );
+      }
+      return (
+        <div className="text-[13px] text-slate-700 whitespace-pre-wrap">
+          {currentVal || <span className="italic text-slate-400">Non renseigné</span>}
+        </div>
+      );
+    }
 
     if (tabId === 'col-ref') {
       if (isEditing) {
@@ -1236,23 +1785,85 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
     );
   };
 
+  const openBulkEditor = (targetMode: 'edit-all' | 'blank-new') => {
+    const nextBulk: Record<string, string> = {};
+    SOURCE_COLUMNS.forEach((col) => {
+      nextBulk[String(col.key)] = String(record[col.key] ?? '');
+    });
+    const nextCustom: Record<string, string> = {};
+    customRubriques.forEach((r) => {
+      nextCustom[r.key] = record.customFields?.[r.key] ?? '';
+    });
+    setBulkDraft(nextBulk);
+    setBulkCustomDraft(nextCustom);
+    setViewMode(targetMode);
+  };
+
+  const targetActionIds = useMemo(
+    () => (checkedRecoIds.length > 0 ? checkedRecoIds : [node.id]),
+    [checkedRecoIds, node.id]
+  );
+
   return (
     <section
       aria-label={`Détail du suivi des recos : ${record.refRecos}`}
       className="flex min-h-0 flex-1 flex-col overflow-hidden border-b border-slate-700 bg-slate-50 text-slate-900 lg:border-b-0 lg:border-r lg:border-slate-800"
     >
       {/* En-tête blanc sobre */}
-      <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-3.5 text-slate-900">
-        <div className="flex items-center justify-between gap-3">
+      <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-3 text-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500">
-              Suivi des recommandations · Ligne n° {record.no} · {record.refRecos}
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-500">
+              <span>
+                Suivi des recommandations · Ligne n° {record.no} · {record.refRecos}
+              </span>
+              <span
+                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+                  record.statut === 'Réalisé'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : record.statut === 'Reporté'
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : record.statut === 'En attente'
+                    ? 'border-sky-200 bg-sky-50 text-sky-700'
+                    : 'border-rose-200 bg-rose-50 text-rose-700'
+                }`}
+              >
+                {record.statut}
+              </span>
+              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                {proofCount} preuve(s)
+              </span>
+              {isLocked && (
+                <span className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                  <Lock className="h-3 w-3" aria-hidden="true" /> Verrouillée
+                </span>
+              )}
             </div>
             <h2 className="mt-0.5 truncate text-base font-semibold text-slate-900">
               {viewMode === 'source-file'
-                ? 'Détail des informations sources du fichier de suivi des recos (22 colonnes)'
+                ? `Détail informations sources (${SOURCE_COLUMNS.length + customRubriques.length} colonnes)`
                 : viewMode === 'echues'
                 ? `Table des recommandations échues au ${formatFrDate(referenceDate)}`
+                : viewMode === 'blank-new'
+                ? `Nouvelle recommandation — ${record.refRecos}`
+                : viewMode === 'edit-all'
+                ? `Édition globale (${SOURCE_COLUMNS.length + customRubriques.length} col.) — ${record.refRecos}`
+                : viewMode === 'import-excel'
+                ? 'Importer / Intégrer des recos depuis Excel / CSV'
+                : viewMode === 'import-word'
+                ? 'Extraire des recos depuis un rapport Word ou une étape de mission'
+                : viewMode === 'report-delai'
+                ? `Report de délai — ${record.refRecos}`
+                : viewMode === 'plan-diligences'
+                ? `Plan d'action & Diligences — ${record.refRecos}`
+                : viewMode === 'add-rubrique'
+                ? 'Ajouter une rubrique / colonne personnalisée'
+                : viewMode === 'transfer'
+                ? `Transférer / Réaffecter — ${targetActionIds.length} reco(s)`
+                : viewMode === 'filter-sort'
+                ? `Filtrer, trier & rechercher (${filteredAndSortedEntries.length}/${liveEntries.length})`
+                : viewMode === 'cloture'
+                ? `Clôture probante & Archivage — ${record.refRecos}`
                 : `Détail du suivi des recos — ${record.refRecos} - ${record.intituleRecos}`}
             </h2>
           </div>
@@ -1268,7 +1879,7 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
               }`}
             >
               <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Vue accordéon</span>
+              <span>Accordéon</span>
             </button>
 
             <button
@@ -1281,7 +1892,7 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
               }`}
             >
               <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Informations sources</span>
+              <span>Sources ({SOURCE_COLUMNS.length + customRubriques.length})</span>
             </button>
 
             <button
@@ -1294,7 +1905,7 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
               }`}
             >
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Recos échues</span>
+              <span>Échues</span>
               <span
                 className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                   viewMode === 'echues'
@@ -1316,13 +1927,240 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Barre compacte des actions métier Suivi des recos */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+          {onAddBlankReco && (
+            <button
+              type="button"
+              onClick={onAddBlankReco}
+              className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+            >
+              <Plus className="h-3 w-3" aria-hidden="true" />
+              <span>Nouvelle reco</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setViewMode('import-excel')}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+              viewMode === 'import-excel'
+                ? 'border-blue-700 bg-blue-700 text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <FileSpreadsheet className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+            <span>Excel / CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('import-word')}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+              viewMode === 'import-word'
+                ? 'border-blue-700 bg-blue-700 text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <FileUp className="h-3 w-3 text-sky-600" aria-hidden="true" />
+            <span>Word / Étape</span>
+          </button>
+          {!isLocked && (
+            <button
+              type="button"
+              onClick={() => openBulkEditor('edit-all')}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                viewMode === 'edit-all' || viewMode === 'blank-new'
+                  ? 'border-blue-700 bg-blue-700 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <SquarePen className="h-3 w-3" aria-hidden="true" />
+              <span>Éditer ({SOURCE_COLUMNS.length + customRubriques.length} col.)</span>
+            </button>
+          )}
+          {!isLocked && (
+            <button
+              type="button"
+              onClick={() => {
+                setPlanDilPlanDraft(record.planAction || '');
+                setPlanDilAuditeDraft(record.commentaireAudite || '');
+                setPlanDilAuditeurDraft(record.commentaireAuditeur || '');
+                setPlanDilDocDraft(record.document || '');
+                setViewMode('plan-diligences');
+              }}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                viewMode === 'plan-diligences'
+                  ? 'border-blue-700 bg-blue-700 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <ClipboardList className="h-3 w-3" aria-hidden="true" />
+              <span>Plan &amp; Diligences</span>
+            </button>
+          )}
+          {!isLocked && (
+            <button
+              type="button"
+              onClick={() => {
+                setDelayNewDate(
+                  record.reportDelai && record.reportDelai !== 'Néant'
+                    ? record.reportDelai
+                    : getTodayFrDate()
+                );
+                setViewMode('report-delai');
+              }}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                viewMode === 'report-delai'
+                  ? 'border-amber-600 bg-amber-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <CalendarRange className="h-3 w-3 text-amber-600" aria-hidden="true" />
+              <span>Report délai</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setViewMode('add-rubrique')}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+              viewMode === 'add-rubrique'
+                ? 'border-violet-700 bg-violet-700 text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Layers className="h-3 w-3 text-violet-600" aria-hidden="true" />
+            <span>+ Rubrique</span>
+          </button>
+          {!isLocked && (
+            <button
+              type="button"
+              onClick={() => {
+                setTransferResp(record.responsable || '');
+                setTransferEmailAudite(record.emailAudite || '');
+                setTransferEmailAuditeur(record.emailAuditeur || '');
+                setViewMode('transfer');
+              }}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                viewMode === 'transfer'
+                  ? 'border-blue-700 bg-blue-700 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <ArrowRightLeft className="h-3 w-3" aria-hidden="true" />
+              <span>Transférer</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setViewMode('filter-sort')}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+              viewMode === 'filter-sort'
+                ? 'border-blue-700 bg-blue-700 text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Filter className="h-3 w-3" aria-hidden="true" />
+            <span>Filtrer &amp; Trier</span>
+          </button>
+          {!isLocked && (
+            <button
+              type="button"
+              onClick={() => setViewMode('cloture')}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                viewMode === 'cloture'
+                  ? 'border-emerald-700 bg-emerald-700 text-white'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+              }`}
+            >
+              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+              <span>Clôturer</span>
+            </button>
+          )}
+          {onDuplicateReco && !isLocked && (
+            <button
+              type="button"
+              onClick={() => onDuplicateReco(node.id)}
+              title="Dupliquer cette recommandation"
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <CopyPlus className="h-3 w-3" aria-hidden="true" />
+              <span>Dupliquer</span>
+            </button>
+          )}
+          {onDeleteRecos && !isLocked && (
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteOpen((v) => !v)}
+              title="Supprimer cette recommandation"
+              className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50 cursor-pointer"
+            >
+              <Trash2 className="h-3 w-3" aria-hidden="true" />
+              <span>Supprimer</span>
+            </button>
+          )}
+        </div>
+
+        {(localBanner || actionBanner) && (
+          <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-900">
+            {localBanner || actionBanner}
+          </div>
+        )}
+
+        {confirmDeleteOpen && onDeleteRecos && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">
+            <span>
+              Confirmer la suppression de{' '}
+              <strong>
+                {checkedRecoIds.length > 1
+                  ? `${checkedRecoIds.length} recommandations cochées`
+                  : `${record.refRecos} - ${record.intituleRecos}`}
+              </strong>{' '}
+              ? (Annulable par Ctrl+Z)
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDeleteOpen(false);
+                  onDeleteRecos(targetActionIds);
+                }}
+                className="rounded bg-rose-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-800 cursor-pointer"
+              >
+                Supprimer définitivement
+              </button>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Inputs fichiers cachés pour Import Excel / Word */}
+      <input
+        ref={excelInputRef}
+        type="file"
+        accept=".xlsx,.xls,.csv,.ods"
+        onChange={handleExcelFileSelected}
+        className="hidden"
+      />
+      <input
+        ref={wordImportInputRef}
+        type="file"
+        accept=".doc,.docx,.txt,.md,.html,.htm"
+        onChange={handleWordFileSelected}
+        className="hidden"
+      />
 
       {/* Corps scrollable */}
       <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-3">
         {viewMode === 'accordeon' ? (
           <>
-            {/* Barre simple de sélection + Tout déplier */}
+            {/* Barre simple de sélection + Statut rapide + Tout déplier */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
               <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
                 <label className="text-xs font-medium text-slate-600 shrink-0">
@@ -1347,19 +2185,47 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedAccordionIds((prev) =>
-                    prev.size >= allTabIds.length ? new Set() : new Set(allTabIds)
-                  )
-                }
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0"
-              >
-                {expandedAccordionIds.size >= allTabIds.length
-                  ? 'Tout replier'
-                  : 'Tout déplier'}
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {!isLocked && onBatchUpdateStatus && (
+                  <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
+                    {(['Non réalisé', 'En attente', 'Reporté', 'Réalisé'] as const).map(
+                      (st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => {
+                            onBatchUpdateStatus(targetActionIds, st);
+                            setLocalBanner(
+                              `Statut mis à jour → ${st} (${targetActionIds.length} reco(s)).`
+                            );
+                          }}
+                          className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                            record.statut === st
+                              ? 'bg-blue-700 text-white'
+                              : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedAccordionIds((prev) =>
+                      prev.size >= allTabIds.length ? new Set() : new Set(allTabIds)
+                    )
+                  }
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0"
+                >
+                  {expandedAccordionIds.size >= allTabIds.length
+                    ? 'Tout replier'
+                    : 'Tout déplier'}
+                </button>
+              </div>
             </div>
 
             {/* Menu accordéon blanc épuré sans metrics */}
@@ -1431,7 +2297,7 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
             </div>
           </>
         ) : viewMode === 'source-file' ? (
-          /* VUE DÉTAIL INFORMATIONS SOURCES DU FICHIER DE SUIVI DES RECOS (22 COLONNES) */
+          /* VUE DÉTAIL INFORMATIONS SOURCES DU FICHIER DE SUIVI DES RECOS (22 + N COLONNES) */
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
               <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
@@ -1444,7 +2310,7 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Fiche source · {record.refRecos} (22 colonnes)
+                  Fiche source · {record.refRecos} ({SOURCE_COLUMNS.length + customRubriques.length} col.)
                 </button>
                 <button
                   type="button"
@@ -1459,23 +2325,45 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCopySourceLine}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                {copiedRow ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                    <span>Ligne copiée</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                    <span>Copier la ligne source</span>
-                  </>
+              <div className="flex flex-wrap items-center gap-2">
+                {sourceSubTab === 'fichier' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleExportFilteredExcel(
+                        sourceRows.map((s, i) => ({
+                          node: liveEntries[i]?.node || node,
+                          record: s.record,
+                          missionLabel: s.record.mission,
+                          exerciceLabel: s.year,
+                        })),
+                        'table_sources'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Exporter Excel (.xlsx)</span>
+                  </button>
                 )}
-              </button>
+                <button
+                  type="button"
+                  onClick={handleCopySourceLine}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {copiedRow ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                      <span>Ligne copiée</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                      <span>Copier la ligne source</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {sourceSubTab === 'ligne' ? (
@@ -1505,6 +2393,22 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                         </tr>
                       );
                     })}
+                    {customRubriques.map((rub, idx) => {
+                      const val = record.customFields?.[rub.key] ?? '';
+                      return (
+                        <tr key={rub.id} className="divide-x divide-slate-200 bg-violet-50/35">
+                          <td className="px-3.5 py-2.5 font-mono text-[11px] text-violet-600 tabular-nums">
+                            {SOURCE_COLUMNS.length + idx + 1}
+                          </td>
+                          <td className="px-3.5 py-2.5 font-medium text-violet-800 whitespace-nowrap">
+                            {rub.header}
+                          </td>
+                          <td className="px-3.5 py-2.5 text-slate-900 leading-relaxed">
+                            {val || '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1526,7 +2430,17 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 text-xs">
-                    {(['all', '2025', '2024'] as const).map((yr) => (
+                    {Array.from(
+                      new Set([
+                        'all',
+                        '2026',
+                        '2025',
+                        '2024',
+                        ...filterFacetOptions.exercices
+                          .map((ex) => ex.match(/\d{4}/)?.[0] || '')
+                          .filter(Boolean),
+                      ])
+                    ).map((yr) => (
                       <button
                         key={yr}
                         type="button"
@@ -1558,13 +2472,24 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                             {col.header}
                           </th>
                         ))}
+                        {customRubriques.map((rub, idx) => (
+                          <th
+                            key={rub.id}
+                            className="px-3 py-2.5 whitespace-nowrap"
+                          >
+                            <span className="mr-1 font-mono text-[10px] text-white/75">
+                              {SOURCE_COLUMNS.length + idx + 1}.
+                            </span>
+                            {rub.header}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 bg-white">
                       {sourceRows.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={SOURCE_COLUMNS.length}
+                            colSpan={SOURCE_COLUMNS.length + customRubriques.length}
                             className="px-4 py-6 text-center text-xs text-slate-500"
                           >
                             Aucune ligne source ne correspond au filtre.
@@ -1604,6 +2529,17 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                                   </td>
                                 );
                               })}
+                              {customRubriques.map((rub) => {
+                                const val = r.customFields?.[rub.key] ?? '';
+                                return (
+                                  <td
+                                    key={rub.id}
+                                    className="px-3 py-2.5 align-top text-slate-800 whitespace-nowrap"
+                                  >
+                                    {val || '—'}
+                                  </td>
+                                );
+                              })}
                             </tr>
                           );
                         })
@@ -1614,6 +2550,1445 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
               </div>
             )}
           </div>
+        ) : viewMode === 'blank-new' || viewMode === 'edit-all' ? (
+          /* VUE 1 & 5 : AJOUT VIERGE OU ÉDITION GLOBALE 22+N COLONNES */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!onUpdateRecoMeta) return;
+              const parsedNo = Number.parseInt(bulkDraft.no || String(record.no), 10);
+              onUpdateRecoMeta(node.id, {
+                no: Number.isFinite(parsedNo) && parsedNo > 0 ? parsedNo : record.no,
+                intitule: bulkDraft.intitule ?? '',
+                observation: bulkDraft.observation ?? '',
+                constat: bulkDraft.constat ?? '',
+                risque: bulkDraft.risque ?? '',
+                recommandation: bulkDraft.recommandation ?? '',
+                commentaireAudite: bulkDraft.commentaireAudite ?? '',
+                commentaireAuditeur: bulkDraft.commentaireAuditeur ?? '',
+                planAction: bulkDraft.planAction ?? '',
+                responsable: bulkDraft.responsable ?? '',
+                delai: bulkDraft.delai ?? '',
+                evaluationRisque: bulkDraft.evaluationRisque ?? 'Majeur',
+                mission: bulkDraft.mission ?? '',
+                statut: bulkDraft.statut ?? 'Non réalisé',
+                document: bulkDraft.document ?? '',
+                direction: bulkDraft.direction ?? '',
+                processus: bulkDraft.processus ?? '',
+                emailAudite: bulkDraft.emailAudite ?? '',
+                emailAuditeur: bulkDraft.emailAuditeur ?? '',
+                reportDelai: bulkDraft.reportDelai ?? 'Néant',
+                refRecos: bulkDraft.refRecos ?? record.refRecos,
+                intituleRecos: bulkDraft.intituleRecos ?? '',
+                customFields: { ...bulkCustomDraft },
+              });
+              setLocalBanner(
+                `Fiche ${bulkDraft.refRecos || record.refRecos} enregistrée (${SOURCE_COLUMNS.length + customRubriques.length} colonnes).`
+              );
+              setViewMode('accordeon');
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-4 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  {viewMode === 'blank-new'
+                    ? 'Formulaire complet — Nouvelle recommandation'
+                    : `Édition globale — ${record.refRecos}`}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Renseignez les {SOURCE_COLUMNS.length} rubriques sources
+                  {customRubriques.length > 0
+                    ? ` + ${customRubriques.length} rubrique(s) personnalisée(s)`
+                    : ''}{' '}
+                  puis validez.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('accordeon')}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={isLocked}
+                  className="rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-40 cursor-pointer"
+                >
+                  Enregistrer les données
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {SOURCE_COLUMNS.map((col, idx) => {
+                const k = String(col.key);
+                const val = bulkDraft[k] ?? String(record[col.key] ?? '');
+                if (col.key === 'statut') {
+                  return (
+                    <label key={k} className="block text-xs">
+                      <span className="font-medium text-slate-600">
+                        {idx + 1}. {col.header}
+                      </span>
+                      <select
+                        value={val || 'Non réalisé'}
+                        onChange={(e) =>
+                          setBulkDraft((prev) => ({ ...prev, [k]: e.target.value }))
+                        }
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                      >
+                        <option value="Non réalisé">Non réalisé</option>
+                        <option value="En attente">En attente</option>
+                        <option value="Reporté">Reporté</option>
+                        <option value="Réalisé">Réalisé</option>
+                      </select>
+                    </label>
+                  );
+                }
+                if (col.key === 'evaluationRisque') {
+                  return (
+                    <label key={k} className="block text-xs">
+                      <span className="font-medium text-slate-600">
+                        {idx + 1}. {col.header}
+                      </span>
+                      <select
+                        value={val || 'Majeur'}
+                        onChange={(e) =>
+                          setBulkDraft((prev) => ({ ...prev, [k]: e.target.value }))
+                        }
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                      >
+                        <option value="Critique">Critique</option>
+                        <option value="Majeur">Majeur</option>
+                        <option value="Modéré">Modéré</option>
+                        <option value="Mineur">Mineur</option>
+                      </select>
+                    </label>
+                  );
+                }
+                if (col.multiline) {
+                  return (
+                    <label key={k} className="block text-xs md:col-span-2">
+                      <span className="font-medium text-slate-600">
+                        {idx + 1}. {col.header}
+                      </span>
+                      <textarea
+                        rows={2}
+                        value={val}
+                        onChange={(e) =>
+                          setBulkDraft((prev) => ({ ...prev, [k]: e.target.value }))
+                        }
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                      />
+                    </label>
+                  );
+                }
+                return (
+                  <label key={k} className="block text-xs">
+                    <span className="font-medium text-slate-600">
+                      {idx + 1}. {col.header}
+                    </span>
+                    <input
+                      type={col.key === 'no' ? 'number' : 'text'}
+                      value={val}
+                      onChange={(e) =>
+                        setBulkDraft((prev) => ({ ...prev, [k]: e.target.value }))
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                    />
+                  </label>
+                );
+              })}
+
+              {customRubriques.map((rub, idx) => (
+                <label
+                  key={rub.id}
+                  className={`block text-xs ${rub.multiline ? 'md:col-span-2' : ''}`}
+                >
+                  <span className="font-medium text-violet-700">
+                    {SOURCE_COLUMNS.length + idx + 1}. {rub.label} (Rubrique personnalisée)
+                  </span>
+                  {rub.multiline ? (
+                    <textarea
+                      rows={2}
+                      value={bulkCustomDraft[rub.key] ?? ''}
+                      onChange={(e) =>
+                        setBulkCustomDraft((prev) => ({
+                          ...prev,
+                          [rub.key]: e.target.value,
+                        }))
+                      }
+                      className="mt-1 w-full rounded-lg border border-violet-300 bg-violet-50/40 px-2.5 py-1.5 text-xs text-slate-900"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={bulkCustomDraft[rub.key] ?? ''}
+                      onChange={(e) =>
+                        setBulkCustomDraft((prev) => ({
+                          ...prev,
+                          [rub.key]: e.target.value,
+                        }))
+                      }
+                      className="mt-1 w-full rounded-lg border border-violet-300 bg-violet-50/40 px-2.5 py-1.5 text-xs text-slate-900"
+                    />
+                  )}
+                </label>
+              ))}
+            </div>
+          </form>
+        ) : viewMode === 'plan-diligences' ? (
+          /* VUE 9 : PLAN D'ACTION & DILIGENCES */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onUpdateRecoMeta?.(node.id, {
+                planAction: planDilPlanDraft,
+                commentaireAudite: planDilAuditeDraft,
+                commentaireAuditeur: planDilAuditeurDraft,
+                document: planDilDocDraft,
+              });
+              setLocalBanner(
+                `Plan d'action & diligences enregistrés pour ${record.refRecos}.`
+              );
+              setViewMode('accordeon');
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Plan d&apos;action &amp; Diligences — {record.refRecos}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Suivez le plan de remédiation, les réponses de l&apos;audité, les diligences de l&apos;auditeur et les livrables attendus.
+                </p>
+              </div>
+            </div>
+
+            <label className="block text-xs">
+              <span className="font-medium text-slate-700">Plan d&apos;action correctif</span>
+              <textarea
+                rows={3}
+                value={planDilPlanDraft}
+                onChange={(e) => setPlanDilPlanDraft(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </label>
+
+            <label className="block text-xs">
+              <span className="font-medium text-slate-700">Commentaire de l&apos;audité</span>
+              <textarea
+                rows={2}
+                value={planDilAuditeDraft}
+                onChange={(e) => setPlanDilAuditeDraft(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </label>
+
+            <label className="block text-xs">
+              <span className="font-medium text-slate-700">
+                Commentaire &amp; diligences de l&apos;auditeur
+              </span>
+              <textarea
+                rows={3}
+                value={planDilAuditeurDraft}
+                onChange={(e) => setPlanDilAuditeurDraft(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </label>
+
+            <label className="block text-xs">
+              <span className="font-medium text-slate-700">
+                Document / preuve justificative attendue
+              </span>
+              <input
+                type="text"
+                value={planDilDocDraft}
+                onChange={(e) => setPlanDilDocDraft(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setViewMode('accordeon')}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isLocked}
+                className="rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-40 cursor-pointer"
+              >
+                Enregistrer les diligences
+              </button>
+            </div>
+          </form>
+        ) : viewMode === 'report-delai' ? (
+          /* VUE 7 : ENREGISTRER UN REPORT DE DÉLAI (DÉLAI INITIAL PRÉSERVÉ) */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!onRecordDelayReport) return;
+              onRecordDelayReport(node.id, {
+                reportDelai: delayNewDate,
+                motif: delayMotif,
+                validator: delayValidator,
+                setStatusReporte: delaySetReporte,
+              });
+              setLocalBanner(
+                `Report de délai enregistré (${record.delai} → ${delayNewDate}) avec piste d'audit.`
+              );
+              setViewMode('accordeon');
+            }}
+            className="rounded-xl border border-amber-200 bg-white p-4 space-y-3"
+          >
+            <div className="border-b border-slate-200 pb-2.5">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Enregistrer un report de délai — {record.refRecos}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Le délai initial est conservé intact pour le calcul des retards ; la nouvelle date est consignée dans « Report délai » et dans la piste d&apos;audit.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                <div className="text-[11px] text-slate-500">Délai initial (inchangé)</div>
+                <div className="mt-0.5 font-mono font-semibold text-slate-900">
+                  {record.delai || '—'}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                <div className="text-[11px] text-slate-500">Report actuel</div>
+                <div className="mt-0.5 font-mono font-semibold text-amber-800">
+                  {record.reportDelai || 'Néant'}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block text-xs">
+                <span className="font-medium text-slate-700">
+                  Nouvelle échéance reportée (jj/mm/aaaa)
+                </span>
+                <input
+                  type="text"
+                  required
+                  value={delayNewDate}
+                  onChange={(e) => setDelayNewDate(e.target.value)}
+                  placeholder="31/12/2026"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900"
+                />
+              </label>
+
+              <label className="block text-xs">
+                <span className="font-medium text-slate-700">Validateur (Direction / Comité)</span>
+                <input
+                  type="text"
+                  value={delayValidator}
+                  onChange={(e) => setDelayValidator(e.target.value)}
+                  placeholder="Ex. Comité d’Audit / DG"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                />
+              </label>
+            </div>
+
+            <label className="block text-xs">
+              <span className="font-medium text-slate-700">Motif du report</span>
+              <textarea
+                rows={2}
+                value={delayMotif}
+                onChange={(e) => setDelayMotif(e.target.value)}
+                placeholder="Justification opérationnelle ou contrainte fournisseur..."
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </label>
+
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={delaySetReporte}
+                onChange={(e) => setDelaySetReporte(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300"
+              />
+              <span>Passer automatiquement le statut à « Reporté »</span>
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setViewMode('accordeon')}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isLocked}
+                className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-40 cursor-pointer"
+              >
+                Valider le report
+              </button>
+            </div>
+          </form>
+        ) : viewMode === 'import-excel' ? (
+          /* VUE 2 : IMPORTER / INTÉGRER DES RECOS DEPUIS EXCEL / CSV */
+          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Importer / Intégrer des recommandations depuis Excel ou CSV
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Chargez un fichier `.xlsx`, `.xls` ou `.csv`, vérifiez le mapping vers les 22 colonnes et choisissez d&apos;ajouter aux recos existantes ou de remplacer le périmètre.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => excelInputRef.current?.click()}
+                disabled={isParsingExcel}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {isParsingExcel
+                    ? 'Analyse...'
+                    : excelFile
+                    ? `Changer de fichier (${excelFile.name})`
+                    : 'Choisir un fichier Excel / CSV'}
+                </span>
+              </button>
+            </div>
+
+            {excelError && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                {excelError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block text-xs">
+                <span className="font-medium text-slate-700">Destination dans l&apos;arborescence</span>
+                <select
+                  value={excelTargetId}
+                  onChange={(e) => setExcelTargetId(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                >
+                  {destinationOptions.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      [{d.rootLabel}] {d.exerciceLabel} · {d.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="text-xs">
+                <span className="font-medium text-slate-700">Mode d&apos;intégration</span>
+                <div className="mt-1 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExcelImportMode('append')}
+                    className={`flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
+                      excelImportMode === 'append'
+                        ? 'border-blue-700 bg-blue-50 text-blue-900'
+                        : 'border-slate-200 bg-white text-slate-600'
+                    }`}
+                  >
+                    Ajouter aux recos existantes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExcelImportMode('replace')}
+                    className={`flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
+                      excelImportMode === 'replace'
+                        ? 'border-rose-700 bg-rose-50 text-rose-900'
+                        : 'border-slate-200 bg-white text-slate-600'
+                    }`}
+                  >
+                    Remplacer le périmètre
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {excelPreview && (
+              <>
+                {excelPreview.sheetNames.length > 1 && (
+                  <label className="block text-xs max-w-xs">
+                    <span className="font-medium text-slate-700">Feuille du classeur</span>
+                    <select
+                      value={excelPreview.activeSheet}
+                      onChange={(e) => void handleExcelSheetSwitch(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                    >
+                      {excelPreview.sheetNames.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
+                <div className="rounded-lg border border-slate-200 overflow-hidden">
+                  <div className="bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+                    Correspondance des colonnes ({excelPreview.headers.length} détectées)
+                  </div>
+                  <div className="max-h-48 overflow-y-auto divide-y divide-slate-200">
+                    {excelPreview.headers.map((h) => (
+                      <div
+                        key={h}
+                        className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs"
+                      >
+                        <span className="font-medium text-slate-800 truncate">{h}</span>
+                        <select
+                          value={excelMapping[h] ?? ''}
+                          onChange={(e) =>
+                            setExcelMapping((prev) => ({
+                              ...prev,
+                              [h]: e.target.value as keyof RecoSourceMetadata | '',
+                            }))
+                          }
+                          className="w-56 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900"
+                        >
+                          <option value="">— Ignorer / Annexer à Observation —</option>
+                          {SOURCE_COLUMNS.map((c) => (
+                            <option key={c.key} value={c.key}>
+                              {c.header}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 overflow-x-auto">
+                  <div className="bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+                    Aperçu avant intégration ({excelMappedPreviewRecos.length} reco(s) prête(s))
+                  </div>
+                  <table className="w-full border-collapse text-left text-[11px]">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                        <th className="px-2.5 py-1.5">Réf.</th>
+                        <th className="px-2.5 py-1.5">Intitulé</th>
+                        <th className="px-2.5 py-1.5">Direction</th>
+                        <th className="px-2.5 py-1.5">Responsable</th>
+                        <th className="px-2.5 py-1.5">Délai</th>
+                        <th className="px-2.5 py-1.5">Statut</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {excelMappedPreviewRecos.slice(0, 8).map((rec, idx) => (
+                        <tr key={idx}>
+                          <td className="px-2.5 py-1 font-mono">{rec.refRecos}</td>
+                          <td className="px-2.5 py-1 max-w-[220px] truncate">{rec.intituleRecos}</td>
+                          <td className="px-2.5 py-1">{rec.direction}</td>
+                          <td className="px-2.5 py-1">{rec.responsable}</td>
+                          <td className="px-2.5 py-1 font-mono">{rec.delai}</td>
+                          <td className="px-2.5 py-1">{rec.statut}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('accordeon')}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={excelMappedPreviewRecos.length === 0 || !onImportRecosBatch}
+                    onClick={() => {
+                      if (!onImportRecosBatch) return;
+                      onImportRecosBatch(
+                        excelMappedPreviewRecos,
+                        excelTargetId || undefined,
+                        excelImportMode
+                      );
+                      setLocalBanner(
+                        `${excelMappedPreviewRecos.length} recommandation(s) intégrée(s) depuis Excel/CSV.`
+                      );
+                      setViewMode('accordeon');
+                    }}
+                    className="rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-40 cursor-pointer"
+                  >
+                    Intégrer {excelMappedPreviewRecos.length} reco(s)
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ) : viewMode === 'import-word' ? (
+          /* VUE 3 : EXTRAIRE DEPUIS UN RAPPORT WORD OU UNE ÉTAPE DE MISSION */
+          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Extraire des recommandations (Étape de mission FRAP/Rapport ou fichier Word)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Détection automatique dans les tableaux HTML/SQLite des étapes ou dans les fichiers `.docx / .doc / .txt`.
+                </p>
+              </div>
+              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setWordSourceMode('step')}
+                  className={`rounded-md px-2.5 py-1 font-medium cursor-pointer ${
+                    wordSourceMode === 'step'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  Étape de mission (SQLite)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWordSourceMode('file')}
+                  className={`rounded-md px-2.5 py-1 font-medium cursor-pointer ${
+                    wordSourceMode === 'file'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  Fichier Word / Texte
+                </button>
+              </div>
+            </div>
+
+            {wordSourceMode === 'step' ? (
+              workflowStepSources.length === 0 ? (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs text-slate-600">
+                  Aucune étape de mission existante contenant des recommandations détectées dans SQLite. Utilisez l&apos;onglet « Fichier Word / Texte ».
+                </div>
+              ) : (
+                <label className="block text-xs">
+                  <span className="font-medium text-slate-700">
+                    Étape source ({workflowStepSources.length} détectée(s))
+                  </span>
+                  <select
+                    value={selectedStepSourceId}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setSelectedStepSourceId(id);
+                      const found = workflowStepSources.find((s) => s.stepNodeId === id);
+                      setSelectedCandidateIdxs(
+                        new Set((found?.candidates || []).map((_, idx) => idx))
+                      );
+                    }}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                  >
+                    {workflowStepSources.map((src) => (
+                      <option key={src.stepNodeId} value={src.stepNodeId}>
+                        {src.exerciceLabel} · {src.missionLabel} → {src.stepLabel} ({src.candidates.length} reco(s))
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-sky-300 bg-sky-50/40 px-3 py-3">
+                <span className="text-xs text-slate-700">
+                  {wordFileName
+                    ? `Fichier analysé : ${wordFileName} (${wordFileCandidates.length} reco(s))`
+                    : 'Sélectionnez un rapport Word (.doc/.docx) ou texte (.txt/.md).'}
+                </span>
+                <button
+                  type="button"
+                  disabled={isParsingWord}
+                  onClick={() => wordImportInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800 cursor-pointer"
+                >
+                  <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isParsingWord ? 'Analyse...' : 'Charger un fichier Word'}</span>
+                </button>
+              </div>
+            )}
+
+            {wordError && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                {wordError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block text-xs">
+                <span className="font-medium text-slate-700">Destination dans Suivi des recos</span>
+                <select
+                  value={wordTargetId}
+                  onChange={(e) => setWordTargetId(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                >
+                  {destinationOptions.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      [{d.rootLabel}] {d.exerciceLabel} · {d.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="text-xs">
+                <span className="font-medium text-slate-700">Mode d&apos;intégration</span>
+                <div className="mt-1 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWordImportMode('append')}
+                    className={`flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
+                      wordImportMode === 'append'
+                        ? 'border-blue-700 bg-blue-50 text-blue-900'
+                        : 'border-slate-200 bg-white text-slate-600'
+                    }`}
+                  >
+                    Ajouter aux existantes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWordImportMode('replace')}
+                    className={`flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
+                      wordImportMode === 'replace'
+                        ? 'border-rose-700 bg-rose-50 text-rose-900'
+                        : 'border-slate-200 bg-white text-slate-600'
+                    }`}
+                  >
+                    Remplacer le périmètre
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {activeWordCandidates.length > 0 && (
+              <div className="rounded-lg border border-slate-200 overflow-hidden">
+                <div className="flex items-center justify-between bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+                  <span>
+                    Recommandations extraites ({selectedCandidateIdxs.size}/{activeWordCandidates.length} sélectionnées)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedCandidateIdxs.size === activeWordCandidates.length) {
+                        setSelectedCandidateIdxs(new Set());
+                      } else {
+                        setSelectedCandidateIdxs(
+                          new Set(activeWordCandidates.map((_, i) => i))
+                        );
+                      }
+                    }}
+                    className="text-blue-700 hover:underline cursor-pointer"
+                  >
+                    {selectedCandidateIdxs.size === activeWordCandidates.length
+                      ? 'Tout décocher'
+                      : 'Tout cocher'}
+                  </button>
+                </div>
+                <div className="max-h-60 overflow-y-auto divide-y divide-slate-200">
+                  {activeWordCandidates.map((cand, idx) => {
+                    const checked = selectedCandidateIdxs.has(idx);
+                    return (
+                      <label
+                        key={idx}
+                        className="flex items-start gap-2.5 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            setSelectedCandidateIdxs((prev) => {
+                              const next = new Set(prev);
+                              if (e.target.checked) next.add(idx);
+                              else next.delete(idx);
+                              return next;
+                            });
+                          }}
+                          className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-slate-900">
+                            <span className="font-mono text-blue-700">{cand.refRecos}</span> ·{' '}
+                            {cand.intituleRecos}
+                          </div>
+                          {cand.recommandation && (
+                            <div className="mt-0.5 text-[11px] text-slate-600 line-clamp-2">
+                              {cand.recommandation}
+                            </div>
+                          )}
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setViewMode('accordeon')}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                disabled={selectedCandidateIdxs.size === 0 || !onImportRecosBatch}
+                onClick={() => {
+                  if (!onImportRecosBatch) return;
+                  const chosen = activeWordCandidates.filter((_, i) =>
+                    selectedCandidateIdxs.has(i)
+                  );
+                  if (chosen.length === 0) return;
+                  onImportRecosBatch(
+                    chosen,
+                    wordTargetId || undefined,
+                    wordImportMode
+                  );
+                  setLocalBanner(
+                    `${chosen.length} recommandation(s) intégrée(s) depuis l'extraction Word/Étape.`
+                  );
+                  setViewMode('accordeon');
+                }}
+                className="rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-40 cursor-pointer"
+              >
+                Intégrer {selectedCandidateIdxs.size} reco(s)
+              </button>
+            </div>
+          </div>
+        ) : viewMode === 'add-rubrique' ? (
+          /* VUE 8 : AJOUTER UNE RUBRIQUE / COLONNE PERSONNALISÉE */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!onAddCustomRubrique || !newRubLabel.trim()) return;
+              onAddCustomRubrique({
+                label: newRubLabel.trim(),
+                multiline: newRubMultiline,
+                initialValueForCurrent: newRubInitialVal.trim(),
+                recoNodeId: node.id,
+              });
+              setLocalBanner(
+                `Rubrique « ${newRubLabel.trim()} » ajoutée aux ${SOURCE_COLUMNS.length + customRubriques.length + 1} colonnes du suivi.`
+              );
+              setNewRubLabel('');
+              setNewRubInitialVal('');
+              setNewRubMultiline(false);
+              setViewMode('accordeon');
+            }}
+            className="rounded-xl border border-violet-200 bg-white p-4 space-y-3"
+          >
+            <div className="border-b border-slate-200 pb-2.5">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Ajouter une rubrique / colonne personnalisée
+              </h3>
+              <p className="text-xs text-slate-500">
+                La nouvelle colonne s&apos;ajoute dynamiquement à l&apos;accordéon, à la table sources (22+N colonnes) et aux exports Excel.
+              </p>
+            </div>
+
+            {customRubriques.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-violet-50/70 px-3 py-2 text-[11px] text-violet-900">
+                <span className="font-semibold">Rubriques actives :</span>
+                {customRubriques.map((r) => (
+                  <span
+                    key={r.id}
+                    className="rounded border border-violet-200 bg-white px-2 py-0.5 font-medium"
+                  >
+                    {r.label}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <label className="block text-xs">
+              <span className="font-medium text-slate-700">Nom de la nouvelle rubrique</span>
+              <input
+                type="text"
+                required
+                value={newRubLabel}
+                onChange={(e) => setNewRubLabel(e.target.value)}
+                placeholder="Ex. Direction sponsor, Budget estimé, Criticité résiduelle..."
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </label>
+
+            <label className="block text-xs">
+              <span className="font-medium text-slate-700">
+                Valeur initiale pour {record.refRecos} (optionnel)
+              </span>
+              <input
+                type="text"
+                value={newRubInitialVal}
+                onChange={(e) => setNewRubInitialVal(e.target.value)}
+                placeholder="Sera enregistrée immédiatement sur cette recommandation"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+              />
+            </label>
+
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={newRubMultiline}
+                onChange={(e) => setNewRubMultiline(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300"
+              />
+              <span>Champ texte multiligne (textarea)</span>
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setViewMode('accordeon')}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-violet-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-violet-800 cursor-pointer"
+              >
+                Créer la rubrique
+              </button>
+            </div>
+          </form>
+        ) : viewMode === 'transfer' ? (
+          /* VUE 10 : TRANSFÉRER / RÉAFFECTER UNE OU PLUSIEURS RECOS */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!onTransferOrReassignRecos) return;
+              const ids =
+                transferApplyToChecked && checkedRecoIds.length > 0
+                  ? checkedRecoIds
+                  : [node.id];
+              onTransferOrReassignRecos(ids, {
+                destinationNodeId: transferDestId || undefined,
+                responsable: transferResp,
+                emailAudite: transferEmailAudite,
+                emailAuditeur: transferEmailAuditeur,
+              });
+              setLocalBanner(
+                `${ids.length} recommandation(s) transférée(s) / réaffectée(s).`
+              );
+              setViewMode('accordeon');
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"
+          >
+            <div className="border-b border-slate-200 pb-2.5">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Transférer / Réaffecter — {record.refRecos}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Déplacez vers une autre mission/exercice ou mettez à jour le responsable et les emails de suivi.
+              </p>
+            </div>
+
+            {checkedRecoIds.length > 1 && (
+              <label className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-900 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={transferApplyToChecked}
+                  onChange={(e) => setTransferApplyToChecked(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300"
+                />
+                <span>
+                  Appliquer aux {checkedRecoIds.length} recommandations cochées dans l&apos;arborescence
+                </span>
+              </label>
+            )}
+
+            <label className="block text-xs">
+              <span className="font-medium text-slate-700">Mission / Nature de destination</span>
+              <select
+                value={transferDestId}
+                onChange={(e) => setTransferDestId(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+              >
+                <option value="">— Conserver l&apos;emplacement actuel (réaffectation seule) —</option>
+                {destinationOptions.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    [{d.rootLabel}] {d.exerciceLabel} · {d.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="block text-xs">
+                <span className="font-medium text-slate-700">Nouveau responsable (audité)</span>
+                <input
+                  type="text"
+                  value={transferResp}
+                  onChange={(e) => setTransferResp(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                />
+              </label>
+              <label className="block text-xs">
+                <span className="font-medium text-slate-700">Email audité</span>
+                <input
+                  type="email"
+                  value={transferEmailAudite}
+                  onChange={(e) => setTransferEmailAudite(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900"
+                />
+              </label>
+              <label className="block text-xs">
+                <span className="font-medium text-slate-700">Email auditeur</span>
+                <input
+                  type="email"
+                  value={transferEmailAuditeur}
+                  onChange={(e) => setTransferEmailAuditeur(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setViewMode('accordeon')}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isLocked}
+                className="rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-40 cursor-pointer"
+              >
+                Confirmer le transfert
+              </button>
+            </div>
+          </form>
+        ) : viewMode === 'filter-sort' ? (
+          /* VUE 14 & 15 : FILTRER, TRIER, RECHERCHER MULTI-CRITÈRES & ACTIONS GROUPÉES */
+          <div className="space-y-3">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="relative min-w-[220px] flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={mfSearch}
+                    onChange={(e) => setMfSearch(e.target.value)}
+                    placeholder="Recherche libre (réf., intitulé, plan d'action, responsable, mission...)"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-900"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMfSearch('');
+                      setMfStatut('all');
+                      setMfCrit('all');
+                      setMfDirection('all');
+                      setMfResponsable('all');
+                      setMfMission('all');
+                      setMfExercice('all');
+                      setMfEcheance('all');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Réinitialiser</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={filteredAndSortedEntries.length === 0}
+                    onClick={() =>
+                      void handleExportFilteredExcel(filteredAndSortedEntries, 'filtre')
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Exporter Excel ({filteredAndSortedEntries.length})</span>
+                  </button>
+                  {onShareRecos && (
+                    <button
+                      type="button"
+                      onClick={() => onShareRecos(scopeNodeId || node.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100 cursor-pointer"
+                    >
+                      <span>Partager</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <select
+                  value={mfStatut}
+                  onChange={(e) => setMfStatut(e.target.value)}
+                  aria-label="Filtre statut"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="all">Tous statuts</option>
+                  {filterFacetOptions.statuts.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={mfCrit}
+                  onChange={(e) => setMfCrit(e.target.value)}
+                  aria-label="Filtre criticité"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="all">Toutes criticités</option>
+                  {filterFacetOptions.crits.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={mfDirection}
+                  onChange={(e) => setMfDirection(e.target.value)}
+                  aria-label="Filtre direction"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="all">Toutes directions</option>
+                  {filterFacetOptions.dirs.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={mfResponsable}
+                  onChange={(e) => setMfResponsable(e.target.value)}
+                  aria-label="Filtre responsable"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="all">Tous responsables</option>
+                  {filterFacetOptions.resps.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={mfMission}
+                  onChange={(e) => setMfMission(e.target.value)}
+                  aria-label="Filtre mission"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="all">Toutes missions</option>
+                  {filterFacetOptions.missions.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={mfExercice}
+                  onChange={(e) => setMfExercice(e.target.value)}
+                  aria-label="Filtre exercice"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="all">Tous exercices</option>
+                  {filterFacetOptions.exercices.map((ex) => (
+                    <option key={ex} value={ex}>
+                      {ex}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={mfEcheance}
+                  onChange={(e) =>
+                    setMfEcheance(e.target.value as 'all' | 'echues' | '30j' | 'avenir')
+                  }
+                  aria-label="Filtre échéance"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="all">Toutes échéances</option>
+                  <option value="echues">Échues à ce jour</option>
+                  <option value="30j">À échoir sous 30 jours</option>
+                  <option value="avenir">Au-delà de 30 jours</option>
+                </select>
+
+                <div className="flex items-center gap-1">
+                  <select
+                    value={sortField}
+                    onChange={(e) => setSortField(e.target.value as RecoSortField)}
+                    aria-label="Critère de tri"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                  >
+                    {(Object.keys(RECO_SORT_FIELD_LABELS) as RecoSortField[]).map((k) => (
+                      <option key={k} value={k}>
+                        Tri : {RECO_SORT_FIELD_LABELS[k]}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+                    title="Inverser le sens du tri"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
+                <div className="text-slate-600">
+                  <strong>{filteredAndSortedEntries.length}</strong> recommandation(s) affichée(s)
+                  {checkedRecoIds.length > 0 && (
+                    <span className="ml-2 rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-800">
+                      {checkedRecoIds.length} cochée(s) dans l&apos;arbre
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {onBatchUpdateStatus && !isLocked && (
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px] text-slate-500">Lot ({targetActionIds.length}) :</span>
+                      {(['En attente', 'Reporté', 'Réalisé'] as const).map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => {
+                            onBatchUpdateStatus(targetActionIds, st);
+                            setLocalBanner(
+                              `${targetActionIds.length} reco(s) passée(s) à « ${st} ».`
+                            );
+                          }}
+                          className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-800 cursor-pointer"
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {onSortRecos && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSortRecos(sortField, sortDir, scopeNodeId);
+                        setLocalBanner(
+                          `Arborescence triée par ${RECO_SORT_FIELD_LABELS[sortField]} (${sortDir}).`
+                        );
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-blue-700 bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                    >
+                      <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Appliquer le tri dans l&apos;arborescence</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border border-slate-300/90 bg-white">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="wf-table-head-row divide-x text-[12px] font-semibold">
+                    <th className="px-3 py-2 font-mono">N°</th>
+                    <th className="px-3 py-2">Réf.</th>
+                    <th className="px-3 py-2">Intitulé</th>
+                    <th className="px-3 py-2">Direction</th>
+                    <th className="px-3 py-2">Responsable</th>
+                    <th className="px-3 py-2">Échéance</th>
+                    <th className="px-3 py-2">Criticité</th>
+                    <th className="px-3 py-2">Statut</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredAndSortedEntries.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-6 text-center text-slate-500">
+                        Aucune recommandation ne correspond aux filtres.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredAndSortedEntries.map(({ node: itemNode, record: r }) => (
+                      <tr
+                        key={itemNode.id}
+                        onClick={() => {
+                          onSelectRecoNode?.(itemNode.id);
+                          setViewMode('accordeon');
+                        }}
+                        className={`divide-x divide-slate-200 hover:bg-[#EAF4FF] cursor-pointer ${
+                          itemNode.id === node.id ? 'bg-[#EAF4FF]' : 'bg-white'
+                        }`}
+                      >
+                        <td className="px-3 py-2 font-mono text-slate-500">{r.no}</td>
+                        <td className="px-3 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap">
+                          {r.refRecos}
+                        </td>
+                        <td className="px-3 py-2 text-slate-800">{r.intituleRecos}</td>
+                        <td className="px-3 py-2 text-slate-700 whitespace-nowrap">{r.direction}</td>
+                        <td className="px-3 py-2 text-slate-700 whitespace-nowrap">{r.responsable}</td>
+                        <td className="px-3 py-2 font-mono whitespace-nowrap">
+                          {r.reportDelai && r.reportDelai !== 'Néant' ? r.reportDelai : r.delai}
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap">{r.evaluationRisque}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{r.statut}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : viewMode === 'cloture' ? (
+          /* VUE 12 & 13 : CLÔTURE / ARCHIVAGE PROBANT & PREUVES EN COLLECTION */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!onCloseAndLockReco) return;
+              const res = onCloseAndLockReco(node.id, {
+                pin: closurePin.trim() || undefined,
+                closingNote: closureNote.trim() || undefined,
+                bypassProofCheck: closureBypassProof,
+              });
+              if (!res.closed) {
+                setClosureError(
+                  res.error || 'Impossible de clôturer cette recommandation.'
+                );
+                return;
+              }
+              setClosureError(null);
+              setClosurePin('');
+              setLocalBanner(
+                `Recommandation ${record.refRecos} clôturée en « Réalisé »${
+                  closurePin.trim() ? ' et verrouillée par code PIN' : ''
+                }.`
+              );
+              setViewMode('accordeon');
+            }}
+            className="rounded-xl border border-emerald-200 bg-white p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Clôture probante &amp; Archivage — {record.refRecos}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Vérifie la présence de pièces probantes dans la collection enfant avant validation définitive et verrouillage optionnel par PIN.
+                </p>
+              </div>
+              <span
+                className={`rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold ${
+                  proofCount > 0
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-amber-300 bg-amber-50 text-amber-800'
+                }`}
+              >
+                {proofCount} preuve(s) en collection
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {onTriggerProofUpload && (
+                <button
+                  type="button"
+                  onClick={() => onTriggerProofUpload(node.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100 cursor-pointer"
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Déposer une preuve dans Collection - {record.refRecos}</span>
+                </button>
+              )}
+              {onOpenProofCrossRef && (
+                <button
+                  type="button"
+                  onClick={() => onOpenProofCrossRef(node.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <Link2 className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+                  <span>Lier un doc Workflow (Cross-réf.)</span>
+                </button>
+              )}
+            </div>
+
+            {proofCount === 0 && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+                <div className="font-semibold">
+                  Aucune pièce justificative détectée dans Collection - {record.refRecos}.
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={closureBypassProof}
+                    onChange={(e) => setClosureBypassProof(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-amber-400"
+                  />
+                  <span>
+                    Forcer la clôture sans pièce déposée (sur appréciation du responsable d&apos;audit)
+                  </span>
+                </label>
+              </div>
+            )}
+
+            {closureError && (
+              <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+                {closureError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block text-xs">
+                <span className="font-medium text-slate-700">
+                  Code PIN de verrouillage 4 chiffres (optionnel)
+                </span>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={closurePin}
+                  onChange={(e) => setClosurePin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="Laisser vide pour ne pas verrouiller"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900"
+                />
+              </label>
+
+              <label className="block text-xs">
+                <span className="font-medium text-slate-700">Visa de clôture / Commentaire</span>
+                <input
+                  type="text"
+                  value={closureNote}
+                  onChange={(e) => setClosureNote(e.target.value)}
+                  placeholder="Ex. Pièce vérifiée en séance du..."
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setViewMode('accordeon')}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isLocked || !onCloseAndLockReco}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-40 cursor-pointer"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Clôturer en « Réalisé »</span>
+              </button>
+            </div>
+          </form>
         ) : (
           /* VUE TABLE DES RECOMMANDATIONS ÉCHUES PAR RAPPORT À LA DATE DU JOUR */
           <div className="space-y-3">

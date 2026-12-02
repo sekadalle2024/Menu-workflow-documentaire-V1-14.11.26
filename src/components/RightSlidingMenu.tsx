@@ -19,6 +19,7 @@ import {
   ClipboardCheck,
   ClipboardCopy,
   ClipboardList,
+  Clock,
   CopyPlus,
   CornerLeftUp,
   Database,
@@ -28,6 +29,7 @@ import {
   FileDown,
   FileSpreadsheet,
   FileUp,
+  Filter,
   Folder,
   FolderKanban,
   FolderOpen,
@@ -42,6 +44,7 @@ import {
   Link2,
   ListTodo,
   Lock,
+  Mail,
   Maximize2,
   Menu,
   MessageSquarePlus,
@@ -58,6 +61,7 @@ import {
   Redo2,
   RotateCcw,
   Search,
+  Send,
   Share2,
   ShieldAlert,
   ShieldCheck,
@@ -82,6 +86,9 @@ import {
   AuditPlanMissionMeta,
   ClientSessionConfig,
   MissionTodoTask,
+  RecoCustomRubrique,
+  RecoSortDirection,
+  RecoSortField,
   RecoSourceMetadata,
   RiskCustomRubrique,
   RiskManagementMetadata,
@@ -92,6 +99,7 @@ import {
   WorkflowTreeNode,
   WorkflowViewMode,
 } from '../types/workflow';
+import { exportRecosListToExcel } from '../utils/suiviRecosOps';
 import { NewTodoTaskInput } from '../utils/auditTodoOps';
 import {
   AuditReadinessReport,
@@ -314,6 +322,55 @@ interface RightSlidingMenuProps {
     recoNodeId: string,
     patch: Partial<RecoSourceMetadata>
   ) => void;
+  recoCustomRubriques?: RecoCustomRubrique[];
+  onAddBlankReco?: (targetNodeId?: string) => string | null;
+  onDuplicateReco?: (recoNodeId: string) => string | null;
+  onDeleteRecos?: (recoNodeIds: string[]) => string | null;
+  onImportRecosBatch?: (
+    records: RecoSourceMetadata[],
+    targetNodeId: string | undefined,
+    mode: 'append' | 'replace'
+  ) => string | null;
+  onBatchUpdateRecosStatus?: (
+    recoNodeIds: string[],
+    nextStatut: 'Non réalisé' | 'En attente' | 'Reporté' | 'Réalisé',
+    note?: string
+  ) => void;
+  onRecordRecoDelayReport?: (
+    recoNodeId: string,
+    input: {
+      reportDelai: string;
+      motif: string;
+      validator: string;
+      setStatusReporte: boolean;
+    }
+  ) => void;
+  onAddRecoRubrique?: (input: {
+    label: string;
+    multiline?: boolean;
+    initialValueForCurrent?: string;
+    recoNodeId: string;
+  }) => void;
+  onTransferOrReassignRecos?: (
+    recoNodeIds: string[],
+    opts: {
+      destinationNodeId?: string;
+      responsable?: string;
+      emailAudite?: string;
+      emailAuditeur?: string;
+    }
+  ) => void;
+  onCloseAndLockReco?: (
+    recoNodeId: string,
+    opts: { pin?: string; closingNote?: string; bypassProofCheck?: boolean }
+  ) => { closed: boolean; error?: string };
+  onSortRecos?: (
+    field: RecoSortField,
+    direction: RecoSortDirection,
+    scopeNodeId?: string
+  ) => void;
+  onFindOrCreateRecoCollection?: (recoNodeId: string) => string | null;
+  onImportProofToReco?: (recoNodeId: string, files: FileList) => void;
   onUpdateRiskMeta?: (
     riskNodeId: string,
     patch: Partial<RiskManagementMetadata>
@@ -454,6 +511,19 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   onUpdatePlanStepDates,
   onUpdatePlanMissionMeta,
   onUpdateRecoMeta,
+  recoCustomRubriques = [],
+  onAddBlankReco,
+  onDuplicateReco,
+  onDeleteRecos,
+  onImportRecosBatch,
+  onBatchUpdateRecosStatus,
+  onRecordRecoDelayReport,
+  onAddRecoRubrique,
+  onTransferOrReassignRecos,
+  onCloseAndLockReco,
+  onSortRecos,
+  onFindOrCreateRecoCollection,
+  onImportProofToReco,
   onUpdateRiskMeta,
   riskCustomRubriques = [],
   onAddRisk,
@@ -578,9 +648,15 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const [openedRecoInitialView, setOpenedRecoInitialView] =
     useState<RecoPanelViewMode>('accordeon');
   const [openedRecoViewNonce, setOpenedRecoViewNonce] = useState(0);
+  const [openedRecoRelanceNonce, setOpenedRecoRelanceNonce] = useState(0);
+  const [openedRecoActionBanner, setOpenedRecoActionBanner] = useState<string | null>(
+    null
+  );
   const [openedRecoScopeId, setOpenedRecoScopeId] = useState<string | undefined>(
     undefined
   );
+  const proofUploadInputRef = useRef<HTMLInputElement | null>(null);
+  const proofUploadTargetRecoRef = useRef<string | null>(null);
   const [openedRiskInfoId, setOpenedRiskInfoId] = useState<string | null>(null);
   const [openedRiskScopeId, setOpenedRiskScopeId] = useState<string | undefined>(
     undefined
@@ -1370,7 +1446,8 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const openRecoInfoPanel = (
     targetNode: WorkflowTreeNode | null,
     initialView: RecoPanelViewMode = 'accordeon',
-    scopeId?: string
+    scopeId?: string,
+    banner: string | null = null
   ) => {
     if (openedWordDoc) onCloseWordDoc();
     if (integratedDataDoc) onCloseIntegratedData();
@@ -1393,6 +1470,19 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
       directReco && targetNode ? targetNode : undefined;
     let resolvedScopeId = scopeId;
 
+    if (!resolvedNode && targetNode) {
+      const ancestorReco = [...(findNodePath(trees, targetNode.id) || [])]
+        .reverse()
+        .find(
+          (n) =>
+            Boolean(n.recoMeta) ||
+            (n.nodeType === 'sous-section' &&
+              n.natureId === 'suivi-recos' &&
+              Boolean(findRecoRecordByRefOrLabel(n.label)))
+        );
+      if (ancestorReco) resolvedNode = ancestorReco;
+    }
+
     if (!resolvedNode) {
       const candidateScopeId = scopeId ?? targetNode?.id;
       const scopedEntries = candidateScopeId
@@ -1401,6 +1491,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
       if (scopedEntries.length > 0) {
         resolvedNode = scopedEntries[0].node;
         resolvedScopeId = candidateScopeId;
+      } else if (openedRecoInfoNode) {
+        resolvedNode = openedRecoInfoNode;
+        resolvedScopeId = openedRecoScopeId;
       } else {
         const fallbackEntries = extractSuiviRecosFromTrees(trees);
         resolvedNode = fallbackEntries[0]?.node;
@@ -1411,9 +1504,107 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     if (!resolvedNode) return;
     setOpenedRecoInitialView(initialView);
     setOpenedRecoViewNonce((n) => n + 1);
+    setOpenedRecoActionBanner(banner);
     setOpenedRecoScopeId(resolvedScopeId);
     setOpenedRecoInfoId(resolvedNode.id);
     onJumpToNode(resolvedNode.id);
+  };
+
+  const resolveTargetRecoNode = (ctxNode: WorkflowTreeNode | null): WorkflowTreeNode | null => {
+    if (ctxNode) {
+      if (
+        ctxNode.recoMeta ||
+        (ctxNode.nodeType === 'sous-section' &&
+          ctxNode.natureId === 'suivi-recos' &&
+          findRecoRecordByRefOrLabel(ctxNode.label))
+      ) {
+        return ctxNode;
+      }
+      const ancestor = [...(findNodePath(trees, ctxNode.id) || [])]
+        .reverse()
+        .find(
+          (n) =>
+            Boolean(n.recoMeta) ||
+            (n.nodeType === 'sous-section' &&
+              n.natureId === 'suivi-recos' &&
+              Boolean(findRecoRecordByRefOrLabel(n.label)))
+        );
+      if (ancestor) return ancestor;
+    }
+    if (openedRecoInfoNode) return openedRecoInfoNode;
+    if (ctxNode) {
+      const scoped = extractSuiviRecosFromTrees(trees, ctxNode.id);
+      if (scoped.length > 0) return scoped[0].node;
+    }
+    return extractSuiviRecosFromTrees(trees)[0]?.node ?? null;
+  };
+
+  const handleRecoAddAction = (ctxNode: WorkflowTreeNode | null) => {
+    if (!onAddBlankReco) return;
+    const createdId = onAddBlankReco(ctxNode?.id ?? openedRecoInfoNode?.id);
+    if (!createdId) return;
+    if (openedWordDoc) onCloseWordDoc();
+    if (integratedDataDoc) onCloseIntegratedData();
+    if (integratedCollectionDoc) onCloseIntegratedCollection();
+    setOpenedRiskInfoId(null);
+    setOpenedRiskScopeId(undefined);
+    setOpenedAuditPlanState(null);
+    setOpenedExportEtat(null);
+    setOpenedMissionStepNode(null);
+    setOpenedRecoScopeId(undefined);
+    setOpenedRecoInfoId(createdId);
+    setOpenedRecoInitialView('blank-new');
+    setOpenedRecoViewNonce((n) => n + 1);
+    setOpenedRecoActionBanner(
+      'Nouvelle recommandation créée — renseignez les rubriques puis enregistrez.'
+    );
+  };
+
+  const handleRecoDuplicateAction = (recoNodeId: string) => {
+    if (!onDuplicateReco) return;
+    const duplicatedId = onDuplicateReco(recoNodeId);
+    if (!duplicatedId) return;
+    if (openedWordDoc) onCloseWordDoc();
+    if (integratedDataDoc) onCloseIntegratedData();
+    if (integratedCollectionDoc) onCloseIntegratedCollection();
+    setOpenedRiskInfoId(null);
+    setOpenedRiskScopeId(undefined);
+    setOpenedAuditPlanState(null);
+    setOpenedExportEtat(null);
+    setOpenedMissionStepNode(null);
+    setOpenedRecoInfoId(duplicatedId);
+    setOpenedRecoInitialView('accordeon');
+    setOpenedRecoViewNonce((n) => n + 1);
+    setOpenedRecoActionBanner(
+      'Recommandation dupliquée avec sa collection de preuves.'
+    );
+  };
+
+  const handleRecoDeleteAction = (recoIds: string[]) => {
+    if (!onDeleteRecos || recoIds.length === 0) return;
+    const nextRecoId = onDeleteRecos(recoIds);
+    if (nextRecoId) {
+      setOpenedRecoInfoId(nextRecoId);
+      setOpenedRecoInitialView('accordeon');
+      setOpenedRecoViewNonce((n) => n + 1);
+      setOpenedRecoActionBanner(
+        `${recoIds.length} recommandation(s) supprimée(s) — affichage de la suivante.`
+      );
+    } else {
+      setOpenedRecoInfoId(null);
+      setOpenedRecoScopeId(undefined);
+      setOpenedRecoActionBanner(null);
+    }
+  };
+
+  const handleTriggerProofUpload = (recoNodeId: string) => {
+    proofUploadTargetRecoRef.current = recoNodeId;
+    proofUploadInputRef.current?.click();
+  };
+
+  const handleOpenProofCrossRef = (recoNodeId: string) => {
+    const colId = onFindOrCreateRecoCollection?.(recoNodeId);
+    setInspector({ mode: 'crossrefs', nodeId: colId || recoNodeId });
   };
 
   const openRiskDetailPanel = (
@@ -1715,6 +1906,41 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     () => checkedNodes.filter((n) => n.nodeType !== 'root'),
     [checkedNodes]
   );
+
+  const checkedRecoNodes = useMemo(
+    () =>
+      checkedNonRootNodes.filter(
+        (n) =>
+          Boolean(n.recoMeta) ||
+          (n.nodeType === 'sous-section' &&
+            n.natureId === 'suivi-recos' &&
+            Boolean(findRecoRecordByRefOrLabel(n.label)))
+      ),
+    [checkedNonRootNodes]
+  );
+
+  const checkedRecoIds = useMemo(
+    () => checkedRecoNodes.map((n) => n.id),
+    [checkedRecoNodes]
+  );
+
+  const handleExportCheckedRecosExcel = async (targetIds: string[]) => {
+    const allLive = extractSuiviRecosFromTrees(trees);
+    const idSet = new Set(targetIds);
+    const selectedEntries =
+      idSet.size > 0 ? allLive.filter((e) => idSet.has(e.node.id)) : allLive;
+    const records = selectedEntries.map((e) => e.record);
+    if (records.length === 0) return;
+    await exportRecosListToExcel(
+      records,
+      recoCustomRubriques,
+      idSet.size > 0 ? 'selection' : 'complet',
+      `Export Suivi des recos (${records.length} sélectionnée(s))`
+    );
+    setOpenedRecoActionBanner(
+      `Export Excel généré pour ${records.length} recommandation(s).`
+    );
+  };
 
   const hasLockedChecked = useMemo(
     () => hasLockedNodeInIds(trees, checkedNonRootNodes.map((n) => n.id)),
@@ -2341,6 +2567,25 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         className="hidden"
         onChange={(e) => {
           void handleContextMenuStepExcelChange(e);
+        }}
+      />
+
+      <input
+        ref={proofUploadInputRef}
+        type="file"
+        multiple
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.txt,.zip"
+        className="hidden"
+        onChange={(e) => {
+          const files = e.target.files;
+          const recoId = proofUploadTargetRecoRef.current;
+          if (files && files.length > 0 && recoId && onImportProofToReco) {
+            onImportProofToReco(recoId, files);
+            setOpenedRecoActionBanner(
+              `${files.length} pièce(s) justificative(s) déposée(s) dans la collection.`
+            );
+          }
+          e.target.value = '';
         }}
       />
 
@@ -3740,7 +3985,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             />
           )}
 
-          {/* Panneau Détail Suivi des Recos (Accordéon 10 colonnes clés + bouton Détail source 22 colonnes) */}
+          {/* Panneau Détail Suivi des Recos (Accordéon 10 col. + 15 actions métier + Source 22+N col.) */}
           {!openedWordDoc &&
             !integratedDataDoc &&
             !integratedCollectionDoc &&
@@ -3757,15 +4002,47 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 scopeNodeId={openedRecoScopeId}
                 initialView={openedRecoInitialView}
                 initialViewNonce={openedRecoViewNonce}
+                openRelanceNonce={openedRecoRelanceNonce}
+                actionBanner={openedRecoActionBanner}
+                customRubriques={recoCustomRubriques}
+                checkedRecoIds={checkedRecoIds}
+                session={session}
                 onClose={() => {
                   setOpenedRecoInfoId(null);
                   setOpenedRecoScopeId(undefined);
+                  setOpenedRecoActionBanner(null);
                 }}
                 onSelectRecoNode={(recoNodeId) => {
                   setOpenedRecoInfoId(recoNodeId);
+                  setOpenedRecoActionBanner(null);
                   onJumpToNode(recoNodeId);
                 }}
                 onUpdateRecoMeta={onUpdateRecoMeta}
+                onAddBlankReco={() => handleRecoAddAction(openedRecoInfoNode)}
+                onDuplicateReco={handleRecoDuplicateAction}
+                onDeleteRecos={handleRecoDeleteAction}
+                onImportRecosBatch={
+                  onImportRecosBatch
+                    ? (recs, targetId, mode) => {
+                        const firstId = onImportRecosBatch(recs, targetId, mode);
+                        if (firstId) setOpenedRecoInfoId(firstId);
+                      }
+                    : undefined
+                }
+                onBatchUpdateStatus={onBatchUpdateRecosStatus}
+                onRecordDelayReport={onRecordRecoDelayReport}
+                onAddCustomRubrique={onAddRecoRubrique}
+                onTransferOrReassignRecos={onTransferOrReassignRecos}
+                onCloseAndLockReco={onCloseAndLockReco}
+                onSortRecos={onSortRecos}
+                onTriggerProofUpload={handleTriggerProofUpload}
+                onOpenProofCrossRef={handleOpenProofCrossRef}
+                onShareRecos={(targetId) => {
+                  const targetNode = targetId
+                    ? findNodeById(trees, targetId)
+                    : openedRecoInfoNode;
+                  if (targetNode && onShareNode) onShareNode(targetNode);
+                }}
                 onToggleManagerReview={onToggleManagerReview}
                 onSetNodeStatus={onSetNodesStatus}
                 onAddReviewNote={onAddReviewNote}
@@ -5163,6 +5440,18 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 Boolean(targetRiskNode.locked)
               : false;
 
+            const targetRecoNode = resolveTargetRecoNode(ctxNode);
+            const targetRecoLocked = targetRecoNode
+              ? isNodeLockedOrWithinLockedAncestor(trees, targetRecoNode.id) ||
+                Boolean(targetRecoNode.locked)
+              : false;
+            const effectiveBulkRecoIds =
+              checkedRecoIds.length > 0
+                ? checkedRecoIds
+                : targetRecoNode
+                ? [targetRecoNode.id]
+                : [];
+
             const closeAllWfAccordions = () => {
               setShowExportEtatSubmenu(false);
               setShowModeViewSubmenu(false);
@@ -5196,7 +5485,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       </span>
                       <span className="flex items-center gap-1.5">
                         <span className="rounded border border-sky-800/60 bg-sky-950/60 px-1.5 py-0.5 font-mono text-[9px] text-sky-300">
-                          10 / 22 col.
+                          10 / {22 + recoCustomRubriques.length} col.
                         </span>
                         <ChevronRight
                           className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
@@ -5211,8 +5500,11 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       <div
                         role="menu"
                         aria-label="Actions Workflow Suivi des recos"
-                        className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                        className="mx-2 my-1 max-h-[380px] overflow-y-auto space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
                       >
+                        <div className="px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                          Consultation &amp; Échéances
+                        </div>
                         <button
                           type="button"
                           role="menuitem"
@@ -5244,7 +5536,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-200 hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
                           <Table2 className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-                          <span>Détail informations sources (22 col.)</span>
+                          <span>
+                            Détail informations sources ({22 + recoCustomRubriques.length} col.)
+                          </span>
                         </button>
 
                         <button
@@ -5281,6 +5575,351 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           >
                             <BarChart3 className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden="true" />
                             <span>Analytics Recos</span>
+                          </button>
+                        )}
+
+                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                          Création &amp; Intégration
+                        </div>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!onAddBlankReco}
+                          onClick={() => {
+                            handleRecoAddAction(ctxNode);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <span>Ajouter une recommandation</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              targetRecoNode ?? ctxNode,
+                              'import-excel',
+                              isDirectReco ? undefined : ctxNode?.id,
+                              'Chargez un fichier Excel (.xlsx/.xls) ou CSV pour intégrer ou remplacer des recommandations.'
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <span>Importer / Intégrer Excel ou CSV</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              targetRecoNode ?? ctxNode,
+                              'import-word',
+                              isDirectReco ? undefined : ctxNode?.id,
+                              'Sélectionnez une étape de mission (FRAP / Rapport) ou un document Word pour extraire des recos.'
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <FileUp className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <span>Extraire depuis Word / Étape mission</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRecoNode || targetRecoLocked || !onDuplicateReco}
+                          onClick={() => {
+                            if (targetRecoNode) handleRecoDuplicateAction(targetRecoNode.id);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <CopyPlus className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                          <span>Dupliquer la recommandation</span>
+                        </button>
+
+                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                          Édition, Statut &amp; Pilotage
+                        </div>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRecoNode || targetRecoLocked}
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              targetRecoNode ?? ctxNode,
+                              'edit-all',
+                              isDirectReco ? undefined : ctxNode?.id,
+                              'Édition globale activée : modifiez les 22+N colonnes puis enregistrez.'
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                          <span>
+                            Modifier données ({22 + recoCustomRubriques.length} col.)
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRecoNode || targetRecoLocked}
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              targetRecoNode ?? ctxNode,
+                              'plan-diligences',
+                              isDirectReco ? undefined : ctxNode?.id
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <ClipboardList className="h-3.5 w-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                          <span>Enrichir Plan d&apos;action &amp; Diligences</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRecoNode || targetRecoLocked || !onRecordRecoDelayReport}
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              targetRecoNode ?? ctxNode,
+                              'report-delai',
+                              isDirectReco ? undefined : ctxNode?.id
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                          <span>Enregistrer un report de délai</span>
+                        </button>
+
+                        {onBatchUpdateRecosStatus && effectiveBulkRecoIds.length > 0 && (
+                          <div className="px-2 py-1 space-y-1">
+                            <div className="text-[10px] text-slate-400">
+                              Statut rapide ({effectiveBulkRecoIds.length} reco(s)) :
+                            </div>
+                            <div className="grid grid-cols-2 gap-1">
+                              {(
+                                [
+                                  'Non réalisé',
+                                  'En attente',
+                                  'Reporté',
+                                  'Réalisé',
+                                ] as const
+                              ).map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  role="menuitem"
+                                  disabled={targetRecoLocked}
+                                  onClick={() => {
+                                    onBatchUpdateRecosStatus(effectiveBulkRecoIds, st);
+                                    setOpenedRecoActionBanner(
+                                      `Statut mis à jour → ${st} (${effectiveBulkRecoIds.length} reco(s)).`
+                                    );
+                                    setContextMenu(null);
+                                  }}
+                                  className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-center text-[10px] text-slate-200 hover:border-sky-500 hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                                >
+                                  {st}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!onAddRecoRubrique}
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              targetRecoNode ?? ctxNode,
+                              'add-rubrique',
+                              isDirectReco ? undefined : ctxNode?.id
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Layers className="h-3.5 w-3.5 text-violet-400 shrink-0" aria-hidden="true" />
+                          <span>Ajouter une rubrique / colonne (+)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRecoNode || targetRecoLocked || !onTransferOrReassignRecos}
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              targetRecoNode ?? ctxNode,
+                              'transfer',
+                              isDirectReco ? undefined : ctxNode?.id
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <ArrowRightLeft className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden="true" />
+                          <span>Transférer / Réaffecter reco(s)</span>
+                        </button>
+
+                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                          Preuves, Clôture &amp; Recherche
+                        </div>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRecoNode || targetRecoLocked || !onImportProofToReco}
+                          onClick={() => {
+                            if (targetRecoNode) handleTriggerProofUpload(targetRecoNode.id);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Upload className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden="true" />
+                          <span>Déposer une preuve (Collection)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRecoNode}
+                          onClick={() => {
+                            if (targetRecoNode) handleOpenProofCrossRef(targetRecoNode.id);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Link2 className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <span>Lier une preuve Workflow (Cross-réf.)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!targetRecoNode || targetRecoLocked || !onCloseAndLockReco}
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              targetRecoNode ?? ctxNode,
+                              'cloture',
+                              isDirectReco ? undefined : ctxNode?.id
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <span>Clôturer / Archiver (PIN probant)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              targetRecoNode ?? ctxNode,
+                              'filter-sort',
+                              isDirectReco ? undefined : ctxNode?.id
+                            );
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <Filter className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <span>Filtrer, trier &amp; rechercher</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={
+                            effectiveBulkRecoIds.length === 0 ||
+                            targetRecoLocked ||
+                            !onDeleteRecos
+                          }
+                          onClick={() => {
+                            handleRecoDeleteAction(effectiveBulkRecoIds);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-red-300 hover:bg-red-950/60 hover:text-red-200 disabled:opacity-40 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-red-400 shrink-0" aria-hidden="true" />
+                          <span>
+                            Supprimer reco(s)
+                            {effectiveBulkRecoIds.length > 1
+                              ? ` (${effectiveBulkRecoIds.length})`
+                              : ''}
+                          </span>
+                        </button>
+
+                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                          Actions groupées ({effectiveBulkRecoIds.length})
+                        </div>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openRecoInfoPanel(
+                              targetRecoNode ?? ctxNode,
+                              'echues',
+                              isDirectReco ? undefined : ctxNode?.id,
+                              'Assistant de relance n8n / Gmail ouvert pour les recos ciblées.'
+                            );
+                            setOpenedRecoRelanceNonce((n) => n + 1);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-rose-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <Send className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                          <span>Relancer par email (n8n / Gmail)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={effectiveBulkRecoIds.length === 0}
+                          onClick={() => {
+                            void handleExportCheckedRecosExcel(effectiveBulkRecoIds);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Mail className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <span>
+                            Exporter sélection Excel ({effectiveBulkRecoIds.length})
+                          </span>
+                        </button>
+
+                        {onShareNode && (targetRecoNode || ctxNode) && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              const target = targetRecoNode ?? ctxNode;
+                              if (target) onShareNode(target);
+                              setContextMenu(null);
+                            }}
+                            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-sky-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          >
+                            <Share2 className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                            <span>Partager par URL (sélection)</span>
                           </button>
                         )}
                       </div>
