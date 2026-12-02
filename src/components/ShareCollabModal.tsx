@@ -222,7 +222,7 @@ export const ShareCollabModal: React.FC<ShareCollabModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`Partager : ${room.title}`}
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div

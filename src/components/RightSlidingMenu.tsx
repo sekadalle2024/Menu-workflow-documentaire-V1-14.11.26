@@ -34,6 +34,7 @@ import {
   FolderUp,
   FileText,
   GanttChart,
+  GripHorizontal,
   History,
   Info,
   KeyRound,
@@ -41,20 +42,25 @@ import {
   Link2,
   ListTodo,
   Lock,
+  Maximize2,
   Menu,
   MessageSquarePlus,
   MessageSquareWarning,
+  Monitor,
   MoreVertical,
   Move,
   MoveHorizontal,
   Palette,
+  PanelRight,
   Pencil,
   PenLine,
   Plus,
   Redo2,
+  RotateCcw,
   Search,
   Share2,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Table2,
   Trash2,
@@ -84,6 +90,7 @@ import {
   WorkflowNatureId,
   WorkflowNodeStatus,
   WorkflowTreeNode,
+  WorkflowViewMode,
 } from '../types/workflow';
 import { NewTodoTaskInput } from '../utils/auditTodoOps';
 import {
@@ -340,9 +347,14 @@ interface RightSlidingMenuProps {
   ) => void;
   onShareNode?: (node: WorkflowTreeNode) => void;
   onShareMissionStep?: (node: WorkflowTreeNode, tables: ParsedBaseTable[]) => void;
+  onResetServiceAuditWorkflow?: () => void;
+  onOpenShareServiceAuditModal?: (targetNode?: WorkflowTreeNode | null) => void;
   sqliteRefreshNonce?: number;
   workflowThemeId?: WorkflowThemeId;
   onSelectWorkflowTheme?: (themeId: WorkflowThemeId) => void;
+  viewMode?: WorkflowViewMode;
+  onChangeViewMode?: (mode: WorkflowViewMode) => void;
+  openApiPanelNonce?: number;
 }
 
 function nodeMatchesSearch(node: WorkflowTreeNode, query: string): boolean {
@@ -456,9 +468,14 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   onSqliteSynced,
   onShareNode,
   onShareMissionStep,
+  onResetServiceAuditWorkflow,
+  onOpenShareServiceAuditModal,
   sqliteRefreshNonce = 0,
   workflowThemeId = 'bordeaux',
   onSelectWorkflowTheme,
+  viewMode: controlledViewMode,
+  onChangeViewMode,
+  openApiPanelNonce = 0,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [showApiPanel, setShowApiPanel] = useState(false);
@@ -519,10 +536,42 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const [showNatureSubmenu, setShowNatureSubmenu] = useState(false);
   const [showStatusSubmenu, setShowStatusSubmenu] = useState(false);
   const [showExportEtatSubmenu, setShowExportEtatSubmenu] = useState(false);
+  const [showModeViewSubmenu, setShowModeViewSubmenu] = useState(false);
+  const [showHeaderViewModeSubmenu, setShowHeaderViewModeSubmenu] = useState(false);
+  const [showStepMenuViewModeOpen, setShowStepMenuViewModeOpen] = useState(false);
+  const [localViewMode, setLocalViewMode] = useState<WorkflowViewMode>(() => {
+    if (typeof window === 'undefined') return 'standard';
+    try {
+      const saved = window.localStorage.getItem('eaudit_workflow_view_mode_v1');
+      if (saved === 'standard' || saved === 'fullscreen' || saved === 'transposable') {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'standard';
+  });
+  const effectiveViewMode: WorkflowViewMode = controlledViewMode ?? localViewMode;
+  const [transposableRect, setTransposableRect] = useState<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>(() => ({
+    x: 96,
+    y: 78,
+    width: 960,
+    height: 540,
+  }));
+  const [isDraggingTransposable, setIsDraggingTransposable] = useState(false);
+  const [isResizingTransposable, setIsResizingTransposable] = useState(false);
+  const hasUserAdjustedTransposableRef = useRef(false);
   const [showWfSuiviRecosSubmenu, setShowWfSuiviRecosSubmenu] = useState(false);
   const [showWfPlanAuditSubmenu, setShowWfPlanAuditSubmenu] = useState(false);
   const [showWfRiskMgmtSubmenu, setShowWfRiskMgmtSubmenu] = useState(false);
   const [showWfMissionAuditSubmenu, setShowWfMissionAuditSubmenu] = useState(false);
+  const [showWfServiceAuditSubmenu, setShowWfServiceAuditSubmenu] = useState(false);
+  const [confirmResetServiceAudit, setConfirmResetServiceAudit] = useState(false);
   const [inspector, setInspector] = useState<NodeInspectorState | null>(null);
   const [readinessReport, setReadinessReport] = useState<AuditReadinessReport | null>(null);
   const [openedRecoInfoId, setOpenedRecoInfoId] = useState<string | null>(null);
@@ -771,6 +820,233 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerUp);
+  };
+
+  const computeTransposableRect = () => {
+    if (typeof window === 'undefined') {
+      return { x: 80, y: 76, width: 920, height: 520 };
+    }
+    const chatEl = document.getElementById('eaudit-chat-window');
+    const chatRect = chatEl?.getBoundingClientRect();
+    const baseLeft = chatRect && chatRect.width > 200 ? chatRect.left : 0;
+    const baseTop = chatRect && chatRect.height > 200 ? chatRect.top : 57;
+    const baseWidth =
+      chatRect && chatRect.width > 200 ? chatRect.width : window.innerWidth;
+    const baseHeight =
+      chatRect && chatRect.height > 200
+        ? chatRect.height
+        : Math.max(460, window.innerHeight - 57);
+
+    const width = Math.max(
+      500,
+      Math.min(window.innerWidth - 16, Math.round(baseWidth * 0.8))
+    );
+    const height = Math.max(
+      360,
+      Math.min(window.innerHeight - 16, Math.round(baseHeight * 0.8))
+    );
+    const x = Math.max(
+      8,
+      Math.min(
+        window.innerWidth - width - 8,
+        Math.round(baseLeft + (baseWidth - width) / 2)
+      )
+    );
+    const y = Math.max(
+      8,
+      Math.min(
+        window.innerHeight - height - 8,
+        Math.round(baseTop + (baseHeight - height) / 2)
+      )
+    );
+    return { x, y, width, height };
+  };
+
+  const handleSelectViewMode = (nextMode: WorkflowViewMode) => {
+    setLocalViewMode(nextMode);
+    onChangeViewMode?.(nextMode);
+    try {
+      window.localStorage.setItem('eaudit_workflow_view_mode_v1', nextMode);
+    } catch {
+      // ignore storage errors
+    }
+    if (nextMode === 'transposable') {
+      hasUserAdjustedTransposableRef.current = false;
+      setTransposableRect(computeTransposableRect());
+    }
+    setShowHeaderViewModeSubmenu(false);
+    setShowStepMenuViewModeOpen(false);
+    setShowModeViewSubmenu(false);
+  };
+
+  useEffect(() => {
+    if (openApiPanelNonce > 0) {
+      setShowApiPanel(true);
+    }
+  }, [openApiPanelNonce]);
+
+  useEffect(() => {
+    if (!isOpen || effectiveViewMode !== 'transposable') return;
+    if (!hasUserAdjustedTransposableRef.current) {
+      setTransposableRect(computeTransposableRect());
+    }
+    const onResize = () => {
+      if (!hasUserAdjustedTransposableRef.current) {
+        setTransposableRect(computeTransposableRect());
+        return;
+      }
+      setTransposableRect((prev) => {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const width = Math.max(420, Math.min(vw - 8, prev.width));
+        const height = Math.max(260, Math.min(vh - 8, prev.height));
+        const x = Math.max(-(width - 140), Math.min(vw - 140, prev.x));
+        const y = Math.max(4, Math.min(vh - 44, prev.y));
+        return { x, y, width, height };
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [isOpen, effectiveViewMode]);
+
+  const handleStartTransposableDrag = (e: React.PointerEvent<HTMLElement>) => {
+    if (effectiveViewMode !== 'transposable' || e.button !== 0) return;
+    const targetEl = e.target as HTMLElement | null;
+    if (
+      targetEl?.closest(
+        'button, input, select, textarea, a, [role="menu"], [data-resize-handle="true"]'
+      )
+    ) {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+
+    hasUserAdjustedTransposableRef.current = true;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const initialRect = transposableRect;
+
+    setIsDraggingTransposable(true);
+    document.body.style.cursor = 'grabbing';
+    document.body.style.userSelect = 'none';
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const minX = -(initialRect.width - 140);
+      const maxX = vw - 140;
+      const minY = 4;
+      const maxY = vh - 44;
+      setTransposableRect({
+        ...initialRect,
+        x: Math.max(minX, Math.min(maxX, Math.round(initialRect.x + dx))),
+        y: Math.max(minY, Math.min(maxY, Math.round(initialRect.y + dy))),
+      });
+    };
+
+    const onUp = () => {
+      setIsDraggingTransposable(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  type TransposableResizeDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+
+  const handleStartTransposableResize = (
+    dir: TransposableResizeDir,
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    if (effectiveViewMode !== 'transposable' || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    hasUserAdjustedTransposableRef.current = true;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const initialRect = transposableRect;
+
+    const cursorMap: Record<TransposableResizeDir, string> = {
+      n: 'ns-resize',
+      s: 'ns-resize',
+      e: 'ew-resize',
+      w: 'ew-resize',
+      nw: 'nwse-resize',
+      se: 'nwse-resize',
+      ne: 'nesw-resize',
+      sw: 'nesw-resize',
+    };
+
+    setIsResizingTransposable(true);
+    document.body.style.cursor = cursorMap[dir];
+    document.body.style.userSelect = 'none';
+
+    const minW = 420;
+    const minH = 260;
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      let nextX = initialRect.x;
+      let nextY = initialRect.y;
+      let nextW = initialRect.width;
+      let nextH = initialRect.height;
+
+      const rightEdge = initialRect.x + initialRect.width;
+      const bottomEdge = initialRect.y + initialRect.height;
+
+      if (dir.includes('e')) {
+        const maxW = Math.max(minW, vw - initialRect.x - 4);
+        nextW = Math.max(minW, Math.min(maxW, Math.round(initialRect.width + dx)));
+      }
+      if (dir.includes('w')) {
+        const maxW = Math.max(minW, rightEdge - 4);
+        nextW = Math.max(minW, Math.min(maxW, Math.round(initialRect.width - dx)));
+        nextX = rightEdge - nextW;
+      }
+      if (dir.includes('s')) {
+        const maxH = Math.max(minH, vh - initialRect.y - 4);
+        nextH = Math.max(minH, Math.min(maxH, Math.round(initialRect.height + dy)));
+      }
+      if (dir.includes('n')) {
+        const maxH = Math.max(minH, bottomEdge - 4);
+        nextH = Math.max(minH, Math.min(maxH, Math.round(initialRect.height - dy)));
+        nextY = bottomEdge - nextH;
+      }
+
+      setTransposableRect({
+        x: nextX,
+        y: nextY,
+        width: nextW,
+        height: nextH,
+      });
+    };
+
+    const onUp = () => {
+      setIsResizingTransposable(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   useEffect(() => {
@@ -1413,9 +1689,17 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     return trees.filter((root) => {
       if (root.id === 'root-workflow') return session.userWorkflowVisible;
       if (root.id === 'root-team-workflow') return session.teamWorkflowVisible;
+      if (root.id === 'root-service-audit-risques') {
+        return session.serviceAuditWorkflowVisible !== false;
+      }
       return true;
     });
-  }, [trees, session.userWorkflowVisible, session.teamWorkflowVisible]);
+  }, [
+    trees,
+    session.userWorkflowVisible,
+    session.teamWorkflowVisible,
+    session.serviceAuditWorkflowVisible,
+  ]);
 
   const allVisibleNodes = useMemo(
     () => collectAllNodesList(visibleRoots),
@@ -1456,10 +1740,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     setShowStepExportSubmenu(false);
     setShowStepDesignSubmenu(false);
     setShowExportEtatSubmenu(false);
+    setShowModeViewSubmenu(false);
     setShowWfSuiviRecosSubmenu(false);
     setShowWfPlanAuditSubmenu(false);
     setShowWfRiskMgmtSubmenu(false);
     setShowWfMissionAuditSubmenu(false);
+    setShowWfServiceAuditSubmenu(false);
+    setConfirmResetServiceAudit(false);
     setContextMenu({
       x: Math.max(12, clampedX),
       y: Math.max(12, clampedY),
@@ -1476,6 +1763,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
       teamApiKey: teamKeyDraft.trim(),
       userWorkflowVisible: userKeyDraft.trim().length > 0,
       teamWorkflowVisible: teamKeyDraft.trim().length > 0,
+      serviceAuditWorkflowVisible: session.serviceAuditWorkflowVisible ?? true,
     });
   };
 
@@ -1538,11 +1826,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
     const renderNodeIcon = () => {
       if (node.nodeType === 'root') {
-        return node.id === 'root-team-workflow' ? (
-          <Users className="h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
-        ) : (
-          <FolderOpen className="h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
-        );
+        if (node.id === 'root-team-workflow') {
+          return <Users className="h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />;
+        }
+        if (node.id === 'root-service-audit-risques') {
+          return <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />;
+        }
+        return <FolderOpen className="h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />;
       }
       if (node.nodeType === 'signature') {
         return null;
@@ -2056,9 +2346,17 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
       <div
         aria-hidden={!isOpen}
-        onClick={onClose}
-        className={`fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[2px] transition-opacity duration-200 ${
-          isOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+        onClick={effectiveViewMode === 'transposable' ? undefined : onClose}
+        className={`fixed transition-opacity duration-200 ${
+          effectiveViewMode === 'fullscreen'
+            ? `inset-0 z-[69] bg-slate-950 ${
+                isOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+              }`
+            : effectiveViewMode === 'transposable'
+            ? 'inset-0 z-[60] pointer-events-none opacity-0'
+            : `top-[57px] right-0 bottom-0 left-0 z-40 bg-slate-950/35 backdrop-blur-[1px] ${
+                isOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+              }`
         }`}
       />
 
@@ -2067,61 +2365,210 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         aria-label="Menu coulissant — Workflows documentaires"
         aria-hidden={!isOpen}
         style={
-          {
-            '--wf-drawer-max-w': `${
-              hasLeftDetailPane
-                ? drawerSplitMaxWidthPx ?? 1440
-                : drawerSingleMaxWidthPx ?? 780
-            }px`,
-          } as React.CSSProperties
+          effectiveViewMode === 'transposable'
+            ? ({
+                left: `${transposableRect.x}px`,
+                top: `${transposableRect.y}px`,
+                width: `${transposableRect.width}px`,
+                height: `${transposableRect.height}px`,
+                display: isOpen ? 'flex' : 'none',
+              } as React.CSSProperties)
+            : ({
+                '--wf-drawer-max-w': `${
+                  hasLeftDetailPane
+                    ? drawerSplitMaxWidthPx ?? 1440
+                    : drawerSingleMaxWidthPx ?? 780
+                }px`,
+              } as React.CSSProperties)
         }
-        className={`wf-sliding-aside fixed top-0 right-0 z-50 flex h-full w-full max-w-[var(--wf-drawer-max-w)] flex-col border-l shadow-2xl ${
-          isResizingDrawer
-            ? 'transition-none'
-            : 'transition-[transform,max-width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]'
-        } ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
+        className={
+          effectiveViewMode === 'fullscreen'
+            ? `wf-sliding-aside fixed inset-0 z-[70] flex h-screen w-screen max-w-none flex-col rounded-none border-0 shadow-none transition-opacity duration-200 ${
+                isOpen
+                  ? 'pointer-events-auto opacity-100 translate-x-0'
+                  : 'pointer-events-none opacity-0 translate-x-full'
+              }`
+            : effectiveViewMode === 'transposable'
+            ? `wf-sliding-aside fixed z-[65] flex-col overflow-hidden rounded-xl border-2 border-slate-600/90 shadow-[0_28px_72px_-12px_rgba(2,6,23,0.78)] ${
+                isDraggingTransposable || isResizingTransposable
+                  ? 'transition-none ring-2 ring-sky-400/80'
+                  : ''
+              }`
+            : `wf-sliding-aside fixed top-[57px] right-0 z-50 flex h-[calc(100vh-57px)] w-full max-w-[var(--wf-drawer-max-w)] flex-col border-l shadow-2xl ${
+                isResizingDrawer
+                  ? 'transition-none'
+                  : 'transition-[transform,max-width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]'
+              } ${isOpen ? 'translate-x-0' : 'translate-x-full'}`
+        }
       >
-        {/* Poignée de redimensionnement manuelle sur la bordure gauche du panneau */}
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Élargir ou rétrécir le panneau workflows"
-          title="Glisser vers la gauche ou la droite pour élargir/rétrécir le panneau (double-clic pour réinitialiser)"
-          onPointerDown={handleStartDrawerResize}
-          onDoubleClick={() => {
-            if (hasLeftDetailPane) {
-              setDrawerSplitMaxWidthPx(null);
-              try {
-                window.localStorage.removeItem('eaudit_drawer_split_width_v1');
-              } catch {
-                // ignore
-              }
-            } else {
-              setDrawerSingleMaxWidthPx(null);
-              try {
-                window.localStorage.removeItem('eaudit_drawer_single_width_v1');
-              } catch {
-                // ignore
-              }
-            }
-          }}
-          className={`hidden md:flex absolute inset-y-0 left-0 z-40 w-2 -translate-x-1/2 cursor-ew-resize select-none items-center justify-center group ${
-            isResizingDrawer ? 'bg-sky-500/35' : 'hover:bg-sky-500/20'
-          }`}
-        >
+        {/* Poignées d'étirement 8 directions (bords + coins) en mode View transposable */}
+        {effectiveViewMode === 'transposable' && (
+          <>
+            <div
+              data-resize-handle="true"
+              aria-label="Redimensionner vers le haut"
+              onPointerDown={(e) => handleStartTransposableResize('n', e)}
+              className="absolute top-0 right-3 left-3 z-[75] h-1.5 cursor-ns-resize hover:bg-sky-400/40"
+            />
+            <div
+              data-resize-handle="true"
+              aria-label="Redimensionner vers le bas"
+              onPointerDown={(e) => handleStartTransposableResize('s', e)}
+              className="absolute right-3 bottom-0 left-3 z-[75] h-2 cursor-ns-resize hover:bg-sky-400/40"
+            />
+            <div
+              data-resize-handle="true"
+              aria-label="Redimensionner vers la gauche"
+              onPointerDown={(e) => handleStartTransposableResize('w', e)}
+              className="absolute top-3 bottom-3 left-0 z-[75] w-2 cursor-ew-resize hover:bg-sky-400/40"
+            />
+            <div
+              data-resize-handle="true"
+              aria-label="Redimensionner vers la droite"
+              onPointerDown={(e) => handleStartTransposableResize('e', e)}
+              className="absolute top-3 right-0 bottom-3 z-[75] w-2 cursor-ew-resize hover:bg-sky-400/40"
+            />
+            <div
+              data-resize-handle="true"
+              aria-label="Redimensionner coin supérieur gauche"
+              onPointerDown={(e) => handleStartTransposableResize('nw', e)}
+              className="absolute top-0 left-0 z-[80] h-3.5 w-3.5 cursor-nwse-resize hover:bg-sky-400/60"
+            />
+            <div
+              data-resize-handle="true"
+              aria-label="Redimensionner coin supérieur droit"
+              onPointerDown={(e) => handleStartTransposableResize('ne', e)}
+              className="absolute top-0 right-0 z-[80] h-3.5 w-3.5 cursor-nesw-resize hover:bg-sky-400/60"
+            />
+            <div
+              data-resize-handle="true"
+              aria-label="Redimensionner coin inférieur gauche"
+              onPointerDown={(e) => handleStartTransposableResize('sw', e)}
+              className="absolute bottom-0 left-0 z-[80] h-3.5 w-3.5 cursor-nesw-resize hover:bg-sky-400/60"
+            />
+            <div
+              data-resize-handle="true"
+              aria-label="Redimensionner coin inférieur droit"
+              title="Étirez n'importe quel bord ou coin pour agrandir ou réduire la fenêtre"
+              onPointerDown={(e) => handleStartTransposableResize('se', e)}
+              className="absolute right-0 bottom-0 z-[80] flex h-4 w-4 cursor-nwse-resize items-end justify-end p-0.5 text-slate-400 hover:text-sky-300"
+            >
+              <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
+                <path
+                  d="M11 3L3 11M11 7L7 11M11 10.5L10.5 11"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+          </>
+        )}
+
+        {/* Barre de déplacement libre 2D dédiée en mode View transposable (80% chat) */}
+        {effectiveViewMode === 'transposable' && (
           <div
-            className={`flex h-10 w-4 items-center justify-center rounded-full border shadow transition-opacity ${
-              isResizingDrawer
-                ? 'opacity-100 border-sky-400 bg-sky-600 text-white'
-                : 'opacity-0 group-hover:opacity-100 border-slate-500 bg-slate-800 text-slate-200'
+            onPointerDown={handleStartTransposableDrag}
+            title="Cliquer-glisser pour déplacer · Étirez les bords ou coins pour redimensionner dans tous les sens"
+            className="wf-theme-chrome flex shrink-0 cursor-grab items-center justify-between gap-3 border-b border-slate-700/80 bg-slate-950/90 px-4 py-1.5 text-[11px] text-slate-200 select-none active:cursor-grabbing"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <GripHorizontal className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+              <span className="font-semibold text-white truncate">
+                View transposable · Déplaçable &amp; redimensionnable
+              </span>
+              <span className="hidden font-mono text-[10px] text-slate-400 sm:inline tabular-nums">
+                {transposableRect.width}×{transposableRect.height}px
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  hasUserAdjustedTransposableRef.current = false;
+                  setTransposableRect(computeTransposableRect());
+                }}
+                className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+              >
+                Recentrer (80%)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectViewMode('standard')}
+                className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+              >
+                Standard
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectViewMode('fullscreen')}
+                className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+              >
+                Full screen
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fermer la fenêtre workflows"
+                className="rounded border border-slate-700 bg-slate-800 p-0.5 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Poignée de redimensionnement manuelle sur la bordure gauche du panneau (mode standard) */}
+        {effectiveViewMode === 'standard' && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Élargir ou rétrécir le panneau workflows"
+            title="Glisser vers la gauche ou la droite pour élargir/rétrécir le panneau (double-clic pour réinitialiser)"
+            onPointerDown={handleStartDrawerResize}
+            onDoubleClick={() => {
+              if (hasLeftDetailPane) {
+                setDrawerSplitMaxWidthPx(null);
+                try {
+                  window.localStorage.removeItem('eaudit_drawer_split_width_v1');
+                } catch {
+                  // ignore
+                }
+              } else {
+                setDrawerSingleMaxWidthPx(null);
+                try {
+                  window.localStorage.removeItem('eaudit_drawer_single_width_v1');
+                } catch {
+                  // ignore
+                }
+              }
+            }}
+            className={`hidden md:flex absolute inset-y-0 left-0 z-40 w-2 -translate-x-1/2 cursor-ew-resize select-none items-center justify-center group ${
+              isResizingDrawer ? 'bg-sky-500/35' : 'hover:bg-sky-500/20'
             }`}
           >
-            <MoveHorizontal className="h-3 w-3" aria-hidden="true" />
+            <div
+              className={`flex h-10 w-4 items-center justify-center rounded-full border shadow transition-opacity ${
+                isResizingDrawer
+                  ? 'opacity-100 border-sky-400 bg-sky-600 text-white'
+                  : 'opacity-0 group-hover:opacity-100 border-slate-500 bg-slate-800 text-slate-200'
+              }`}
+            >
+              <MoveHorizontal className="h-3 w-3" aria-hidden="true" />
+            </div>
           </div>
-        </div>
+        )}
         {/* Header identité & accès API — masqué quand une étape de mission occupe toute la partie haute */}
         {!isMissionStepTopMode && (
-        <div className="wf-theme-chrome relative flex items-center justify-between gap-4 border-b border-slate-800 px-5 py-3.5">
+        <div
+          onPointerDown={
+            effectiveViewMode === 'transposable' ? handleStartTransposableDrag : undefined
+          }
+          className={`wf-theme-chrome relative flex items-center justify-between gap-4 border-b border-slate-800 px-5 py-3.5 ${
+            effectiveViewMode === 'transposable' ? 'cursor-grab active:cursor-grabbing' : ''
+          }`}
+        >
           <div className="min-w-0">
             <h2 className="font-display truncate text-base font-semibold text-white">
               Menu coulissant · Workflows documentaires
@@ -2270,6 +2717,108 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           </span>
                           {isSelected && (
                             <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                aria-expanded={showHeaderViewModeSubmenu}
+                onClick={() => setShowHeaderViewModeSubmenu((v) => !v)}
+                title="Mode view (View standard · View full screen · View transposable)"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  showHeaderViewModeSubmenu || effectiveViewMode !== 'standard'
+                    ? 'border-sky-500 bg-sky-950/70 text-sky-200'
+                    : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                }`}
+              >
+                {effectiveViewMode === 'fullscreen' ? (
+                  <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : effectiveViewMode === 'transposable' ? (
+                  <Move className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <PanelRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>Mode view</span>
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform ${
+                    showHeaderViewModeSubmenu ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showHeaderViewModeSubmenu && (
+                <div
+                  role="menu"
+                  aria-label="Sous-menu Mode view"
+                  className="wf-theme-chrome absolute right-0 top-full z-40 mt-1.5 w-64 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl"
+                >
+                  <div className="mb-1.5 flex items-center justify-between border-b border-slate-800 px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <span>Mode view (au-dessus du chat)</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowHeaderViewModeSubmenu(false)}
+                      aria-label="Fermer le sous-menu Mode view"
+                      className="rounded p-0.5 text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    {(
+                      [
+                        {
+                          id: 'standard',
+                          label: 'View standard',
+                          desc: 'Étapes à gauche · Workflows à droite',
+                          Icon: PanelRight,
+                        },
+                        {
+                          id: 'fullscreen',
+                          label: 'View full screen',
+                          desc: 'Plein écran · Zone URL masquée',
+                          Icon: Maximize2,
+                        },
+                        {
+                          id: 'transposable',
+                          label: 'View transposable',
+                          desc: 'Déplaçable 2D · 80% du chat',
+                          Icon: Move,
+                        },
+                      ] as const
+                    ).map(({ id, label, desc, Icon }) => {
+                      const active = effectiveViewMode === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => handleSelectViewMode(id)}
+                          className={`flex w-full items-start justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-sky-950/70 font-semibold text-white ring-1 ring-sky-500/70'
+                              : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-start gap-2">
+                            <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                            <span className="min-w-0">
+                              <span className="block truncate">{label}</span>
+                              <span className="block truncate text-[10px] font-normal text-slate-400">
+                                {desc}
+                              </span>
+                            </span>
+                          </span>
+                          {active && (
+                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
                           )}
                         </button>
                       );
@@ -3435,12 +3984,21 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
           <div
             style={
               hasLeftDetailPane
-                ? ({ '--wf-tree-width': `${treePaneWidthPx}px` } as React.CSSProperties)
+                ? ({
+                    '--wf-tree-width': `${
+                      effectiveViewMode === 'transposable'
+                        ? Math.min(
+                            treePaneWidthPx,
+                            Math.max(190, Math.round(transposableRect.width * 0.45))
+                          )
+                        : treePaneWidthPx
+                    }px`,
+                  } as React.CSSProperties)
                 : undefined
             }
             className={`wf-theme-chrome relative flex min-h-0 flex-col overflow-hidden ${
               hasLeftDetailPane
-                ? 'min-h-[180px] w-full shrink-0 lg:w-[var(--wf-tree-width)] lg:flex-none'
+                ? 'min-h-[160px] w-full shrink-0 lg:w-[var(--wf-tree-width)] lg:flex-none'
                 : 'flex-1'
             }`}
           >
@@ -3675,6 +4233,74 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           </div>
                         )}
                       </div>
+
+                      {/* Section Mode view (View standard · View full screen · View transposable) */}
+                      <div className="rounded-md border border-slate-700/80 bg-slate-950/60 p-1.5">
+                        <button
+                          type="button"
+                          aria-expanded={showStepMenuViewModeOpen}
+                          onClick={() => setShowStepMenuViewModeOpen((v) => !v)}
+                          className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <Monitor className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                            <span>Mode view</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-300">
+                            <span>
+                              {effectiveViewMode === 'fullscreen'
+                                ? 'View full screen'
+                                : effectiveViewMode === 'transposable'
+                                ? 'View transposable'
+                                : 'View standard'}
+                            </span>
+                            <ChevronDown
+                              className={`h-3 w-3 transition-transform ${
+                                showStepMenuViewModeOpen ? 'rotate-180' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </span>
+                        </button>
+
+                        {showStepMenuViewModeOpen && (
+                          <div
+                            role="menu"
+                            aria-label="Mode view compact"
+                            className="mt-1.5 space-y-1 border-t border-slate-800 pt-1.5"
+                          >
+                            {(
+                              [
+                                { id: 'standard', label: 'View standard', Icon: PanelRight },
+                                { id: 'fullscreen', label: 'View full screen', Icon: Maximize2 },
+                                { id: 'transposable', label: 'View transposable (80%)', Icon: Move },
+                              ] as const
+                            ).map(({ id, label, Icon }) => {
+                              const active = effectiveViewMode === id;
+                              return (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  role="menuitemradio"
+                                  aria-checked={active}
+                                  onClick={() => handleSelectViewMode(id)}
+                                  className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-sky-950/80 font-semibold text-white ring-1 ring-sky-500/70'
+                                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-1.5">
+                                    <Icon className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                                    <span>{label}</span>
+                                  </span>
+                                  {active && <Check className="h-3.5 w-3.5 text-emerald-400" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -3742,7 +4368,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
               : "Actions d'affichage TreeView"
           }
           style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
-          className="fixed z-[60] max-h-[85vh] w-[288px] overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 py-1.5 text-xs text-slate-200 shadow-2xl"
+          className="fixed z-[90] max-h-[85vh] w-[288px] overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 py-1.5 text-xs text-slate-200 shadow-2xl"
         >
           <div className="border-b border-slate-800 px-3 py-1.5 text-[11px] font-medium text-slate-400 truncate">
             {contextMenu.node
@@ -4335,6 +4961,139 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             )}
           </div>
 
+          {/* Section dédiée 28 : Mode view (View standard · View full screen · View transposable) */}
+          <div className="border-b border-sky-800/50 bg-sky-950/15 py-1">
+            <button
+              type="button"
+              role="menuitem"
+              aria-expanded={showModeViewSubmenu}
+              onClick={() => {
+                const next = !showModeViewSubmenu;
+                setShowExportEtatSubmenu(false);
+                setShowWfSuiviRecosSubmenu(false);
+                setShowWfPlanAuditSubmenu(false);
+                setShowWfRiskMgmtSubmenu(false);
+                setShowWfMissionAuditSubmenu(false);
+                setShowWfServiceAuditSubmenu(false);
+                setConfirmResetServiceAudit(false);
+                setShowModeViewSubmenu(next);
+              }}
+              className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5">
+                <Monitor className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                <span className="font-semibold text-sky-300">Mode view</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="rounded border border-sky-800/60 bg-sky-950/60 px-1.5 py-0.5 font-mono text-[9px] text-sky-200">
+                  {effectiveViewMode === 'fullscreen'
+                    ? 'Full screen'
+                    : effectiveViewMode === 'transposable'
+                    ? 'Transposable 80%'
+                    : 'Standard'}
+                </span>
+                <ChevronRight
+                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                    showModeViewSubmenu ? 'rotate-90' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+
+            {showModeViewSubmenu && (
+              <div
+                role="menu"
+                aria-label="Actions Mode view"
+                className="mx-2 my-1 space-y-1 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+              >
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={effectiveViewMode === 'standard'}
+                  onClick={() => {
+                    handleSelectViewMode('standard');
+                    setContextMenu(null);
+                  }}
+                  className={`flex w-full items-start justify-between gap-2 rounded px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
+                    effectiveViewMode === 'standard'
+                      ? 'bg-sky-950/80 font-semibold text-white ring-1 ring-sky-500/70'
+                      : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-start gap-2">
+                    <PanelRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block">View standard</span>
+                      <span className="block text-[10px] font-normal text-slate-400">
+                        Étapes à gauche · Workflows à droite (au-dessus du chat)
+                      </span>
+                    </span>
+                  </span>
+                  {effectiveViewMode === 'standard' && (
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={effectiveViewMode === 'fullscreen'}
+                  onClick={() => {
+                    handleSelectViewMode('fullscreen');
+                    setContextMenu(null);
+                  }}
+                  className={`flex w-full items-start justify-between gap-2 rounded px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
+                    effectiveViewMode === 'fullscreen'
+                      ? 'bg-sky-950/80 font-semibold text-white ring-1 ring-sky-500/70'
+                      : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-start gap-2">
+                    <Maximize2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block">View full screen</span>
+                      <span className="block text-[10px] font-normal text-slate-400">
+                        Tout l&apos;écran · Zone URL masquée (au-dessus du chat)
+                      </span>
+                    </span>
+                  </span>
+                  {effectiveViewMode === 'fullscreen' && (
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={effectiveViewMode === 'transposable'}
+                  onClick={() => {
+                    handleSelectViewMode('transposable');
+                    setContextMenu(null);
+                  }}
+                  className={`flex w-full items-start justify-between gap-2 rounded px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
+                    effectiveViewMode === 'transposable'
+                      ? 'bg-sky-950/80 font-semibold text-white ring-1 ring-sky-500/70'
+                      : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-start gap-2">
+                    <Move className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block">View transposable</span>
+                      <span className="block text-[10px] font-normal text-slate-400">
+                        Déplaçable à la main (80% de la fenêtre chat)
+                      </span>
+                    </span>
+                  </span>
+                  {effectiveViewMode === 'transposable' && (
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+
           {/* Sections dépliantes spécifiques par nature de workflow */}
           {(() => {
             const ctxNode = contextMenu.node;
@@ -4374,11 +5133,18 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 (isMissionStepNode || ctxNode.nodeType === 'document')
             );
 
+            const ctxRootId = ctxNode ? findNodePath(trees, ctxNode.id)?.[0]?.id : undefined;
+            const showServiceAuditWf =
+              !ctxNode ||
+              ctxRootId === 'root-service-audit-risques' ||
+              ctxNode.id === 'root-service-audit-risques';
+
             if (
               !showSuiviRecosWf &&
               !showPlanAuditWf &&
               !showRiskMgmtWf &&
-              !showMissionAuditWf
+              !showMissionAuditWf &&
+              !showServiceAuditWf
             ) {
               return null;
             }
@@ -4399,10 +5165,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
             const closeAllWfAccordions = () => {
               setShowExportEtatSubmenu(false);
+              setShowModeViewSubmenu(false);
               setShowWfSuiviRecosSubmenu(false);
               setShowWfPlanAuditSubmenu(false);
               setShowWfRiskMgmtSubmenu(false);
               setShowWfMissionAuditSubmenu(false);
+              setShowWfServiceAuditSubmenu(false);
+              setConfirmResetServiceAudit(false);
             };
 
             return (
@@ -5178,6 +5947,101 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 ))}
                               </div>
                             )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Workflow : Service audit & risques */}
+                {showServiceAuditWf && (
+                  <div className="border-b border-emerald-800/50 bg-emerald-950/15 py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-expanded={showWfServiceAuditSubmenu}
+                      onClick={() => {
+                        const next = !showWfServiceAuditSubmenu;
+                        closeAllWfAccordions();
+                        setShowWfServiceAuditSubmenu(next);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                        <span className="font-semibold text-emerald-300">
+                          Service audit &amp; risques
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="rounded border border-emerald-800/60 bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300">
+                          7 dossiers
+                        </span>
+                        <ChevronRight
+                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                            showWfServiceAuditSubmenu ? 'rotate-90' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </button>
+
+                    {showWfServiceAuditSubmenu && (
+                      <div
+                        role="menu"
+                        aria-label="Actions Workflow Service audit & risques"
+                        className="mx-2 my-1 space-y-1 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onOpenShareServiceAuditModal?.(ctxNode);
+                            setContextMenu(null);
+                          }}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        >
+                          <Share2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <span>Partager Workflow service audit &amp; risques</span>
+                        </button>
+
+                        {!confirmResetServiceAudit ? (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => setConfirmResetServiceAudit(true)}
+                            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-rose-200 hover:bg-rose-950/60 hover:text-white cursor-pointer"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                            <span>Réinitialiser Workflow service audit &amp; risques</span>
+                          </button>
+                        ) : (
+                          <div className="rounded border border-rose-800/70 bg-rose-950/40 p-2 text-[10.5px] text-rose-100 space-y-1.5">
+                            <p className="leading-snug">
+                              Réinitialiser les dossiers et 3 collections par défaut{' '}
+                              <span className="font-semibold text-white">sans aucun document</span> ?
+                            </p>
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmResetServiceAudit(false)}
+                                className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] text-slate-200 hover:bg-slate-700 cursor-pointer"
+                              >
+                                Annuler
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onResetServiceAuditWorkflow?.();
+                                  setConfirmResetServiceAudit(false);
+                                  setContextMenu(null);
+                                }}
+                                className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-rose-500 cursor-pointer"
+                              >
+                                Confirmer
+                              </button>
+                            </div>
                           </div>
                         )}
                       </div>

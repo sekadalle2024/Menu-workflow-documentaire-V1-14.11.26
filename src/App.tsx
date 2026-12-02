@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PanelRightOpen, RefreshCw, Share2 } from 'lucide-react';
-import { AuditChatWorkspace } from './components/AuditChatWorkspace';
+import { RefreshCw, Share2, X } from 'lucide-react';
 import { AuditPlanExecutionView } from './components/AuditPlanExecutionView';
 import { DeployScriptView } from './components/DeployScriptView';
 import { DossierTreeAccordion } from './components/DossierTreeAccordion';
+import { EauditChatWorkspace } from './components/EauditChatWorkspace';
 import { LeftWorkflowSidebar } from './components/LeftWorkflowSidebar';
 import { PostgresDriveSchemaView } from './components/PostgresDriveSchemaView';
 import { RightSlidingMenu } from './components/RightSlidingMenu';
+import { ServiceAuditShareModal } from './components/ServiceAuditShareModal';
 import { ShareCollabModal } from './components/ShareCollabModal';
 import { SharedGuestWorkspace } from './components/SharedGuestWorkspace';
 import {
@@ -63,6 +64,7 @@ import {
   WorkflowNatureId,
   WorkflowNodeStatus,
   WorkflowTreeNode,
+  WorkflowViewMode,
 } from './types/workflow';
 import {
   addTodoTaskOnNode,
@@ -106,6 +108,7 @@ import {
   hasLockedNodeInIds,
   insertNodesAtTarget,
   isNodeLockedOrWithinLockedAncestor,
+  isWorkflowRootId,
   lockNodesInTree,
   mergeCollectionsInTree,
   moveNodesByDirection,
@@ -117,6 +120,8 @@ import {
   resolveContainerTargetId,
   resolveRootIdForTarget,
   restoreNodeVersionSnapshot,
+  ROOT_SERVICE_AUDIT_ID,
+  ROOT_TEAM_WORKFLOW_ID,
   saveNodeVersionSnapshot,
   setNodesStatusInTree,
   sortExercicesChronologically,
@@ -147,6 +152,7 @@ import {
   getStepTablesFromSqlite,
   hydrateClientSqliteFromServer,
   loadEAuditSqliteDb,
+  syncServiceAuditDocsToClientSqlite,
   tablesToMarkdown,
   updateStepTablesInSqlite,
 } from './utils/eAuditSqliteStore';
@@ -180,6 +186,10 @@ import {
   saveWorkflowTheme,
   WorkflowThemeId,
 } from './utils/workflowTheme';
+import {
+  collectWordBodiesForSubtree as collectSarWordBodiesForSubtree,
+  type ServiceAuditShareRecord,
+} from './utils/serviceAuditWorkflowOps';
 
 interface HistorySnapshot {
   trees: WorkflowTreeNode[];
@@ -217,6 +227,20 @@ export default function App() {
       : 'workspace'
   );
   const [isRightMenuOpen, setIsRightMenuOpen] = useState(false);
+  const [workflowViewMode, setWorkflowViewMode] = useState<WorkflowViewMode>(() => {
+    if (typeof window === 'undefined') return 'standard';
+    try {
+      const saved = window.localStorage.getItem('eaudit_workflow_view_mode_v1');
+      if (saved === 'standard' || saved === 'fullscreen' || saved === 'transposable') {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'standard';
+  });
+  const [openApiPanelNonce, setOpenApiPanelNonce] = useState(0);
+  const [isDomDrawerOpen, setIsDomDrawerOpen] = useState(false);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -228,8 +252,8 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // État du chat nod n8n & classification DOM du dossier de mission
-  const [messages, setMessages] = useState<AuditChatMessage[]>(INITIAL_AUDIT_MESSAGES);
+  // État du chat E-audit & classification DOM du dossier de mission
+  const [messages, setMessages] = useState<AuditChatMessage[]>([]);
   const [attachedDoc, setAttachedDoc] = useState<WorkflowTreeNode | null>(null);
   const [missionExpandedIds, setMissionExpandedIds] = useState<Set<string>>(() =>
     getInitialExpandedIds(STRUCTURE_DOSSIER)
@@ -250,6 +274,9 @@ export default function App() {
       new Set([
         'root-workflow',
         'root-team-workflow',
+        'root-service-audit-risques',
+        'sar-ex-2025',
+        'sar-ex-2026',
         'user-ex-2025',
         'user-2025-suivi-recos',
         'user-ex-2026',
@@ -302,6 +329,14 @@ export default function App() {
   const [workflowThemeId, setWorkflowThemeId] = useState<WorkflowThemeId>(() =>
     loadSavedWorkflowTheme()
   );
+  const [sarKnownUsers, setSarKnownUsers] = useState<
+    Array<{ email: string; signature: string; name: string }>
+  >([]);
+  const [sarIncomingShares, setSarIncomingShares] = useState<ServiceAuditShareRecord[]>([]);
+  const [sarOutgoingShares, setSarOutgoingShares] = useState<ServiceAuditShareRecord[]>([]);
+  const [sarDocsByNature, setSarDocsByNature] = useState<Record<string, number>>({});
+  const [isSarShareModalOpen, setIsSarShareModalOpen] = useState(false);
+  const [sarShareTargetNode, setSarShareTargetNode] = useState<WorkflowTreeNode | null>(null);
 
   useEffect(() => {
     applyWorkflowThemeToDocument(workflowThemeId);
@@ -344,6 +379,33 @@ export default function App() {
     [flashStatus]
   );
 
+  const handleChangeWorkflowViewMode = useCallback(
+    (nextMode: WorkflowViewMode) => {
+      setWorkflowViewMode(nextMode);
+      try {
+        window.localStorage.setItem('eaudit_workflow_view_mode_v1', nextMode);
+      } catch {
+        // ignore storage errors
+      }
+      if (typeof document !== 'undefined') {
+        if (nextMode === 'fullscreen') {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+            void document.documentElement.requestFullscreen().catch(() => {});
+          }
+        } else if (document.fullscreenElement && document.exitFullscreen) {
+          void document.exitFullscreen().catch(() => {});
+        }
+      }
+      const labels: Record<WorkflowViewMode, string> = {
+        standard: 'View standard (étapes à gauche · workflows à droite)',
+        fullscreen: 'View full screen (plein écran au-dessus du chat)',
+        transposable: 'View transposable (fenêtre déplaçable à 80% du chat)',
+      };
+      flashStatus(`Mode view activé : ${labels[nextMode]}`);
+    },
+    [flashStatus]
+  );
+
   const pushUndoSnapshot = useCallback(
     (label: string) => {
       setUndoStack((prev) => [
@@ -353,6 +415,278 @@ export default function App() {
       setRedoStack([]);
     },
     [workflowTrees, wordBodies]
+  );
+
+  // Persistance SQLite par utilisateur pour "Workflow service audit & risques"
+  const sarHydratedEmailRef = useRef<string | null>(null);
+  const sarLastSavedDigestRef = useRef<string>('');
+  const sarSessionRef = useRef(session);
+  sarSessionRef.current = session;
+
+  const currentSarRoot = useMemo(
+    () => workflowTrees.find((t) => t.id === ROOT_SERVICE_AUDIT_ID) || null,
+    [workflowTrees]
+  );
+
+  const currentSarScopedWordBodies = useMemo(
+    () =>
+      currentSarRoot
+        ? collectSarWordBodiesForSubtree(currentSarRoot, wordBodies)
+        : {},
+    [currentSarRoot, wordBodies]
+  );
+
+  const currentSarDigest = useMemo(
+    () =>
+      currentSarRoot
+        ? JSON.stringify({
+            tree: currentSarRoot,
+            wordBodies: currentSarScopedWordBodies,
+          })
+        : '',
+    [currentSarRoot, currentSarScopedWordBodies]
+  );
+
+  useEffect(() => {
+    if (guestShareToken) return;
+    const email = (session.email || 'ohada.finance@gmail.com').trim().toLowerCase();
+    let cancelled = false;
+    sarHydratedEmailRef.current = null;
+
+    const params = new URLSearchParams({
+      userEmail: email,
+      userSignature: session.userSignature || 'OHA',
+      clientName: session.client || 'Banque Atlantique UMOA',
+    });
+
+    void fetch(`/api/service-audit-workflow?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data || !data.tree) return;
+        const serverRoot = data.tree as WorkflowTreeNode;
+        const serverWordBodies = (data.wordBodies || {}) as Record<string, string>;
+        const scopedWb = collectSarWordBodiesForSubtree(serverRoot, serverWordBodies);
+        sarLastSavedDigestRef.current = JSON.stringify({
+          tree: serverRoot,
+          wordBodies: scopedWb,
+        });
+        sarHydratedEmailRef.current = email;
+
+        setWorkflowTrees((prev) => {
+          const exists = prev.some((t) => t.id === ROOT_SERVICE_AUDIT_ID);
+          if (exists) {
+            return prev.map((t) => (t.id === ROOT_SERVICE_AUDIT_ID ? serverRoot : t));
+          }
+          return [...prev, serverRoot];
+        });
+        if (Object.keys(scopedWb).length > 0) {
+          setWordBodies((prev) => ({ ...prev, ...scopedWb }));
+        }
+        setSarKnownUsers(Array.isArray(data.knownUsers) ? data.knownUsers : []);
+        setSarIncomingShares(
+          Array.isArray(data.incomingShares) ? data.incomingShares : []
+        );
+        setSarOutgoingShares(
+          Array.isArray(data.outgoingShares) ? data.outgoingShares : []
+        );
+        setSarDocsByNature(
+          data.docsByNature && typeof data.docsByNature === 'object'
+            ? data.docsByNature
+            : {}
+        );
+        syncServiceAuditDocsToClientSqlite(
+          serverRoot,
+          scopedWb,
+          sarSessionRef.current
+        );
+        setSqliteRefreshNonce((n) => n + 1);
+      })
+      .catch(() => {
+        sarHydratedEmailRef.current = email;
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [guestShareToken, session.email, session.userSignature, session.client]);
+
+  useEffect(() => {
+    if (guestShareToken || !currentSarRoot || !currentSarDigest) return;
+    const email = (session.email || 'ohada.finance@gmail.com').trim().toLowerCase();
+    if (sarHydratedEmailRef.current !== email) return;
+    if (currentSarDigest === sarLastSavedDigestRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      const digestAtSend = currentSarDigest;
+      void fetch('/api/service-audit-workflow', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userEmail: email,
+          userSignature: session.userSignature,
+          clientName: session.client,
+          tree: currentSarRoot,
+          wordBodies: currentSarScopedWordBodies,
+          action: 'sync_service_audit_workflow',
+        }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          sarLastSavedDigestRef.current = digestAtSend;
+          if (data) {
+            if (Array.isArray(data.knownUsers)) setSarKnownUsers(data.knownUsers);
+            if (Array.isArray(data.incomingShares)) {
+              setSarIncomingShares(data.incomingShares);
+            }
+            if (Array.isArray(data.outgoingShares)) {
+              setSarOutgoingShares(data.outgoingShares);
+            }
+            if (data.docsByNature && typeof data.docsByNature === 'object') {
+              setSarDocsByNature(data.docsByNature);
+            }
+          }
+          syncServiceAuditDocsToClientSqlite(
+            currentSarRoot,
+            currentSarScopedWordBodies,
+            sarSessionRef.current
+          );
+          setSqliteRefreshNonce((n) => n + 1);
+        })
+        .catch(() => {});
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    guestShareToken,
+    currentSarRoot,
+    currentSarScopedWordBodies,
+    currentSarDigest,
+    session.email,
+    session.userSignature,
+    session.client,
+  ]);
+
+  const handleResetServiceAuditWorkflow = useCallback(async () => {
+    const email = (session.email || 'ohada.finance@gmail.com').trim().toLowerCase();
+    pushUndoSnapshot('Réinitialisation Workflow service audit & risques');
+    try {
+      const res = await fetch('/api/service-audit-workflow/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userEmail: email,
+          userSignature: session.userSignature,
+          clientName: session.client,
+        }),
+      });
+      if (!res.ok) {
+        flashStatus(
+          'Erreur lors de la réinitialisation de Workflow service audit & risques.'
+        );
+        return;
+      }
+      const data = await res.json();
+      const blankRoot = data.tree as WorkflowTreeNode;
+      const oldIds = currentSarRoot
+        ? collectSubtreeNodeIds(currentSarRoot)
+        : new Set<string>();
+
+      sarLastSavedDigestRef.current = JSON.stringify({
+        tree: blankRoot,
+        wordBodies: {},
+      });
+      sarHydratedEmailRef.current = email;
+
+      setWorkflowTrees((prev) =>
+        prev.map((t) => (t.id === ROOT_SERVICE_AUDIT_ID ? blankRoot : t))
+      );
+      if (oldIds.size > 0) {
+        setWordBodies((prev) => {
+          const next = { ...prev };
+          oldIds.forEach((id) => {
+            delete next[id];
+          });
+          return next;
+        });
+      }
+      setSarDocsByNature(data.docsByNature || {});
+      setWfExpandedIds((prev) => {
+        const next = new Set(prev);
+        next.add(ROOT_SERVICE_AUDIT_ID);
+        blankRoot.children?.forEach((ex) => next.add(ex.id));
+        return next;
+      });
+      syncServiceAuditDocsToClientSqlite(blankRoot, {}, session);
+      setSqliteRefreshNonce((n) => n + 1);
+      flashStatus(
+        'Workflow service audit & risques réinitialisé : structure vierge (exercices, 7 dossiers × 3 collections, 0 document).'
+      );
+    } catch {
+      flashStatus(
+        'Impossible de contacter SQLite pour réinitialiser Workflow service audit & risques.'
+      );
+    }
+  }, [currentSarRoot, pushUndoSnapshot, session, flashStatus]);
+
+  const handleSarShareSuccess = useCallback(
+    (result: {
+      share: ServiceAuditShareRecord;
+      recipientTree?: WorkflowTreeNode;
+      recipientWordBodies?: Record<string, string>;
+      collaboratorNodeId?: string;
+    }) => {
+      const currentEmail = (session.email || 'ohada.finance@gmail.com')
+        .trim()
+        .toLowerCase();
+      setSarOutgoingShares((prev) => [
+        result.share,
+        ...prev.filter((s) => s.id !== result.share.id),
+      ]);
+
+      if (
+        result.share.recipientEmail.toLowerCase() === currentEmail &&
+        result.recipientTree
+      ) {
+        const nextRoot = result.recipientTree;
+        const extraWb = result.recipientWordBodies || {};
+        const mergedWb = {
+          ...collectSarWordBodiesForSubtree(nextRoot, wordBodies),
+          ...extraWb,
+        };
+        sarLastSavedDigestRef.current = JSON.stringify({
+          tree: nextRoot,
+          wordBodies: mergedWb,
+        });
+        setWorkflowTrees((prev) =>
+          prev.map((t) => (t.id === ROOT_SERVICE_AUDIT_ID ? nextRoot : t))
+        );
+        if (Object.keys(extraWb).length > 0) {
+          setWordBodies((prev) => ({ ...prev, ...extraWb }));
+        }
+        setSarIncomingShares((prev) => [
+          result.share,
+          ...prev.filter((s) => s.id !== result.share.id),
+        ]);
+        if (result.collaboratorNodeId) {
+          const cid = result.collaboratorNodeId;
+          setWfExpandedIds((prev) => {
+            const next = new Set(prev);
+            const path = findNodePath([nextRoot], cid);
+            path?.forEach((p) => next.add(p.id));
+            next.add(cid);
+            return next;
+          });
+          setHighlightedNodeId(cid);
+        }
+        syncServiceAuditDocsToClientSqlite(nextRoot, mergedWb, session);
+        setSqliteRefreshNonce((n) => n + 1);
+      }
+
+      flashStatus(
+        `Section « ${result.share.dossierLabel} » partagée vers ${result.share.recipientEmail} sous [${result.share.collaboratorLabel}].`
+      );
+    },
+    [session, wordBodies, flashStatus]
   );
 
   const handleUndo = useCallback(() => {
@@ -524,9 +858,7 @@ export default function App() {
       const selected =
         checkedTopLevel.length > 0
           ? checkedTopLevel
-          : fallbackNodeId &&
-            fallbackNodeId !== 'root-workflow' &&
-            fallbackNodeId !== 'root-team-workflow'
+          : fallbackNodeId && !isWorkflowRootId(fallbackNodeId)
           ? [fallbackNodeId]
           : [];
       if (selected.length === 0) return;
@@ -855,9 +1187,7 @@ export default function App() {
       const targetIds =
         checkedTopLevel.length > 0
           ? new Set(checkedTopLevel)
-          : fallbackNodeId &&
-            fallbackNodeId !== 'root-workflow' &&
-            fallbackNodeId !== 'root-team-workflow'
+          : fallbackNodeId && !isWorkflowRootId(fallbackNodeId)
           ? new Set([fallbackNodeId])
           : new Set<string>();
       if (targetIds.size === 0) return;
@@ -875,14 +1205,12 @@ export default function App() {
   const handleDeleteNodes = useCallback(
     (fallbackNodeId?: string) => {
       const checkedNonRoot = Array.from(wfCheckedIds).filter(
-        (id) => id !== 'root-workflow' && id !== 'root-team-workflow'
+        (id) => !isWorkflowRootId(id)
       );
       const targetIds =
         checkedNonRoot.length > 0
           ? new Set(checkedNonRoot)
-          : fallbackNodeId &&
-            fallbackNodeId !== 'root-workflow' &&
-            fallbackNodeId !== 'root-team-workflow'
+          : fallbackNodeId && !isWorkflowRootId(fallbackNodeId)
           ? new Set([fallbackNodeId])
           : new Set<string>();
       if (targetIds.size === 0) return;
@@ -1032,9 +1360,7 @@ export default function App() {
       const targets =
         checkedTop.length > 0
           ? checkedTop
-          : fallbackNodeId &&
-            fallbackNodeId !== 'root-workflow' &&
-            fallbackNodeId !== 'root-team-workflow'
+          : fallbackNodeId && !isWorkflowRootId(fallbackNodeId)
           ? [fallbackNodeId]
           : [];
       if (targets.length === 0) return;
@@ -1131,14 +1457,12 @@ export default function App() {
   const handleToggleManagerReview = useCallback(
     (fallbackNodeId?: string) => {
       const checkedNonRoot = Array.from(wfCheckedIds).filter(
-        (id) => id !== 'root-workflow' && id !== 'root-team-workflow'
+        (id) => !isWorkflowRootId(id)
       );
       const idSet =
         checkedNonRoot.length > 0
           ? new Set(checkedNonRoot)
-          : fallbackNodeId &&
-            fallbackNodeId !== 'root-workflow' &&
-            fallbackNodeId !== 'root-team-workflow'
+          : fallbackNodeId && !isWorkflowRootId(fallbackNodeId)
           ? new Set([fallbackNodeId])
           : new Set<string>();
       if (idSet.size === 0) return;
@@ -1164,7 +1488,7 @@ export default function App() {
 
   const handleToggleSingleNodeManagerReview = useCallback(
     (nodeId: string) => {
-      if (!nodeId || nodeId === 'root-workflow' || nodeId === 'root-team-workflow') return;
+      if (!nodeId || isWorkflowRootId(nodeId)) return;
       if (isNodeLockedOrWithinLockedAncestor(workflowTrees, nodeId)) {
         flashStatus('Action bloquée : élément verrouillé par code PIN.');
         return;
@@ -1195,9 +1519,7 @@ export default function App() {
       const sources =
         checkedTop.length > 0
           ? checkedTop
-          : fallbackNodeId &&
-            fallbackNodeId !== 'root-workflow' &&
-            fallbackNodeId !== 'root-team-workflow'
+          : fallbackNodeId && !isWorkflowRootId(fallbackNodeId)
           ? [fallbackNodeId]
           : [];
       if (sources.length === 0) return;
@@ -1259,9 +1581,7 @@ export default function App() {
       const sources =
         checkedTop.length > 0
           ? checkedTop
-          : fallbackNodeId &&
-            fallbackNodeId !== 'root-workflow' &&
-            fallbackNodeId !== 'root-team-workflow'
+          : fallbackNodeId && !isWorkflowRootId(fallbackNodeId)
           ? [fallbackNodeId]
           : [];
       if (sources.length === 0) return;
@@ -1319,9 +1639,7 @@ export default function App() {
         const sources =
           checkedTop.length > 0
             ? checkedTop
-            : fallbackNodeId &&
-              fallbackNodeId !== 'root-workflow' &&
-              fallbackNodeId !== 'root-team-workflow'
+            : fallbackNodeId && !isWorkflowRootId(fallbackNodeId)
             ? [fallbackNodeId]
             : [];
         if (sources.length === 0) return;
@@ -1455,7 +1773,12 @@ export default function App() {
       const meta = WORKFLOW_SIDEBAR_ITEMS.find((i) => i.id === natureId);
       if (!meta) return;
       const rootId = resolveRootIdForTarget(workflowTrees, targetNodeId);
-      const scope = rootId === 'root-team-workflow' ? 'team' : 'user';
+      const scope =
+        rootId === ROOT_TEAM_WORKFLOW_ID
+          ? 'team'
+          : rootId === ROOT_SERVICE_AUDIT_ID
+          ? 'sar'
+          : 'user';
       const node = createFullNatureWorkflowNode(natureId, scope);
       const result = addWorkflowToExercice(workflowTrees, targetNodeId, node);
       pushUndoSnapshot(`Ajout workflow « ${meta.label} »`);
@@ -1476,14 +1799,12 @@ export default function App() {
   const handleSetNodesStatus = useCallback(
     (status: WorkflowNodeStatus, fallbackNodeId?: string) => {
       const checkedNonRoot = Array.from(wfCheckedIds).filter(
-        (id) => id !== 'root-workflow' && id !== 'root-team-workflow'
+        (id) => !isWorkflowRootId(id)
       );
       const idSet =
         checkedNonRoot.length > 0
           ? new Set(checkedNonRoot)
-          : fallbackNodeId &&
-            fallbackNodeId !== 'root-workflow' &&
-            fallbackNodeId !== 'root-team-workflow'
+          : fallbackNodeId && !isWorkflowRootId(fallbackNodeId)
           ? new Set([fallbackNodeId])
           : new Set<string>();
       if (idSet.size === 0) return;
@@ -1504,7 +1825,7 @@ export default function App() {
 
   const handleSetSingleNodeStatus = useCallback(
     (status: WorkflowNodeStatus, nodeId: string) => {
-      if (!nodeId || nodeId === 'root-workflow' || nodeId === 'root-team-workflow') return;
+      if (!nodeId || isWorkflowRootId(nodeId)) return;
       const idSet = new Set([nodeId]);
       if (hasLockedNodeInIds(workflowTrees, idSet)) {
         flashStatus('Action bloquée : un élément verrouillé nécessite son code PIN.');
@@ -2059,6 +2380,7 @@ export default function App() {
       teamApiKey: '',
       userWorkflowVisible: false,
       teamWorkflowVisible: false,
+      serviceAuditWorkflowVisible: true,
     }));
     setWfCheckedIds(new Set());
     setActivatedSourceIds([]);
@@ -2238,7 +2560,12 @@ export default function App() {
   );
 
   const buildRecoSnapshotList = useCallback(
-    (scopeRootId: 'root-workflow' | 'root-team-workflow' = 'root-workflow'): SharedRecoRowSnapshot[] => {
+    (
+      scopeRootId:
+        | 'root-workflow'
+        | 'root-team-workflow'
+        | 'root-service-audit-risques' = 'root-workflow'
+    ): SharedRecoRowSnapshot[] => {
       return extractRecoAnalyticsRows(workflowTrees, scopeRootId).map((r) => ({
         nodeId: r.node.id,
         label: r.node.label,
@@ -2334,7 +2661,12 @@ export default function App() {
   );
 
   const handleOpenShareForSuiviRecos = useCallback(
-    async (scopeRootId: 'root-workflow' | 'root-team-workflow' = 'root-workflow') => {
+    async (
+      scopeRootId:
+        | 'root-workflow'
+        | 'root-team-workflow'
+        | 'root-service-audit-risques' = 'root-workflow'
+    ) => {
       const snapshot = buildRecoSnapshotList(scopeRootId);
       const token = deterministicTokenForTarget(
         'suivi-recos',
@@ -2350,6 +2682,8 @@ export default function App() {
         subtitle:
           scopeRootId === 'root-team-workflow'
             ? 'Team Workflow · Auditeurs & Opérationnels'
+            : scopeRootId === 'root-service-audit-risques'
+            ? 'Workflow service audit & risques · Auditeurs & Opérationnels'
             : 'Workflow Personnel · Auditeurs & Opérationnels',
         ownerName: session.userSignature,
         ownerEmail: session.email,
@@ -2375,10 +2709,17 @@ export default function App() {
         return;
       }
       if (targetNode.natureId === 'suivi-recos') {
-        const isTeam = targetNode.id.startsWith('team-');
-        await handleOpenShareForSuiviRecos(
-          isTeam ? 'root-team-workflow' : 'root-workflow'
-        );
+        const rootNodeId = findNodePath(workflowTrees, targetNode.id)?.[0]?.id;
+        const resolvedScope:
+          | 'root-workflow'
+          | 'root-team-workflow'
+          | 'root-service-audit-risques' =
+          rootNodeId === ROOT_TEAM_WORKFLOW_ID || targetNode.id.startsWith('team-')
+            ? 'root-team-workflow'
+            : rootNodeId === ROOT_SERVICE_AUDIT_ID || targetNode.id.startsWith('sar-')
+            ? 'root-service-audit-risques'
+            : 'root-workflow';
+        await handleOpenShareForSuiviRecos(resolvedScope);
         return;
       }
 
@@ -2421,6 +2762,7 @@ export default function App() {
       setIsShareModalOpen(true);
     },
     [
+      workflowTrees,
       handleOpenShareForMissionStep,
       handleOpenShareForSuiviRecos,
       collectStepTablesForSubtree,
@@ -2763,188 +3105,247 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <TopBar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        isPanelOpen={isRightMenuOpen}
-        onTogglePanel={() => setIsRightMenuOpen((prev) => !prev)}
-      />
+      {!(isRightMenuOpen && workflowViewMode === 'fullscreen') && (
+        <TopBar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          isPanelOpen={isRightMenuOpen}
+          onTogglePanel={() => {
+            setIsRightMenuOpen((prev) => {
+              const next = !prev;
+              if (!next && typeof document !== 'undefined' && document.fullscreenElement) {
+                void document.exitFullscreen().catch(() => {});
+              }
+              return next;
+            });
+          }}
+        />
+      )}
 
       {activeTab === 'recos' ? (
         <main className="min-h-[calc(100vh-57px)] w-full">
           <RecosDashboard className="min-h-[calc(100vh-57px)]" />
         </main>
-      ) : (
-        <main className="mx-auto max-w-[1440px] px-6 py-6">
-        <div className="mb-6 flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-end">
-          <div className="max-w-2xl">
-            <p className="text-xs font-medium text-slate-500">
-              SaaS Audit &amp; Commissariat aux Comptes · nod n8n
-            </p>
-            <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-900">
-              Gestion des Workflows Documentaires &amp; Dossiers d&apos;Audit
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-5">
-            <div className="flex items-center gap-5 text-sm">
-              <div>
-                <div className="text-xs text-slate-500">Tables classées</div>
-                <div className="font-mono text-lg font-semibold text-slate-900 tabular-nums">
-                  {totalTables}
-                </div>
-              </div>
-              <div className="h-7 w-px bg-slate-200" aria-hidden="true" />
-              <div>
-                <div className="text-xs text-slate-500">Rubriques actives</div>
-                <div className="font-mono text-lg font-semibold text-slate-900 tabular-nums">
-                  {rubriquesCount}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={runDomScan}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Analyser DOM</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const targetNode =
-                    findNodeById(workflowTrees, 'user-2026-ex-audit') ?? workflowTrees[0];
-                  if (targetNode) {
-                    void handleOpenShareForWorkflowNode(targetNode);
-                  }
-                }}
-                title="Générer une URL de partage collaborative (équipe / opérationnels sans compte)"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Partager</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsRightMenuOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <PanelRightOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Ouvrir Workflows</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col items-start gap-6 lg:flex-row">
-          <LeftWorkflowSidebar
-            activeNatureId={activeNatureId}
-            activeSubMenuId={activeSubMenuId}
-            workflowThemeId={workflowThemeId}
-            onSelectWorkflowTheme={handleSelectWorkflowTheme}
-            onActivateWorkflowNature={handleActivateWorkflowNature}
-            onActivateWorkflowSubItem={handleActivateWorkflowSubItem}
+      ) : activeTab === 'workspace' ? (
+        <main className="relative w-full">
+          <EauditChatWorkspace
+            messages={messages}
+            onAppendTemplate={handleAppendTemplate}
+            onLoadDemoConversation={() => {
+              setMessages(INITIAL_AUDIT_MESSAGES);
+              setActiveTableId(null);
+            }}
+            onSendChatPrompt={handleSendChatPrompt}
+            onNewMission={() => {
+              setMessages([]);
+              setAttachedDoc(null);
+              setActiveTableId(null);
+            }}
+            onSelectHistoryMission={(historyMsgs) => {
+              setMessages(historyMsgs);
+              setActiveTableId(null);
+            }}
+            chatContainerRef={chatContainerRef}
+            attachedDoc={attachedDoc}
+            onClearAttachedDoc={() => setAttachedDoc(null)}
+            session={session}
+            totalTablesCount={totalTables}
+            workflowViewMode={workflowViewMode}
+            onOpenWorkflows={(openApi) => {
+              setIsRightMenuOpen(true);
+              if (openApi) {
+                setOpenApiPanelNonce((n) => n + 1);
+              }
+            }}
+            onOpenDomClassifier={() => setIsDomDrawerOpen(true)}
           />
 
-          <div className="min-w-0 flex-1 w-full">
-            {activeTab === 'workspace' && (
-              <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-                <div className="xl:col-span-7">
-                  <AuditChatWorkspace
-                    messages={messages}
-                    onAppendTemplate={handleAppendTemplate}
-                    onSendChatPrompt={handleSendChatPrompt}
-                    onResetMessages={() => {
-                      setMessages(INITIAL_AUDIT_MESSAGES);
-                      setActiveTableId(null);
-                    }}
-                    chatContainerRef={chatContainerRef}
-                    attachedDoc={attachedDoc}
-                    onClearAttachedDoc={() => setAttachedDoc(null)}
-                  />
+          {/* Tiroir DOM & Catalogue Workflows à la demande */}
+          {isDomDrawerOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Classification DOM et catalogue workflows"
+              className="fixed inset-0 z-40 flex justify-end bg-slate-950/35 backdrop-blur-[1px]"
+              onClick={() => setIsDomDrawerOpen(false)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="flex h-full w-full max-w-4xl flex-col bg-slate-50 shadow-2xl"
+              >
+                <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3.5">
+                  <div>
+                    <h2 className="font-display text-base font-semibold text-slate-900">
+                      Dossier de Mission (DOM) &amp; Catalogue Workflows
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      <span className="font-mono font-semibold text-blue-700 tabular-nums">
+                        {totalTables}
+                      </span>{' '}
+                      table(s) classée(s) ·{' '}
+                      <span className="font-mono font-semibold text-slate-800 tabular-nums">
+                        {rubriquesCount}
+                      </span>{' '}
+                      rubrique(s) active(s)
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={runDomScan}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Analyser DOM</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetNode =
+                          findNodeById(workflowTrees, 'user-2026-ex-audit') ??
+                          workflowTrees[0];
+                        if (targetNode) {
+                          void handleOpenShareForWorkflowNode(targetNode);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                    >
+                      <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Partager</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsDomDrawerOpen(false)}
+                      aria-label="Fermer le tiroir DOM"
+                      className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
 
-                <section
-                  id="accordeon-direct"
-                  aria-label="Indexation automatique des étapes de mission"
-                  className="flex h-[710px] flex-col rounded-xl border border-slate-200 bg-white xl:col-span-5"
-                >
-                  <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
-                    <div>
-                      <h2 className="font-display text-base font-semibold text-slate-900">
-                        Dossier de Mission (DOM)
-                      </h2>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        Classification en temps réel des tables du chat.
-                      </p>
+                <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5 lg:flex-row">
+                  <LeftWorkflowSidebar
+                    activeNatureId={activeNatureId}
+                    activeSubMenuId={activeSubMenuId}
+                    workflowThemeId={workflowThemeId}
+                    onSelectWorkflowTheme={handleSelectWorkflowTheme}
+                    onActivateWorkflowNature={(nat) => {
+                      setIsDomDrawerOpen(false);
+                      handleActivateWorkflowNature(nat);
+                    }}
+                    onActivateWorkflowSubItem={(nat, sub, suffix) => {
+                      setIsDomDrawerOpen(false);
+                      handleActivateWorkflowSubItem(nat, sub, suffix);
+                    }}
+                  />
+
+                  <section
+                    id="accordeon-direct"
+                    aria-label="Indexation automatique des étapes de mission"
+                    className="flex min-h-[520px] flex-1 flex-col rounded-xl border border-slate-200 bg-white"
+                  >
+                    <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3.5">
+                      <div>
+                        <h3 className="font-display text-sm font-semibold text-slate-900">
+                          Dossier de Mission (DOM)
+                        </h3>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          Classification en temps réel des tables du chat.
+                        </p>
+                      </div>
+                      <span className="font-mono text-xs font-semibold text-blue-700 tabular-nums">
+                        {totalTables} classées
+                      </span>
                     </div>
-                    <span className="font-mono text-xs font-semibold text-blue-700 tabular-nums">
-                      {totalTables} classées
-                    </span>
-                  </div>
-
-                  <div className="flex-1 overflow-hidden p-4">
-                    <DossierTreeAccordion
-                      nodes={STRUCTURE_DOSSIER}
-                      expandedIds={missionExpandedIds}
-                      onToggleNode={handleToggleMissionNode}
-                      onExpandBranch={(node) => {
-                        const ids = collectSubtreeDossierExpandableIds(node, classifiedByRubrique);
-                        setMissionExpandedIds((prev) => {
-                          const next = new Set(prev);
-                          ids.forEach((id) => next.add(id));
-                          return next;
-                        });
-                      }}
-                      onCollapseBranch={(node) => {
-                        const ids = collectSubtreeDossierExpandableIds(node, classifiedByRubrique);
-                        setMissionExpandedIds((prev) => {
-                          const next = new Set(prev);
-                          ids.forEach((id) => next.delete(id));
-                          return next;
-                        });
-                      }}
-                      onExpandAll={() =>
-                        setMissionExpandedIds(collectAllExpandableIds(STRUCTURE_DOSSIER))
-                      }
-                      onCollapseAll={() => setMissionExpandedIds(new Set())}
-                      accordionMode={accordionMode}
-                      onChangeAccordionMode={setAccordionMode}
-                      classifiedByRubrique={classifiedByRubrique}
-                      onNavigateToTable={handleNavigateToTable}
-                      activeTableId={activeTableId}
-                      checkedIds={missionCheckedIds}
-                      onToggleCheckNode={(node: DossierTreeNode) =>
-                        setMissionCheckedIds((prev) =>
-                          toggleNodeChecked(node, prev, classifiedByRubrique)
-                        )
-                      }
-                      onToggleCheckItem={(itemId: string) =>
-                        setMissionCheckedIds((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(itemId)) next.delete(itemId);
-                          else next.add(itemId);
-                          return next;
-                        })
-                      }
-                      onSelectAll={() => {
-                        const next = new Set<string>(collectAllNodeIds(STRUCTURE_DOSSIER));
-                        classifiedByRubrique.forEach((items) =>
-                          items.forEach((it) => next.add(it.id))
-                        );
-                        setMissionCheckedIds(next);
-                      }}
-                      onClearSelection={() => setMissionCheckedIds(new Set())}
-                    />
-                  </div>
-                </section>
+                    <div className="flex-1 overflow-hidden p-4">
+                      <DossierTreeAccordion
+                        nodes={STRUCTURE_DOSSIER}
+                        expandedIds={missionExpandedIds}
+                        onToggleNode={handleToggleMissionNode}
+                        onExpandBranch={(node) => {
+                          const ids = collectSubtreeDossierExpandableIds(
+                            node,
+                            classifiedByRubrique
+                          );
+                          setMissionExpandedIds((prev) => {
+                            const next = new Set(prev);
+                            ids.forEach((id) => next.add(id));
+                            return next;
+                          });
+                        }}
+                        onCollapseBranch={(node) => {
+                          const ids = collectSubtreeDossierExpandableIds(
+                            node,
+                            classifiedByRubrique
+                          );
+                          setMissionExpandedIds((prev) => {
+                            const next = new Set(prev);
+                            ids.forEach((id) => next.delete(id));
+                            return next;
+                          });
+                        }}
+                        onExpandAll={() =>
+                          setMissionExpandedIds(
+                            collectAllExpandableIds(STRUCTURE_DOSSIER)
+                          )
+                        }
+                        onCollapseAll={() => setMissionExpandedIds(new Set())}
+                        accordionMode={accordionMode}
+                        onChangeAccordionMode={setAccordionMode}
+                        classifiedByRubrique={classifiedByRubrique}
+                        onNavigateToTable={(item) => {
+                          setIsDomDrawerOpen(false);
+                          handleNavigateToTable(item);
+                        }}
+                        activeTableId={activeTableId}
+                        checkedIds={missionCheckedIds}
+                        onToggleCheckNode={(node: DossierTreeNode) =>
+                          setMissionCheckedIds((prev) =>
+                            toggleNodeChecked(node, prev, classifiedByRubrique)
+                          )
+                        }
+                        onToggleCheckItem={(itemId: string) =>
+                          setMissionCheckedIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(itemId)) next.delete(itemId);
+                            else next.add(itemId);
+                            return next;
+                          })
+                        }
+                        onSelectAll={() => {
+                          const next = new Set<string>(
+                            collectAllNodeIds(STRUCTURE_DOSSIER)
+                          );
+                          classifiedByRubrique.forEach((items) =>
+                            items.forEach((it) => next.add(it.id))
+                          );
+                          setMissionCheckedIds(next);
+                        }}
+                        onClearSelection={() => setMissionCheckedIds(new Set())}
+                      />
+                    </div>
+                  </section>
+                </div>
               </div>
-            )}
+            </div>
+          )}
+        </main>
+      ) : (
+        <main className="mx-auto max-w-[1440px] px-6 py-6">
+          <div className="flex flex-col items-start gap-6 lg:flex-row">
+            <LeftWorkflowSidebar
+              activeNatureId={activeNatureId}
+              activeSubMenuId={activeSubMenuId}
+              workflowThemeId={workflowThemeId}
+              onSelectWorkflowTheme={handleSelectWorkflowTheme}
+              onActivateWorkflowNature={handleActivateWorkflowNature}
+              onActivateWorkflowSubItem={handleActivateWorkflowSubItem}
+            />
 
-            {activeTab === 'suivi-recos-analytics' && (
+            <div className="min-w-0 flex-1 w-full">
+              {activeTab === 'suivi-recos-analytics' && (
               <SuiviRecosAnalyticsDashboard
                 trees={workflowTrees}
                 onToggleManagerReview={handleToggleSingleNodeManagerReview}
@@ -2994,15 +3395,23 @@ export default function App() {
               <PostgresDriveSchemaView trees={workflowTrees} session={session} />
             )}
 
-            {activeTab === 'script' && <DeployScriptView />}
+              {activeTab === 'script' && <DeployScriptView />}
+            </div>
           </div>
-        </div>
         </main>
       )}
 
       <RightSlidingMenu
         isOpen={isRightMenuOpen}
-        onClose={() => setIsRightMenuOpen(false)}
+        onClose={() => {
+          setIsRightMenuOpen(false);
+          if (typeof document !== 'undefined' && document.fullscreenElement) {
+            void document.exitFullscreen().catch(() => {});
+          }
+        }}
+        viewMode={workflowViewMode}
+        onChangeViewMode={handleChangeWorkflowViewMode}
+        openApiPanelNonce={openApiPanelNonce}
         trees={workflowTrees}
         expandedIds={wfExpandedIds}
         onToggleExpand={handleToggleWfExpand}
@@ -3152,6 +3561,11 @@ export default function App() {
         }}
         workflowThemeId={workflowThemeId}
         onSelectWorkflowTheme={handleSelectWorkflowTheme}
+        onResetServiceAuditWorkflow={() => void handleResetServiceAuditWorkflow()}
+        onOpenShareServiceAuditModal={(node) => {
+          setSarShareTargetNode(node ?? null);
+          setIsSarShareModalOpen(true);
+        }}
       />
 
       <ShareCollabModal
@@ -3164,6 +3578,24 @@ export default function App() {
         }}
         onValidatePhases={handleValidateSharePhases}
         onPreviewGuest={(token) => setGuestShareToken(token)}
+      />
+
+      <ServiceAuditShareModal
+        isOpen={isSarShareModalOpen}
+        onClose={() => setIsSarShareModalOpen(false)}
+        sarRoot={currentSarRoot}
+        initialTargetNode={sarShareTargetNode}
+        wordBodies={wordBodies}
+        session={session}
+        knownUsers={sarKnownUsers}
+        incomingShares={sarIncomingShares}
+        outgoingShares={sarOutgoingShares}
+        docsByNature={sarDocsByNature}
+        onShareSuccess={handleSarShareSuccess}
+        onOpenUrlShare={(node) => {
+          setIsSarShareModalOpen(false);
+          void handleOpenShareForWorkflowNode(node);
+        }}
       />
     </div>
   );

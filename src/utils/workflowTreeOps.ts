@@ -10,6 +10,21 @@ import {
   WorkflowTreeNode,
 } from '../types/workflow';
 
+export const ROOT_WORKFLOW_ID = 'root-workflow';
+export const ROOT_TEAM_WORKFLOW_ID = 'root-team-workflow';
+export const ROOT_SERVICE_AUDIT_ID = 'root-service-audit-risques';
+
+export const WORKFLOW_ROOT_IDS = [
+  ROOT_WORKFLOW_ID,
+  ROOT_TEAM_WORKFLOW_ID,
+  ROOT_SERVICE_AUDIT_ID,
+] as const;
+
+export function isWorkflowRootId(id?: string | null): boolean {
+  if (!id) return false;
+  return (WORKFLOW_ROOT_IDS as readonly string[]).includes(id);
+}
+
 export function findNodeById(
   nodes: WorkflowTreeNode[],
   targetId: string
@@ -1100,6 +1115,7 @@ export function buildPostgresRowsFromTrees(
       const sigNode = currentPath.find((n) => n.nodeType === 'signature');
 
       const isTeam = rootNode?.id === 'root-team-workflow';
+      const isServiceAudit = rootNode?.id === 'root-service-audit-risques';
       rows.push({
         no: rowNo++,
         client: session.client,
@@ -1108,9 +1124,17 @@ export function buildPostgresRowsFromTrees(
         activite: activiteNode?.label || 'Audit & Contrôle',
         section: sectionNode?.label || 'Général',
         sous_section: subSectionNode?.label || (sigNode ? `[${sigNode.label}]` : 'Standard'),
-        sous_categorie: isTeam ? 'Team Workflow' : 'Workflow',
+        sous_categorie: isServiceAudit
+          ? 'Service Audit & Risques'
+          : isTeam
+          ? 'Team Workflow'
+          : 'Workflow',
         nom_document: node.label,
-        nature: isTeam ? 'Partagé Équipe' : 'Personnel',
+        nature: isServiceAudit
+          ? 'Database Service Audit'
+          : isTeam
+          ? 'Partagé Équipe'
+          : 'Personnel',
         id_google_drive: node.driveId || `1drv_${node.id.slice(0, 10)}`,
         owner: node.owner || sigNode?.label || session.userSignature,
         user_api_key_token: isTeam ? session.teamApiKey : session.userApiKey,

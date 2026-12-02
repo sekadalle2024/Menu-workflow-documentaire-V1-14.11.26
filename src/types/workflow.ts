@@ -258,6 +258,7 @@ export interface ClientSessionConfig {
   teamApiKey: string;
   userWorkflowVisible: boolean;
   teamWorkflowVisible: boolean;
+  serviceAuditWorkflowVisible?: boolean;
 }
 
 export interface PostgresDocumentRow {
@@ -276,3 +277,6 @@ export interface PostgresDocumentRow {
   user_api_key_token: string;
   owner_email: string;
 }
+
+export type WorkflowViewMode = 'standard' | 'fullscreen' | 'transposable';
+

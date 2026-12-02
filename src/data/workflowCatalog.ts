@@ -42,7 +42,28 @@ export const INITIAL_CLIENT_SESSION: ClientSessionConfig = {
   teamApiKey: 'team_live_ba_umoa_38c1e9',
   userWorkflowVisible: true,
   teamWorkflowVisible: true,
+  serviceAuditWorkflowVisible: true,
 };
+
+import {
+  buildBlankServiceAuditWorkflowRoot,
+  SERVICE_AUDIT_DOSSIERS_SPEC,
+  SERVICE_AUDIT_EXERCICE_YEARS,
+  type ServiceAuditDossierSpec,
+} from '../utils/serviceAuditWorkflowOps';
+
+export {
+  SERVICE_AUDIT_DOSSIERS_SPEC,
+  SERVICE_AUDIT_EXERCICE_YEARS,
+  type ServiceAuditDossierSpec,
+};
+
+export function createInitialServiceAuditWorkflowRoot(
+  ownerSignature = INITIAL_CLIENT_SESSION.userSignature,
+  ownerEmail = INITIAL_CLIENT_SESSION.email
+): WorkflowTreeNode {
+  return buildBlankServiceAuditWorkflowRoot(ownerSignature, ownerEmail);
+}
 
 export const WORKFLOW_SIDEBAR_ITEMS: WorkflowCategoryMeta[] = [
   {
@@ -717,15 +738,17 @@ export function createInitialWorkflowTrees(): WorkflowTreeNode[] {
       nodeType: 'root',
       children: buildExerciceFirstTrees('team'),
     },
+    createInitialServiceAuditWorkflowRoot(),
   ];
   return attachStarterTodoTasks(base);
 }
 
 export function createFullNatureWorkflowNode(
   natureId: WorkflowNatureId,
-  scope: 'user' | 'team'
+  scope: 'user' | 'team' | 'sar'
 ): WorkflowTreeNode {
-  const exercices = buildExerciceFirstTrees(scope);
+  const treePrefix: 'user' | 'team' = scope === 'team' ? 'team' : 'user';
+  const exercices = buildExerciceFirstTrees(treePrefix);
   const allNatures: WorkflowTreeNode[] = [];
   exercices.forEach((ex) => {
     ex.children?.forEach((wf) => {

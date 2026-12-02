@@ -209,7 +209,7 @@ function mapAuditorDisplay(email: string, fallbackAssignee?: string): string {
 
 export function extractRecoAnalyticsRows(
   trees: WorkflowTreeNode[],
-  scopeRootId: 'root-workflow' | 'root-team-workflow'
+  scopeRootId: 'root-workflow' | 'root-team-workflow' | 'root-service-audit-risques'
 ): RecoAnalyticsItem[] {
   const root = trees.find((t) => t.id === scopeRootId) ?? trees[0];
   if (!root) return [];
@@ -307,7 +307,9 @@ interface SuiviRecosAnalyticsDashboardProps {
     recoNodeId: string,
     patch: Partial<RecoSourceMetadata>
   ) => void;
-  onShareSuiviRecos?: (scopeRootId: 'root-workflow' | 'root-team-workflow') => void;
+  onShareSuiviRecos?: (
+    scopeRootId: 'root-workflow' | 'root-team-workflow' | 'root-service-audit-risques'
+  ) => void;
 }
 
 type SortKey = 'no' | 'risk' | 'statut' | 'delai' | 'docs' | 'mission';
@@ -358,9 +360,9 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
   const [focusVisual, setFocusVisual] = useState<FocusVisualId>(null);
 
   // Slicers & Cross-Filters
-  const [scopeRootId, setScopeRootId] = useState<'root-workflow' | 'root-team-workflow'>(
-    'root-workflow'
-  );
+  const [scopeRootId, setScopeRootId] = useState<
+    'root-workflow' | 'root-team-workflow' | 'root-service-audit-risques'
+  >('root-workflow');
   const [exerciceFilter, setExerciceFilter] = useState<'all' | '2025' | '2024'>('2025');
   const [directionFilter, setDirectionFilter] = useState<string>('all');
   const [missionFilter, setMissionFilter] = useState<string>('all');
@@ -1092,7 +1094,12 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
   const handleExportJson = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
-      scope: scopeRootId === 'root-workflow' ? 'Workflow' : 'Team Workflow',
+      scope:
+        scopeRootId === 'root-workflow'
+          ? 'Workflow'
+          : scopeRootId === 'root-team-workflow'
+          ? 'Team Workflow'
+          : 'Workflow service audit & risques',
       exerciceFilter,
       summary: kpis,
       recommendations: sortedRows.map((r) => ({
@@ -2224,6 +2231,17 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
               }`}
             >
               Team Workflow
+            </button>
+            <button
+              type="button"
+              onClick={() => setScopeRootId('root-service-audit-risques')}
+              className={`px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                scopeRootId === 'root-service-audit-risques'
+                  ? 'bg-white text-[#252423] shadow-2xs border-b-2 border-[#F2C811]'
+                  : 'text-[#605E5C] hover:text-[#252423]'
+              }`}
+            >
+              Service audit &amp; risques
             </button>
           </div>
         </div>

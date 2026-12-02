@@ -7,7 +7,12 @@ import { parseDocFileToMissionTables } from './server/docMissionStepParser';
 import { parseDocReportFileToMissionStep } from './server/docReportMissionStepParser';
 import { parseExcelFileToMissionTables } from './server/excelMissionStepParser';
 import {
+  createServiceAuditShareAndMerge,
+  getServiceAuditWorkflowForUser,
   listPersistedStepTablesFromServerSqlite,
+  listServiceAuditSharesForUser,
+  resetServiceAuditWorkflowForUser,
+  saveServiceAuditWorkflowForUser,
   saveStepTablesToServerSqlite,
 } from './server/sqliteMissionStore';
 import type { ParsedBaseTable } from './src/data/missionStepsFormatData';
@@ -152,6 +157,164 @@ async function startServer() {
     } catch (err) {
       console.error('[sqlite] Failed to save mission step:', err);
       res.status(500).json({ error: 'Erreur sauvegarde base SQLite aionui.db' });
+    }
+  });
+
+  app.get('/api/service-audit-workflow', (req: Request, res: Response) => {
+    const userEmail =
+      typeof req.query.userEmail === 'string' && req.query.userEmail.trim()
+        ? req.query.userEmail.trim()
+        : 'ohada.finance@gmail.com';
+    const userSignature =
+      typeof req.query.userSignature === 'string' ? req.query.userSignature.trim() : undefined;
+    const clientName =
+      typeof req.query.clientName === 'string' ? req.query.clientName.trim() : undefined;
+    try {
+      const snapshot = getServiceAuditWorkflowForUser({
+        userEmail,
+        userSignature,
+        clientName,
+      });
+      res.json(snapshot);
+    } catch (err) {
+      console.error('[sqlite] Failed to load service audit workflow:', err);
+      res.status(500).json({
+        error: 'Erreur lecture SQLite pour Workflow service audit & risques.',
+      });
+    }
+  });
+
+  app.put('/api/service-audit-workflow', (req: Request, res: Response) => {
+    const body = req.body as {
+      userEmail?: string;
+      userSignature?: string;
+      clientName?: string;
+      tree?: Record<string, unknown>;
+      wordBodies?: Record<string, string>;
+      action?: string;
+    };
+    if (
+      !body ||
+      typeof body.userEmail !== 'string' ||
+      !body.userEmail.trim() ||
+      !body.tree ||
+      typeof body.tree !== 'object'
+    ) {
+      res.status(400).json({
+        error: 'userEmail et arborescence Workflow service audit & risques requis.',
+      });
+      return;
+    }
+    try {
+      const snapshot = saveServiceAuditWorkflowForUser({
+        userEmail: body.userEmail,
+        userSignature: body.userSignature,
+        clientName: body.clientName,
+        tree: body.tree as unknown as import('./src/types/workflow').WorkflowTreeNode,
+        wordBodies: body.wordBodies,
+        action: body.action,
+      });
+      res.json(snapshot);
+    } catch (err) {
+      console.error('[sqlite] Failed to save service audit workflow:', err);
+      res.status(500).json({
+        error: 'Erreur sauvegarde SQLite pour Workflow service audit & risques.',
+      });
+    }
+  });
+
+  app.post('/api/service-audit-workflow/reset', (req: Request, res: Response) => {
+    const body = req.body as {
+      userEmail?: string;
+      userSignature?: string;
+      clientName?: string;
+    };
+    const userEmail =
+      typeof body?.userEmail === 'string' && body.userEmail.trim()
+        ? body.userEmail.trim()
+        : 'ohada.finance@gmail.com';
+    try {
+      const snapshot = resetServiceAuditWorkflowForUser({
+        userEmail,
+        userSignature: body?.userSignature,
+        clientName: body?.clientName,
+      });
+      res.json(snapshot);
+    } catch (err) {
+      console.error('[sqlite] Failed to reset service audit workflow:', err);
+      res.status(500).json({
+        error: 'Erreur lors de la réinitialisation SQLite de Workflow service audit & risques.',
+      });
+    }
+  });
+
+  app.get('/api/service-audit-workflow/shares', (req: Request, res: Response) => {
+    const userEmail =
+      typeof req.query.userEmail === 'string' && req.query.userEmail.trim()
+        ? req.query.userEmail.trim()
+        : 'ohada.finance@gmail.com';
+    try {
+      const shares = listServiceAuditSharesForUser(userEmail);
+      res.json(shares);
+    } catch (err) {
+      console.error('[sqlite] Failed to list service audit shares:', err);
+      res.status(500).json({ error: 'Erreur lecture des partages Service Audit.' });
+    }
+  });
+
+  app.post('/api/service-audit-workflow/share', (req: Request, res: Response) => {
+    const body = req.body as {
+      senderEmail?: string;
+      senderName?: string;
+      senderSignature?: string;
+      recipientEmail?: string;
+      exerciceLabel?: string;
+      dossierLabel?: string;
+      natureId?: import('./src/types/workflow').WorkflowNatureId;
+      collaboratorLabel?: string;
+      sharedNodes?: unknown[];
+      wordBodies?: Record<string, string>;
+      clientName?: string;
+    };
+
+    if (
+      !body ||
+      typeof body.senderEmail !== 'string' ||
+      !body.senderEmail.trim() ||
+      typeof body.recipientEmail !== 'string' ||
+      !body.recipientEmail.trim() ||
+      !body.exerciceLabel ||
+      !body.dossierLabel ||
+      !Array.isArray(body.sharedNodes) ||
+      body.sharedNodes.length === 0
+    ) {
+      res.status(400).json({
+        error:
+          'Paramètres incomplets : destinataire, exercice, dossier et au moins une collection ou document requis.',
+      });
+      return;
+    }
+
+    try {
+      const result = createServiceAuditShareAndMerge({
+        senderEmail: body.senderEmail,
+        senderName: body.senderName,
+        senderSignature: body.senderSignature,
+        recipientEmail: body.recipientEmail,
+        exerciceLabel: body.exerciceLabel,
+        dossierLabel: body.dossierLabel,
+        natureId: body.natureId || 'doc-mission',
+        collaboratorLabel: body.collaboratorLabel,
+        sharedNodes: body.sharedNodes as unknown as import('./src/types/workflow').WorkflowTreeNode[],
+        wordBodies: body.wordBodies,
+        clientName: body.clientName,
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      console.error('[sqlite] Failed to share service audit workflow section:', err);
+      res.status(500).json({
+        error: 'Erreur lors du partage SQLite de Workflow service audit & risques.',
+      });
     }
   });
 

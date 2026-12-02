@@ -344,6 +344,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
       teamApiKey: '',
       userWorkflowVisible: true,
       teamWorkflowVisible: true,
+      serviceAuditWorkflowVisible: true,
     }),
     [room?.ownerEmail, room?.clientName, room?.ownerSignature]
   );

@@ -36,7 +36,9 @@ export const PostgresDriveSchemaView: React.FC<PostgresDriveSchemaViewProps> = (
   const [sqliteVersionTick, setSqliteVersionTick] = useState(0);
 
   const [filterText, setFilterText] = useState('');
-  const [scopeFilter, setScopeFilter] = useState<'all' | 'Workflow' | 'Team Workflow'>('all');
+  const [scopeFilter, setScopeFilter] = useState<
+    'all' | 'Workflow' | 'Team Workflow' | 'Service Audit & Risques'
+  >('all');
 
   const sqliteDb = useMemo(() => {
     void sqliteVersionTick;
@@ -513,7 +515,7 @@ export const PostgresDriveSchemaView: React.FC<PostgresDriveSchemaViewProps> = (
 
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex items-center rounded-lg bg-slate-100 p-1">
-                {(['all', 'Workflow', 'Team Workflow'] as const).map((opt) => (
+                {(['all', 'Workflow', 'Team Workflow', 'Service Audit & Risques'] as const).map((opt) => (
                   <button
                     key={opt}
                     type="button"

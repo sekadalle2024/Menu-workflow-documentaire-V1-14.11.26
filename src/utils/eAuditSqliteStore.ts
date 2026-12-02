@@ -1477,3 +1477,136 @@ export function exportEAuditSqliteSqlDump(db: EAuditSqliteDatabase): string {
 
   return lines.join('\n');
 }
+
+export function syncServiceAuditDocsToClientSqlite(
+  sarRoot: WorkflowTreeNode | undefined,
+  wordBodies: Record<string, string>,
+  session?: ClientSessionConfig
+): void {
+  if (!sarRoot || typeof window === 'undefined') return;
+  const db = loadEAuditSqliteDb(session);
+  const now = Date.now();
+  const userEmail = (session?.email || 'ohada.finance@gmail.com').trim().toLowerCase();
+  const ownerUserId =
+    db.users.find((u) => (u.email || '').toLowerCase() === userEmail)?.id || 'user_admin_oha';
+
+  const indexed: Array<{
+    documentId: string;
+    title: string;
+    natureId: string;
+    exerciceLabel: string;
+    dossierLabel: string;
+    collectionLabel: string;
+    collaboratorLabel: string | null;
+    driveId: string;
+    sourceDocFormat: string;
+    wordBody: string;
+  }> = [];
+
+  const walk = (
+    node: WorkflowTreeNode,
+    ctx: {
+      exerciceLabel: string;
+      dossierLabel: string;
+      natureId: string;
+      collectionLabel: string;
+      collaboratorLabel: string | null;
+    }
+  ) => {
+    const nextCtx = { ...ctx };
+    if (node.nodeType === 'exercice') nextCtx.exerciceLabel = node.label;
+    else if (node.nodeType === 'nature') {
+      nextCtx.dossierLabel = node.label;
+      if (node.natureId) nextCtx.natureId = node.natureId;
+    } else if (node.nodeType === 'signature') nextCtx.collaboratorLabel = node.label;
+    else if (node.nodeType === 'collection') {
+      nextCtx.collectionLabel = node.label;
+      if (node.natureId) nextCtx.natureId = node.natureId;
+    } else if (node.natureId) nextCtx.natureId = node.natureId;
+
+    if (node.nodeType === 'document') {
+      indexed.push({
+        documentId: node.id,
+        title: node.label,
+        natureId: node.natureId || nextCtx.natureId || 'doc-mission',
+        exerciceLabel: nextCtx.exerciceLabel,
+        dossierLabel: nextCtx.dossierLabel,
+        collectionLabel: nextCtx.collectionLabel,
+        collaboratorLabel: nextCtx.collaboratorLabel,
+        driveId: node.driveId || `1drv_${node.id.slice(0, 10)}`,
+        sourceDocFormat: node.sourceDocFormat || 'docx',
+        wordBody: wordBodies[node.id] || '',
+      });
+    }
+    node.children?.forEach((c) => walk(c, nextCtx));
+  };
+
+  walk(sarRoot, {
+    exerciceLabel: 'Exercice 2025',
+    dossierLabel: 'Dossier Documents',
+    natureId: 'doc-mission',
+    collectionLabel: 'Collection 1',
+    collaboratorLabel: null,
+  });
+
+  // Remove old Service Audit synced messages so deleted/reset docs disappear cleanly
+  db.messages = db.messages.filter((m) => !m.conversation_id.startsWith('conv_sar_'));
+
+  const naturesSeen = new Set<string>();
+  for (const doc of indexed) {
+    const convId = `conv_sar_${doc.natureId}`;
+    naturesSeen.add(doc.natureId);
+    if (!db.conversations.some((c) => c.id === convId)) {
+      db.conversations.push({
+        id: convId,
+        user_id: ownerUserId,
+        name: `Service Audit & Risques — ${doc.dossierLabel} (${doc.natureId})`,
+        type: 'n8n',
+        extra: JSON.stringify({
+          scope: 'root-service-audit-risques',
+          natureId: doc.natureId,
+          userEmail,
+          client: session?.client || 'Banque Atlantique UMOA',
+        }),
+        model: null,
+        status: 'finished',
+        source: 'aionui',
+        channel_chat_id: `sar:${userEmail}:${doc.natureId}`,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+    const payload: SqliteMessageContentPayload = {
+      content:
+        `### ${doc.title}\n\n` +
+        `| Attribut | Valeur |\n| --- | --- |\n` +
+        `| Exercice | ${doc.exerciceLabel} |\n` +
+        `| Dossier | ${doc.dossierLabel} |\n` +
+        `| Nature | ${doc.natureId} |\n` +
+        `| Collection | ${doc.collectionLabel} |\n` +
+        (doc.collaboratorLabel ? `| Collaborateur | [${doc.collaboratorLabel}] |\n` : '') +
+        `| Utilisateur | ${userEmail} |\n` +
+        (doc.wordBody ? `\n${doc.wordBody.slice(0, 1200)}` : ''),
+      type: 'text',
+      n8nData: {
+        workflowId: convId,
+        executionId: `exec_sar_${now}`,
+        nodeId: doc.documentId,
+        reference: doc.driveId,
+      },
+    };
+    db.messages.push({
+      id: `msg_sar_${doc.documentId}`,
+      conversation_id: convId,
+      msg_id: `msg_sar_${doc.documentId}`,
+      type: 'text',
+      content: JSON.stringify(payload),
+      position: 'left',
+      status: 'finish',
+      created_at: now,
+    });
+  }
+
+  saveEAuditSqliteDb(db);
+}
+
