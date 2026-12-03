@@ -473,9 +473,12 @@ export function getStepTablesFromSqlite(
   const candidateIds = [
     node.sqliteMessageId,
     `msg_${node.id.replace(/^(user|team)-/, '')}`,
+    `msg_${node.id}`,
+    `msg_sar_${node.id}`,
   ].filter(Boolean) as string[];
 
-  const allowStepKeyFallback = node.sqliteHasData !== false;
+  const allowStepKeyFallback =
+    node.sqliteHasData !== false && payload.formatType !== 4;
   const found =
     db.messages.find((m) => candidateIds.includes(m.id)) ||
     (allowStepKeyFallback
@@ -516,10 +519,42 @@ export function getStepTablesFromSqlite(
     }
   }
 
+  const fallbackTables: ParsedBaseTable[] =
+    payload.baseTables.length > 0
+      ? payload.baseTables
+      : [
+          {
+            id: `${node.id}-src-meta`,
+            title: 'table 1 · Identification du document',
+            headers: ['Rubrique', 'Description'],
+            rows: [
+              ['Document', node.label],
+              ['Format', `.${payload.sourceDocFormat || 'docx'}`],
+              ['Référence Drive', node.driveId || node.id],
+              ['Client', clientName],
+              ['Propriétaire / Signature', node.owner || node.signature || 'OHA'],
+              ['Statut', node.status || 'validated'],
+            ],
+          },
+          {
+            id: `${node.id}-src-data`,
+            title: 'table 2 · Données & Observations',
+            headers: ['no', 'Rubrique', 'Contenu / Valeur', 'Statut'],
+            rows: [
+              [
+                '1',
+                'Synthèse documentaire',
+                payload.sourceSummary || `Contenu du document « ${node.label} »`,
+                'Actif',
+              ],
+            ],
+          },
+        ];
+
   return {
     conversationId: node.sqliteConversationId || 'conv_tres_2026_mission',
     messageRow: found,
-    tables: normalizeWorkflowBaseTables(payload.baseTables),
+    tables: normalizeWorkflowBaseTables(fallbackTables),
   };
 }
 
@@ -532,6 +567,7 @@ export function getStepDocumentFromSqlite(
     node.sqliteMessageId,
     `msg_${node.id.replace(/^(user|team)-/, '')}`,
     `msg_${node.id}`,
+    `msg_sar_${node.id}`,
   ].filter(Boolean) as string[];
 
   const found = db.messages.find((m) => candidateIds.includes(m.id)) || null;

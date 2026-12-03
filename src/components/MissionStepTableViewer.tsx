@@ -102,6 +102,9 @@ interface MissionStepTableViewerProps {
   refreshKey?: number;
   flushTop?: boolean;
   compactHeader?: boolean;
+  embeddedInChat?: boolean;
+  wordBodyText?: string;
+  requestedViewMode?: { mode: 'tables' | 'document'; nonce: number };
   initialViewMode?: 'tables' | 'document';
   initialN8nDesignMode?: N8nDesignModelingMode | null;
   n8nDesignNonce?: number;
@@ -125,6 +128,9 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   refreshKey = 0,
   flushTop = false,
   compactHeader = false,
+  embeddedInChat = false,
+  wordBodyText,
+  requestedViewMode,
   initialViewMode,
   initialN8nDesignMode = null,
   n8nDesignNonce = 0,
@@ -216,6 +222,12 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   }, [initialViewMode]);
 
   useEffect(() => {
+    if (requestedViewMode) {
+      setViewMode(requestedViewMode.mode);
+    }
+  }, [requestedViewMode]);
+
+  useEffect(() => {
     if (initialN8nDesignMode) {
       setActiveN8nDesignMode(initialN8nDesignMode);
       setOpenN8nDesignPanel(true);
@@ -288,7 +300,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
       const savedDoc = getStepDocumentFromSqlite(db, node);
       const nextDoc = savedDoc
         ? syncDocumentWithTables(savedDoc, normalizedExternal)
-        : buildDefaultMissionStepReportDocument(node, normalizedExternal, session.client);
+        : buildDefaultMissionStepReportDocument(node, normalizedExternal, session.client, wordBodyText);
       if (
         !isNodeChanged &&
         JSON.stringify(normalizedExternal) === JSON.stringify(tablesRef.current)
@@ -319,7 +331,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     const savedDoc = getStepDocumentFromSqlite(db, node);
     const nextDoc = savedDoc
       ? syncDocumentWithTables(savedDoc, normalizedLoaded)
-      : buildDefaultMissionStepReportDocument(node, normalizedLoaded, session.client);
+      : buildDefaultMissionStepReportDocument(node, normalizedLoaded, session.client, wordBodyText);
 
     if (
       !isNodeChanged &&
@@ -341,7 +353,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         setViewMode('tables');
       }
     }
-  }, [node, session.client, refreshKey, externalTables, initialViewMode]);
+  }, [node, session.client, refreshKey, externalTables, initialViewMode, wordBodyText]);
 
   useEffect(() => {
     if (!rowMenu && !openHeaderSubmenu) return;
@@ -615,7 +627,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   const handleResetStepToDefault = () => {
     if (isLocked) return;
     const fresh = normalizeWorkflowBaseTables(formatPayload.baseTables);
-    const freshDoc = buildDefaultMissionStepReportDocument(node, fresh, session.client);
+    const freshDoc = buildDefaultMissionStepReportDocument(node, fresh, session.client, wordBodyText);
     setRowMenu(null);
     setTables(fresh);
     setDocData(freshDoc);
@@ -980,34 +992,49 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   return (
     <div
       aria-label={`Tables liées à l'étape : ${node.label}`}
-      className={`flex min-h-0 min-w-0 flex-1 flex-col border-b border-slate-700 bg-slate-950 lg:border-b-0 ${
-        flushTop ? 'p-0' : 'p-3 lg:p-4'
-      }`}
+      className={`flex min-h-0 min-w-0 flex-1 flex-col ${
+        embeddedInChat
+          ? 'bg-white'
+          : 'border-b border-slate-700 bg-slate-950 lg:border-b-0'
+      } ${flushTop ? 'p-0' : 'p-3 lg:p-4'}`}
     >
       <div
-        className={`flex min-h-0 flex-1 flex-col overflow-hidden bg-white text-slate-900 shadow-lg ${
-          flushTop ? 'rounded-none border-0' : 'rounded-lg border border-slate-700'
+        className={`flex min-h-0 flex-1 flex-col overflow-hidden bg-white text-slate-900 ${
+          flushTop
+            ? 'rounded-none border-0 shadow-none'
+            : 'rounded-lg border border-slate-700 shadow-lg'
         }`}
       >
         {/* Barre supérieure sobre 1 ligne : Titre + Menu & Recherche + Fermer */}
         <div
-          className={`wf-step-topbar flex shrink-0 items-center justify-between gap-3 px-3.5 text-xs ${
-            compactHeader ? 'py-2' : 'py-2.5'
+          className={`flex shrink-0 items-center justify-between gap-3 px-3.5 text-xs ${
+            embeddedInChat
+              ? 'border-b border-slate-200 bg-slate-50/90 text-slate-800 py-1.5'
+              : `wf-step-topbar ${compactHeader ? 'py-2' : 'py-2.5'}`
           }`}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <Table2 className="h-4 w-4 shrink-0 opacity-90" aria-hidden="true" />
+            <Table2
+              className={`h-4 w-4 shrink-0 ${embeddedInChat ? 'text-[#7A1C1C]' : 'opacity-90'}`}
+              aria-hidden="true"
+            />
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="truncate font-semibold" title={node.label}>
-                  {node.label}
-                </span>
-                {isLocked && (
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="Verrouillé" />
-                )}
-              </div>
-              <div className="wf-step-topbar-sub flex items-center gap-1.5 text-[10px]">
-                <span className="truncate">{formatPayload.phase}</span>
+              {!embeddedInChat && (
+                <div className="flex items-center gap-2">
+                  <span className="truncate font-semibold" title={node.label}>
+                    {node.label}
+                  </span>
+                  {isLocked && (
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="Verrouillé" />
+                  )}
+                </div>
+              )}
+              <div
+                className={`flex items-center gap-1.5 text-[10px] ${
+                  embeddedInChat ? 'text-slate-600' : 'wf-step-topbar-sub'
+                }`}
+              >
+                <span className="truncate font-medium">{formatPayload.phase}</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums whitespace-nowrap">
                   {tables.length} table(s)
@@ -1017,7 +1044,13 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                 {lastSyncNote && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="truncate font-mono text-emerald-200">{lastSyncNote}</span>
+                    <span
+                      className={`truncate font-mono ${
+                        embeddedInChat ? 'text-emerald-700' : 'text-emerald-200'
+                      }`}
+                    >
+                      {lastSyncNote}
+                    </span>
                   </>
                 )}
               </div>
@@ -1055,10 +1088,17 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                 setOpenHeaderSubmenu(null);
               }}
               className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                showStepMenuRecherche ||
-                stepSearchQuery.trim().length > 0 ||
-                editingEnabled ||
-                viewMode === 'document'
+                embeddedInChat
+                  ? showStepMenuRecherche ||
+                    stepSearchQuery.trim().length > 0 ||
+                    editingEnabled ||
+                    viewMode === 'document'
+                    ? 'border-[#7A1C1C]/40 bg-[#FAF1F0] text-[#7A1C1C]'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                  : showStepMenuRecherche ||
+                    stepSearchQuery.trim().length > 0 ||
+                    editingEnabled ||
+                    viewMode === 'document'
                   ? 'border-white/60 bg-white text-slate-900 shadow-xs'
                   : 'wf-step-topbar-btn border-white/25'
               }`}
@@ -1078,14 +1118,16 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
               />
             </button>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fermer l'aperçu de l'étape de mission"
-              className="wf-step-topbar-btn inline-flex h-7 w-7 items-center justify-center rounded-md cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            {!embeddedInChat && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fermer l'aperçu de l'étape de mission"
+                className="wf-step-topbar-btn inline-flex h-7 w-7 items-center justify-center rounded-md cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 

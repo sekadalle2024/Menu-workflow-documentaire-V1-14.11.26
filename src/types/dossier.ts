@@ -26,6 +26,20 @@ export interface AuditMessageTable {
   rows: string[][];
 }
 
+export type ChatContextItemKind = 'document' | 'collection' | 'dossier';
+
+export interface ChatIntegratedItem {
+  id: string;
+  nodeId: string;
+  label: string;
+  kind: ChatContextItemKind;
+  docCount: number;
+  sourceDocFormat?: 'docx' | 'xlsx' | 'pdf';
+  phase?: string;
+  driveId?: string;
+  sizeLabel?: string;
+}
+
 export interface AuditChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -33,6 +47,7 @@ export interface AuditChatMessage {
   timestamp: string;
   content: string;
   table?: AuditMessageTable;
+  attachments?: ChatIntegratedItem[];
 }
 
 export type ActiveWorkspaceTab =

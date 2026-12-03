@@ -49,6 +49,8 @@ import {
   AccordionMode,
   ActiveWorkspaceTab,
   AuditChatMessage,
+  ChatContextItemKind,
+  ChatIntegratedItem,
   ClassifiedTableItem,
   DossierTreeNode,
 } from './types/dossier';
@@ -258,7 +260,9 @@ export default function App() {
       ? 'recos'
       : 'workspace'
   );
-  const [isRightMenuOpen, setIsRightMenuOpen] = useState(false);
+  const [isRightMenuOpen, setIsRightMenuOpen] = useState(
+    () => !(typeof window !== 'undefined' && window.location.hash === '#recos')
+  );
   const [workflowViewMode, setWorkflowViewMode] = useState<WorkflowViewMode>(() => {
     if (typeof window === 'undefined') return 'standard';
     try {
@@ -286,7 +290,7 @@ export default function App() {
 
   // État du chat E-audit & classification DOM du dossier de mission
   const [messages, setMessages] = useState<AuditChatMessage[]>([]);
-  const [attachedDoc, setAttachedDoc] = useState<WorkflowTreeNode | null>(null);
+  const [attachedChatItems, setAttachedChatItems] = useState<ChatIntegratedItem[]>([]);
   const [missionExpandedIds, setMissionExpandedIds] = useState<Set<string>>(() =>
     getInitialExpandedIds(STRUCTURE_DOSSIER)
   );
@@ -1027,18 +1031,106 @@ export default function App() {
     });
   }, [workflowTrees, flashStatus]);
 
-  const handleOpenDocumentInChat = useCallback(
-    (docNode: WorkflowTreeNode) => {
-      if (isNodeLockedOrWithinLockedAncestor(workflowTrees, docNode.id) || docNode.locked) {
-        flashStatus('Ouverture bloquée : élément verrouillé par code PIN.');
+  const buildChatIntegratedItem = useCallback(
+    (node: WorkflowTreeNode, kind: ChatContextItemKind): ChatIntegratedItem => {
+      const docs = kind === 'document' ? [node] : collectDocumentsInNode(node);
+      const docCount = kind === 'document' ? 1 : docs.length;
+      const lowerLabel = node.label.toLowerCase();
+      const nodeFormat = node.sourceDocFormat;
+      const sourceDocFormat: 'docx' | 'xlsx' | 'pdf' | undefined =
+        kind === 'document'
+          ? nodeFormat === 'pdf'
+            ? 'pdf'
+            : nodeFormat === 'xlsx' || nodeFormat === 'csv'
+            ? 'xlsx'
+            : nodeFormat === 'docx'
+            ? 'docx'
+            : lowerLabel.endsWith('.xlsx') ||
+              lowerLabel.endsWith('.xls') ||
+              lowerLabel.endsWith('.csv') ||
+              lowerLabel.includes('matrice') ||
+              lowerLabel.includes('tableau')
+            ? 'xlsx'
+            : lowerLabel.endsWith('.pdf')
+            ? 'pdf'
+            : 'docx'
+          : undefined;
+      const sizeLabel =
+        kind === 'document'
+          ? `${Math.max(12, Math.round((wordBodies[node.id]?.length || 900) / 60))} Ko`
+          : `${docCount} doc${docCount > 1 ? 's' : ''}`;
+
+      return {
+        id: `chat-ctx-${node.id}-${kind}`,
+        nodeId: node.id,
+        label: node.label,
+        kind,
+        docCount,
+        sourceDocFormat,
+        phase: node.missionPhase,
+        driveId: node.driveId,
+        sizeLabel,
+      };
+    },
+    [wordBodies]
+  );
+
+  const handleIntegrateNodesToChat = useCallback(
+    (nodes: WorkflowTreeNode[], kind: ChatContextItemKind) => {
+      const unlockedNodes = nodes.filter(
+        (n) => !isNodeLockedOrWithinLockedAncestor(workflowTrees, n.id) && !n.locked
+      );
+      if (unlockedNodes.length === 0) {
+        if (nodes.length > 0) {
+          flashStatus('Intégration bloquée : élément verrouillé par code PIN.');
+        }
         return;
       }
-      setAttachedDoc(docNode);
+
+      const nextItems = unlockedNodes.map((n) => buildChatIntegratedItem(n, kind));
+      setAttachedChatItems((prev) => {
+        const merged = [...prev];
+        nextItems.forEach((item) => {
+          const existingIdx = merged.findIndex(
+            (x) => x.nodeId === item.nodeId && x.kind === item.kind
+          );
+          if (existingIdx >= 0) {
+            merged[existingIdx] = item;
+          } else {
+            merged.push(item);
+          }
+        });
+        return merged;
+      });
       setActiveTab('workspace');
       setIsRightMenuOpen(false);
-      flashStatus(`Document « ${docNode.label} » intégré au contexte du chat.`);
+
+      const kindLabel =
+        kind === 'collection'
+          ? 'Collection documentaire'
+          : kind === 'dossier'
+          ? 'Dossier'
+          : 'Document';
+      if (nextItems.length === 1) {
+        flashStatus(`${kindLabel} « ${nextItems[0].label} » intégré(e) dans la zone de saisie du chat.`);
+      } else {
+        flashStatus(`${nextItems.length} élément(s) (${kindLabel}) intégré(s) dans la zone de saisie du chat.`);
+      }
     },
-    [workflowTrees, flashStatus]
+    [workflowTrees, buildChatIntegratedItem, flashStatus]
+  );
+
+  const handleOpenDocumentInChat = useCallback(
+    (docNode: WorkflowTreeNode) => {
+      const inferredKind: ChatContextItemKind =
+        docNode.nodeType === 'collection'
+          ? 'collection'
+          : docNode.nodeType === 'document'
+          ? 'document'
+          : 'dossier';
+      handleIntegrateNodesToChat([docNode], inferredKind);
+    },
+    [handleIntegrateNodesToChat]
   );
 
   const handleDownloadNodes = useCallback(
@@ -3129,10 +3221,12 @@ export default function App() {
   }, []);
 
   const handleSendChatPrompt = useCallback(
-    (promptText: string, docContext: WorkflowTreeNode | null) => {
+    (promptText: string, attachedItems: ChatIntegratedItem[]) => {
       const now = new Date();
       const timestamp = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const lower = `${promptText} ${docContext?.label || ''}`.toLowerCase();
+      const primaryItem = attachedItems[0] ?? null;
+      const contextLabels = attachedItems.map((it) => it.label).join(' ');
+      const lower = `${promptText} ${contextLabels}`.toLowerCase();
 
       let etape = 'Programme de travail';
       let norme = 'Norme 13.6 — Programme de travail';
@@ -3156,42 +3250,69 @@ export default function App() {
         ref = `RF-${Math.floor(100 + Math.random() * 900)}`;
       }
 
+      const resolvedDocCount = attachedItems.reduce((sum, item) => {
+        if (item.kind === 'document') return sum + 1;
+        const node = findNodeById(workflowTrees, item.nodeId);
+        return sum + (node ? Math.max(item.docCount, collectDocumentsInNode(node).length) : item.docCount);
+      }, 0);
+
       const userMsg: AuditChatMessage = {
         id: `msg-u-${Date.now()}`,
         role: 'user',
-        author: 'Auditeur interne',
+        author: `${session.userSignature} · ${session.email}`,
         timestamp,
-        content: docContext
-          ? `${promptText} [Document joint : ${docContext.label}]`
-          : promptText,
+        content: promptText,
+        attachments: attachedItems.length > 0 ? [...attachedItems] : undefined,
       };
+
+      const summaryRows: string[][] =
+        attachedItems.length > 0
+          ? attachedItems.map((item, idx) => {
+              const node = findNodeById(workflowTrees, item.nodeId);
+              const count =
+                item.kind === 'document'
+                  ? 1
+                  : node
+                  ? collectDocumentsInNode(node).length
+                  : item.docCount;
+              const typeBadge =
+                item.kind === 'collection'
+                  ? `Collection (${count} doc.)`
+                  : item.kind === 'dossier'
+                  ? `Dossier (${count} doc.)`
+                  : `Document (${(item.sourceDocFormat || 'docx').toUpperCase()})`;
+              return [
+                item.phase || etape,
+                norme,
+                `${item.label} · ${typeBadge}`,
+                `${ref}-${idx + 1}`,
+              ];
+            })
+          : [[etape, norme, 'Conversation nod n8n', ref]];
 
       const assistantMsg: AuditChatMessage = {
         id: `msg-a-${Date.now() + 1}`,
         role: 'assistant',
         author: 'Assistant Mission Audit',
         timestamp,
-        content: docContext
-          ? `Livrable structuré généré à partir du document « ${docContext.label} » (${docContext.driveId || 'Drive'}) :`
-          : `Synthèse générée pour votre requête « ${promptText} » :`,
+        content:
+          attachedItems.length > 0
+            ? `Analyse consolidée effectuée sur ${attachedItems.length} contexte(s) intégré(s) (${resolvedDocCount} document(s) navigable(s) dans le panneau latéral droit) :`
+            : `Synthèse générée pour votre requête « ${promptText} » :`,
         table: {
-          caption: `${etape} — ${docContext ? docContext.label : ref}`,
-          headers: ['Etape de mission', 'Norme', 'Source', 'Reference'],
-          rows: [
-            [
-              etape,
-              norme,
-              docContext ? docContext.label : 'Conversation nod n8n',
-              ref,
-            ],
-          ],
+          caption:
+            attachedItems.length > 0
+              ? `${etape} — ${primaryItem?.label}${attachedItems.length > 1 ? ` (+${attachedItems.length - 1})` : ''}`
+              : `${etape} — ${ref}`,
+          headers: ['Etape de mission', 'Norme', 'Source intégrée', 'Reference'],
+          rows: summaryRows,
         },
       };
 
       setMessages((prev) => [...prev, userMsg, assistantMsg]);
-      setAttachedDoc(null);
+      setAttachedChatItems([]);
     },
-    []
+    [workflowTrees, session.userSignature, session.email]
   );
 
   const handleSendMissionStepToChat = useCallback(
@@ -3867,7 +3988,7 @@ export default function App() {
             onSendChatPrompt={handleSendChatPrompt}
             onNewMission={() => {
               setMessages([]);
-              setAttachedDoc(null);
+              setAttachedChatItems([]);
               setActiveTableId(null);
             }}
             onSelectHistoryMission={(historyMsgs) => {
@@ -3875,8 +3996,49 @@ export default function App() {
               setActiveTableId(null);
             }}
             chatContainerRef={chatContainerRef}
-            attachedDoc={attachedDoc}
-            onClearAttachedDoc={() => setAttachedDoc(null)}
+            attachedItems={attachedChatItems}
+            onRemoveAttachedItem={(itemId) =>
+              setAttachedChatItems((prev) => prev.filter((it) => it.id !== itemId))
+            }
+            onReattachNode={(node, kind) => handleIntegrateNodesToChat([node], kind)}
+            workflowTrees={workflowTrees}
+            wordBodies={wordBodies}
+            sqliteRefreshNonce={sqliteRefreshNonce}
+            onSqliteSynced={(detail, stepNode, nextTables) => {
+              flashStatus(detail);
+              if (stepNode) {
+                setWorkflowTrees((prev) =>
+                  markNodesWithSqliteData(prev, new Set([stepNode.id]))
+                );
+                setSqliteRefreshNonce((n) => n + 1);
+              }
+              if (stepNode && nextTables) {
+                void fetchOwnerShareRooms(session.email).then((rooms) => {
+                  rooms.forEach((r) => {
+                    if (
+                      r.active &&
+                      (r.nodeId === stepNode.id ||
+                        Boolean(r.tablesByNodeId?.[stepNode.id]))
+                    ) {
+                      void patchShareRoom(r.token, {
+                        tablesByNodeId: { [stepNode.id]: nextTables },
+                        isOwnerUpdate: true,
+                        actor: ownerActorLabel,
+                        changeSummary: `Mise à jour propriétaire : ${stepNode.label}`,
+                      }).then((updated) => {
+                        if (updated) {
+                          appliedShareTimestampsRef.current[updated.token] =
+                            updated.updatedAt;
+                        }
+                      });
+                    }
+                  });
+                });
+              }
+            }}
+            onShareStep={(node, tables) =>
+              void handleOpenShareForMissionStep(node, tables)
+            }
             session={session}
             totalTablesCount={totalTables}
             workflowViewMode={workflowViewMode}
@@ -4191,6 +4353,7 @@ export default function App() {
         onMergeCollections={handleMergeCollections}
         onAddExistingToCollection={handleAddExistingToCollection}
         onOpenDocumentInChat={handleOpenDocumentInChat}
+        onIntegrateToChat={handleIntegrateNodesToChat}
         onSendMissionStepToChat={handleSendMissionStepToChat}
         sqliteRefreshNonce={sqliteRefreshNonce}
         onShareNode={(node) => void handleOpenShareForWorkflowNode(node)}
@@ -4313,6 +4476,27 @@ export default function App() {
         onOpenSuiviRecosAnalyticsTab={() => {
           setActiveTab('suivi-recos-analytics');
           setIsRightMenuOpen(false);
+        }}
+        onOpenWorkspaceTab={() => {
+          setActiveTab('workspace');
+          setIsRightMenuOpen(false);
+        }}
+        onOpenRecosTab={() => {
+          setActiveTab('recos');
+          setIsRightMenuOpen(false);
+        }}
+        onOpenSchemaTab={() => {
+          setActiveTab('schema');
+          setIsRightMenuOpen(false);
+        }}
+        onOpenScriptTab={() => {
+          setActiveTab('script');
+          setIsRightMenuOpen(false);
+        }}
+        onOpenDomDrawer={() => {
+          setActiveTab('workspace');
+          setIsRightMenuOpen(false);
+          setIsDomDrawerOpen(true);
         }}
         workflowThemeId={workflowThemeId}
         onSelectWorkflowTheme={handleSelectWorkflowTheme}

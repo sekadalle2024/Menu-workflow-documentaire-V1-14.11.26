@@ -106,6 +106,7 @@ import {
   WorkflowTreeNode,
   WorkflowViewMode,
 } from '../types/workflow';
+import type { ChatContextItemKind } from '../types/dossier';
 import {
   CreatePlanMissionInput,
   exportAuditPlanToExcel,
@@ -273,6 +274,7 @@ interface RightSlidingMenuProps {
   ) => void;
   onAddExistingToCollection: (sourceIds: string[], targetCollectionId: string) => void;
   onOpenDocumentInChat: (node: WorkflowTreeNode) => void;
+  onIntegrateToChat?: (nodes: WorkflowTreeNode[], kind: ChatContextItemKind) => void;
   onDownloadNodes: (fallbackNodeId?: string) => void;
   onExportArchive: (fallbackNodeId?: string) => void;
   onImportFilesToNode: (targetId: string, files: FileList) => void;
@@ -482,6 +484,11 @@ interface RightSlidingMenuProps {
   ) => void;
   onOpenAuditPlanTab: () => void;
   onOpenSuiviRecosAnalyticsTab?: () => void;
+  onOpenWorkspaceTab?: () => void;
+  onOpenRecosTab?: () => void;
+  onOpenSchemaTab?: () => void;
+  onOpenScriptTab?: () => void;
+  onOpenDomDrawer?: () => void;
   onSendMissionStepToChat?: (node: WorkflowTreeNode, tables: ParsedBaseTable[]) => void;
   onSqliteSynced?: (
     detail: string,
@@ -554,6 +561,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   onMergeCollections,
   onAddExistingToCollection,
   onOpenDocumentInChat,
+  onIntegrateToChat,
   onDownloadNodes,
   onExportArchive,
   onImportFilesToNode,
@@ -633,6 +641,11 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   onSortRisks,
   onOpenAuditPlanTab,
   onOpenSuiviRecosAnalyticsTab,
+  onOpenWorkspaceTab,
+  onOpenRecosTab,
+  onOpenSchemaTab,
+  onOpenScriptTab,
+  onOpenDomDrawer,
   onSendMissionStepToChat,
   onSqliteSynced,
   onShareNode,
@@ -706,6 +719,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const [showStatusSubmenu, setShowStatusSubmenu] = useState(false);
   const [showExportEtatSubmenu, setShowExportEtatSubmenu] = useState(false);
   const [showModeViewSubmenu, setShowModeViewSubmenu] = useState(false);
+  const [showChatSectionSubmenu, setShowChatSectionSubmenu] = useState(false);
   const [showStepMenuViewModeOpen, setShowStepMenuViewModeOpen] = useState(false);
   const [localViewMode, setLocalViewMode] = useState<WorkflowViewMode>(() => {
     if (typeof window === 'undefined') return 'standard';
@@ -2119,6 +2133,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     setShowStepDesignSubmenu(false);
     setShowExportEtatSubmenu(false);
     setShowModeViewSubmenu(false);
+    setShowChatSectionSubmenu(false);
     setShowWfSuiviRecosSubmenu(false);
     setShowWfPlanAuditSubmenu(false);
     setShowWfRiskMgmtSubmenu(false);
@@ -4288,6 +4303,76 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           <span className="truncate">Clés API</span>
                         </button>
 
+                        {onOpenWorkspaceTab && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowStepHeaderSubmenu(false);
+                              onOpenWorkspaceTab();
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                          >
+                            <MessageSquarePlus className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                            <span className="truncate">Espace Mission</span>
+                          </button>
+                        )}
+
+                        {onOpenRecosTab && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowStepHeaderSubmenu(false);
+                              onOpenRecosTab();
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                          >
+                            <Table2 className="h-3.5 w-3.5 shrink-0 text-indigo-400" aria-hidden="true" />
+                            <span className="truncate">Tableau Recos</span>
+                          </button>
+                        )}
+
+                        {onOpenSchemaTab && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowStepHeaderSubmenu(false);
+                              onOpenSchemaTab();
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                          >
+                            <Database className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                            <span className="truncate">PostgreSQL &amp; Drive</span>
+                          </button>
+                        )}
+
+                        {onOpenScriptTab && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowStepHeaderSubmenu(false);
+                              onOpenScriptTab();
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                          >
+                            <FileText className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+                            <span className="truncate">Script Déployable</span>
+                          </button>
+                        )}
+
+                        {onOpenDomDrawer && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowStepHeaderSubmenu(false);
+                              onOpenDomDrawer();
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                          >
+                            <FolderKanban className="h-3.5 w-3.5 shrink-0 text-violet-400" aria-hidden="true" />
+                            <span className="truncate">Dossier DOM</span>
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => setShowStepHeaderSubmenu(false)}
@@ -5224,6 +5309,194 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             )}
           </div>
 
+          {/* Section dédiée 29 : Chat (Intégrer document / collection documentaire / dossier dans la zone de saisie) */}
+          {(() => {
+            const ctxNode = contextMenu.node;
+            const ctxPath = ctxNode ? findNodePath(trees, ctxNode.id) ?? [ctxNode] : [];
+            const isFolderContainer = (n: WorkflowTreeNode) =>
+              n.nodeType !== 'document' && n.nodeType !== 'collection';
+
+            const checkedDocTargets = checkedNonRootNodes.filter(
+              (n) => n.nodeType === 'document'
+            );
+            const docTargets: WorkflowTreeNode[] =
+              checkedDocTargets.length > 0
+                ? checkedDocTargets
+                : ctxNode && ctxNode.nodeType === 'document'
+                ? [ctxNode]
+                : [];
+
+            const checkedColTargets = checkedNonRootNodes.filter(
+              (n) => n.nodeType === 'collection'
+            );
+            const ancestorCol = [...ctxPath]
+              .reverse()
+              .find((n) => n.nodeType === 'collection');
+            const colTargets: WorkflowTreeNode[] =
+              checkedColTargets.length > 0
+                ? checkedColTargets
+                : ctxNode?.nodeType === 'collection'
+                ? [ctxNode]
+                : ancestorCol
+                ? [ancestorCol]
+                : [];
+
+            const checkedDossierTargets = checkedNonRootNodes.filter(isFolderContainer);
+            const ancestorFolder = [...ctxPath]
+              .reverse()
+              .find((n) => isFolderContainer(n) && n.nodeType !== 'root');
+            const dossierTargets: WorkflowTreeNode[] =
+              checkedDossierTargets.length > 0
+                ? checkedDossierTargets
+                : ctxNode && isFolderContainer(ctxNode)
+                ? [ctxNode]
+                : ancestorFolder
+                ? [ancestorFolder]
+                : [];
+
+            const docBlocked =
+              docTargets.length === 0 ||
+              hasLockedNodeInIds(
+                trees,
+                docTargets.map((t) => t.id)
+              );
+            const colBlocked =
+              colTargets.length === 0 ||
+              hasLockedNodeInIds(
+                trees,
+                colTargets.map((t) => t.id)
+              );
+            const dossierBlocked =
+              dossierTargets.length === 0 ||
+              dossierTargets.some(
+                (t) =>
+                  t.nodeType !== 'root' && hasLockedNodeInIds(trees, [t.id])
+              );
+
+            const triggerIntegrate = (
+              targets: WorkflowTreeNode[],
+              kind: ChatContextItemKind
+            ) => {
+              if (targets.length === 0) return;
+              if (onIntegrateToChat) {
+                onIntegrateToChat(targets, kind);
+              } else {
+                onOpenDocumentInChat(targets[0]);
+              }
+              setContextMenu(null);
+            };
+
+            return (
+              <div className="border-b border-rose-800/50 bg-rose-950/15 py-1">
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-expanded={showChatSectionSubmenu}
+                  onClick={() => {
+                    const next = !showChatSectionSubmenu;
+                    setShowExportEtatSubmenu(false);
+                    setShowModeViewSubmenu(false);
+                    setShowWfSuiviRecosSubmenu(false);
+                    setShowWfPlanAuditSubmenu(false);
+                    setShowWfRiskMgmtSubmenu(false);
+                    setShowWfMissionAuditSubmenu(false);
+                    setShowWfServiceAuditSubmenu(false);
+                    setConfirmResetServiceAudit(false);
+                    setShowChatSectionSubmenu(next);
+                  }}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <MessageSquarePlus className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                    <span className="font-semibold text-rose-300">Chat</span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="rounded border border-rose-800/60 bg-rose-950/60 px-1.5 py-0.5 font-mono text-[9px] text-rose-200">
+                      Contexte
+                    </span>
+                    <ChevronRight
+                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                        showChatSectionSubmenu ? 'rotate-90' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+
+                {showChatSectionSubmenu && (
+                  <div
+                    role="menu"
+                    aria-label="Actions de Chat"
+                    className="mx-2 my-1 space-y-1 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={docBlocked}
+                      onClick={() => triggerIntegrate(docTargets, 'document')}
+                      className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">
+                          Intégrer un document
+                          {docTargets.length > 1 ? ` (${docTargets.length})` : ''}
+                        </span>
+                        <span className="block truncate text-[10px] text-slate-400">
+                          {docTargets.length > 0
+                            ? docTargets.map((d) => d.label).join(', ')
+                            : 'Sélectionnez un document'}
+                        </span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={colBlocked}
+                      onClick={() => triggerIntegrate(colTargets, 'collection')}
+                      className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-400" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">
+                          Intégrer une collection documentaire
+                          {colTargets.length > 1 ? ` (${colTargets.length})` : ''}
+                        </span>
+                        <span className="block truncate text-[10px] text-slate-400">
+                          {colTargets.length > 0
+                            ? colTargets.map((c) => c.label).join(', ')
+                            : 'Sélectionnez une collection'}
+                        </span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={dossierBlocked}
+                      onClick={() => triggerIntegrate(dossierTargets, 'dossier')}
+                      className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <Folder className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">
+                          Intégrer un dossier
+                          {dossierTargets.length > 1 ? ` (${dossierTargets.length})` : ''}
+                        </span>
+                        <span className="block truncate text-[10px] text-slate-400">
+                          {dossierTargets.length > 0
+                            ? dossierTargets.map((f) => f.label).join(', ')
+                            : 'Sélectionnez un dossier'}
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Sections dépliantes spécifiques par nature de workflow */}
           {(() => {
             const ctxNode = contextMenu.node;
@@ -5308,6 +5581,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             const closeAllWfAccordions = () => {
               setShowExportEtatSubmenu(false);
               setShowModeViewSubmenu(false);
+              setShowChatSectionSubmenu(false);
               setShowWfSuiviRecosSubmenu(false);
               setShowWfPlanAuditSubmenu(false);
               setShowWfRiskMgmtSubmenu(false);

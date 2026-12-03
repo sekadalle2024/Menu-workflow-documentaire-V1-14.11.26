@@ -31,7 +31,8 @@ function makeBlockId(prefix: string, index: number): string {
 export function buildDefaultMissionStepReportDocument(
   node: WorkflowTreeNode,
   tables: ParsedBaseTable[],
-  clientName = 'Banque Atlantique UMOA'
+  clientName = 'Banque Atlantique UMOA',
+  wordBodyText?: string
 ): MissionStepDocumentData {
   const formatPayload = buildFormatageDataForNode(node, clientName, '2026');
   const blocks: MissionStepDocBlock[] = [];
@@ -46,36 +47,57 @@ export function buildDefaultMissionStepReportDocument(
     });
   }
 
-  blocks.push(
-    {
+  const trimmedBody = wordBodyText?.trim();
+  if (formatPayload.formatType === 4 && trimmedBody) {
+    blocks.push({
       id: makeBlockId('h1', 1),
       type: 'heading',
       level: 1,
-      text: `1. Procédure : ${node.label}`,
-    },
-    {
-      id: makeBlockId('h2', 2),
-      type: 'heading',
-      level: 2,
-      text: "1.1 Objet et champ d'application",
-    },
-    {
-      id: makeBlockId('h3', 3),
-      type: 'heading',
-      level: 3,
-      text: '1.1.1 Objet de la phase de contrôle',
-    },
-    {
-      id: makeBlockId('p', 4),
-      type: 'paragraph',
-      text: `Cette section formalise la démarche d'audit applicable à l'étape « ${node.label} » (${formatPayload.phase} · Réf. ${formatPayload.reference}) pour l'entité ${clientName}. Elle précise le référentiel méthodologique, le périmètre des vérifications et les éléments probants attendus pour sécuriser le dossier de mission.`,
-    },
-    {
-      id: makeBlockId('p', 5),
-      type: 'paragraph',
-      text: `Les travaux sont conduits en conformité avec les normes CRIPP applicables (${formatPayload.norme || 'Normes professionnelles d’audit interne'}). Chaque contrôle fait l'objet d'une documentation traçable et d'une revue de supervision avant validation finale.`,
-    }
-  );
+      text: `1. ${node.label}`,
+    });
+    const rawParas = trimmedBody
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    rawParas.forEach((para, idx) => {
+      blocks.push({
+        id: makeBlockId('p-src', idx + 10),
+        type: 'paragraph',
+        text: para,
+      });
+    });
+  } else {
+    blocks.push(
+      {
+        id: makeBlockId('h1', 1),
+        type: 'heading',
+        level: 1,
+        text: `1. Procédure : ${node.label}`,
+      },
+      {
+        id: makeBlockId('h2', 2),
+        type: 'heading',
+        level: 2,
+        text: "1.1 Objet et champ d'application",
+      },
+      {
+        id: makeBlockId('h3', 3),
+        type: 'heading',
+        level: 3,
+        text: '1.1.1 Objet de la phase de contrôle',
+      },
+      {
+        id: makeBlockId('p', 4),
+        type: 'paragraph',
+        text: `Cette section formalise la démarche d'audit applicable à l'étape « ${node.label} » (${formatPayload.phase} · Réf. ${formatPayload.reference}) pour l'entité ${clientName}. Elle précise le référentiel méthodologique, le périmètre des vérifications et les éléments probants attendus pour sécuriser le dossier de mission.`,
+      },
+      {
+        id: makeBlockId('p', 5),
+        type: 'paragraph',
+        text: `Les travaux sont conduits en conformité avec les normes CRIPP applicables (${formatPayload.norme || 'Normes professionnelles d’audit interne'}). Chaque contrôle fait l'objet d'une documentation traçable et d'une revue de supervision avant validation finale.`,
+      }
+    );
+  }
 
   if (tables.length > 1) {
     blocks.push({

@@ -315,6 +315,7 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
   const [isExportingOverdue, setIsExportingOverdue] = useState(false);
   const [selectedOverdueKeys, setSelectedOverdueKeys] = useState<Set<string>>(() => new Set());
   const [showRelanceModal, setShowRelanceModal] = useState(false);
+  const [showRelanceCustomOptions, setShowRelanceCustomOptions] = useState(false);
   const [relanceGroupByRecipient, setRelanceGroupByRecipient] = useState(true);
   const [relanceSubjectTemplate, setRelanceSubjectTemplate] = useState('');
   const [relanceIntroTemplate, setRelanceIntroTemplate] = useState('');
@@ -1057,7 +1058,10 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
             (r.emailAudite || '').toLowerCase()
         )
       : [first];
-    const refs = sameRecipientRows.map((x) => x.record.refRecos).join(', ');
+    const uniqueRefs = Array.from(
+      new Set(sameRecipientRows.map((x) => x.record.refRecos).filter(Boolean))
+    );
+    const refs = uniqueRefs.join(', ');
     const maxDelay = Math.max(...sameRecipientRows.map((x) => x.daysOverdue));
     const defaultSubj =
       sameRecipientRows.length > 1
@@ -4109,372 +4113,211 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
         ) : (
           /* VUE TABLE DES RECOMMANDATIONS ÉCHUES PAR RAPPORT À LA DATE DU JOUR */
           <div className="space-y-3">
-            {/* Bandeau date de référence + KPI synthétiques */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-white px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
-                  <CalendarRange className="h-4 w-4 text-rose-600" aria-hidden="true" />
-                  <span>Date de référence (date du jour) :</span>
-                  <input
-                    type="date"
-                    value={cutoffDateIso}
-                    onChange={(e) => setCutoffDateIso(e.target.value || getTodayIsoLocal())}
-                    className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 font-mono text-xs text-slate-900 focus:border-rose-600 focus:outline-none"
-                  />
-                </label>
+            {/* Barre unifiée : Date de référence + Indicateurs clés + Actions + Filtres */}
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <CalendarRange className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+                    <span>Au</span>
+                    <input
+                      type="date"
+                      value={cutoffDateIso}
+                      onChange={(e) => setCutoffDateIso(e.target.value || getTodayIsoLocal())}
+                      aria-label="Date de référence"
+                      className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 font-mono text-xs text-slate-900 focus:border-rose-600 focus:bg-white focus:outline-none"
+                    />
+                  </label>
 
-                {cutoffDateIso !== getTodayIsoLocal() && (
-                  <button
-                    type="button"
-                    onClick={() => setCutoffDateIso(getTodayIsoLocal())}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                  >
-                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                    <span>Aujourd&apos;hui</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRelanceResult(null);
-                    setShowRelanceModal((v) => !v);
-                  }}
-                  disabled={filteredOverdueRows.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-700 bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    Relancer par email (n8n ·{' '}
-                    {selectedOverdueKeys.size > 0
-                      ? `${targetedOverdueRows.length} sélect.`
-                      : `${filteredOverdueRows.length}`}
-                    )
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleCopyOverdueTable}
-                  disabled={filteredOverdueRows.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  {copiedOverdue ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                      <span>Table copiée</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                      <span>Copier la table</span>
-                    </>
+                  {cutoffDateIso !== getTodayIsoLocal() && (
+                    <button
+                      type="button"
+                      onClick={() => setCutoffDateIso(getTodayIsoLocal())}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                      <span>Aujourd&apos;hui</span>
+                    </button>
                   )}
-                </button>
 
-                <button
-                  type="button"
-                  onClick={() => void handleExportOverdueExcel()}
-                  disabled={filteredOverdueRows.length === 0 || isExportingOverdue}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {isExportingOverdue
-                      ? 'Export en cours...'
-                      : 'Exporter Excel (.xlsx)'}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            {showRelanceModal && (
-              <div className="rounded-xl border border-rose-300 bg-white p-4 shadow-sm space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">
-                      Relance manuelle via Workflow n8n · Gmail OAuth2
-                    </div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Expéditeur : ohada.finance@gmail.com · {targetedOverdueRows.length} recommandation(s) échue(s) ciblée(s)
-                    </h3>
+                  {/* Indicateurs synthétiques compacts en ligne */}
+                  <div className="flex flex-wrap items-center gap-2 border-l border-slate-200 pl-3 text-xs">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 font-medium text-rose-800 border border-rose-200/80">
+                      <span className="font-mono font-bold tabular-nums">{overdueStats.total}</span>
+                      <span>échues</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 font-medium text-red-800 border border-red-200/80">
+                      <span className="font-mono font-bold tabular-nums">{overdueStats.critical}</span>
+                      <span>critiques</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 font-medium text-amber-800 border border-amber-200/80">
+                      <span className="font-mono font-bold tabular-nums">{overdueStats.withReport}</span>
+                      <span>reports dépassés</span>
+                    </span>
+                    <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-500 font-mono tabular-nums pl-1">
+                      Moy. {overdueStats.avgDays}j · Max {overdueStats.maxDays}j
+                    </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowRelanceModal(false)}
-                    aria-label="Fermer le panneau de relance n8n"
-                    className="rounded-lg border border-slate-200 p-1 text-slate-500 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                  <div className="space-y-2.5 text-xs">
-                    <label className="flex items-center gap-2 font-medium text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={relanceGroupByRecipient}
-                        onChange={(e) => setRelanceGroupByRecipient(e.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-slate-300 text-rose-700"
-                      />
-                      <span>
-                        Grouper les recommandations échues par destinataire (email audité)
-                      </span>
-                    </label>
-
-                    <label className="block">
-                      <span className="text-[11px] font-medium text-slate-600">
-                        Objet personnalisé (optionnel — vide = objet standard dynamique)
-                      </span>
-                      <input
-                        type="text"
-                        value={relanceSubjectTemplate}
-                        onChange={(e) => setRelanceSubjectTemplate(e.target.value)}
-                        placeholder="[RELANCE AUDIT INTERNE] Recommandation échue {{refRecos}} — {{daysOverdue}} jour(s) de retard"
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
-                      />
-                    </label>
-
-                    <label className="block">
-                      <span className="text-[11px] font-medium text-slate-600">
-                        Introduction personnalisée (optionnel — vide = texte standard)
-                      </span>
-                      <textarea
-                        rows={2}
-                        value={relanceIntroTemplate}
-                        onChange={(e) => setRelanceIntroTemplate(e.target.value)}
-                        placeholder="Laisser vide pour utiliser l'introduction standard du modèle."
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
-                      />
-                    </label>
-
-                    <label className="block">
-                      <span className="text-[11px] font-medium text-slate-600">
-                        Formule de clôture / demande de pièces (Mail standard)
-                      </span>
-                      <textarea
-                        rows={2}
-                        value={relanceClosingTemplate}
-                        onChange={(e) => setRelanceClosingTemplate(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
-                      />
-                    </label>
-                  </div>
-
-                  {relancePreviewSample && (
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        Aperçu du mail standard (1er destinataire)
-                      </div>
-                      <div className="text-[11px] text-slate-700">
-                        <strong>De :</strong> ohada.finance@gmail.com
-                      </div>
-                      <div className="text-[11px] text-slate-700">
-                        <strong>À :</strong> {relancePreviewSample.to || '—'} ({relancePreviewSample.responsable})
-                      </div>
-                      {relancePreviewSample.cc && (
-                        <div className="text-[11px] text-slate-700">
-                          <strong>Cc :</strong> {relancePreviewSample.cc}
-                        </div>
-                      )}
-                      <div className="text-[11px] text-slate-900">
-                        <strong>Objet :</strong> {relancePreviewSample.subject}
-                      </div>
-                      <div className="mt-2 rounded border border-slate-200 bg-white p-2.5 text-[11px] text-slate-700 space-y-1.5 leading-relaxed">
-                        <p>
-                          Bonjour <strong>{relancePreviewSample.responsable}</strong>,
-                        </p>
-                        <p>{relancePreviewSample.intro}</p>
-                        <div className="rounded bg-rose-50 px-2 py-1 font-mono text-[10.5px] text-rose-900">
-                          {relancePreviewSample.rows.length} reco(s) incluse(s) dans le tableau HTML :{' '}
-                          {relancePreviewSample.rows.map((x) => x.record.refRecos).join(', ')}
-                        </div>
-                        <p>{relanceClosingTemplate}</p>
-                        <p className="text-slate-500">
-                          Direction de l&apos;Audit Interne · ohada.finance@gmail.com
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {relanceResult && (
-                  <div
-                    className={`rounded-lg border px-3 py-2 text-xs ${
-                      relanceResult.ok
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                        : 'border-rose-200 bg-rose-50 text-rose-900'
-                    }`}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRelanceResult(null);
+                      setShowRelanceCustomOptions(false);
+                      setShowRelanceModal(true);
+                    }}
+                    disabled={filteredOverdueRows.length === 0}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
-                    <div className="font-semibold">{relanceResult.message}</div>
-                    {relanceResult.details && relanceResult.details.length > 0 && (
-                      <ul className="mt-1.5 space-y-0.5 text-[11px]">
-                        {relanceResult.details.slice(0, 8).map((d, idx) => (
-                          <li key={idx}>
-                            • <strong>{d.recipientEmail || 'Sans email'}</strong> ({d.refSummary}) :{' '}
-                            {d.status} — {d.reason}
-                          </li>
-                        ))}
-                      </ul>
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Relancer par email</span>
+                    <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px] tabular-nums">
+                      {selectedOverdueKeys.size > 0
+                        ? `${targetedOverdueRows.length} sélect.`
+                        : filteredOverdueRows.length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyOverdueTable}
+                    disabled={filteredOverdueRows.length === 0}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  >
+                    {copiedOverdue ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                        <span>Copiée</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                        <span>Copier</span>
+                      </>
                     )}
-                  </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleExportOverdueExcel()}
+                    disabled={filteredOverdueRows.length === 0 || isExportingOverdue}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isExportingOverdue ? 'Export...' : 'Excel'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Barre compacte de recherche, filtres et tri */}
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+                <div className="relative min-w-[180px] flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={overdueSearch}
+                    onChange={(e) => setOverdueSearch(e.target.value)}
+                    placeholder="Rechercher réf., intitulé, direction, responsable..."
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-7 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-600 focus:bg-white focus:outline-none"
+                  />
+                  {overdueSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setOverdueSearch('')}
+                      aria-label="Effacer la recherche"
+                      className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  value={overdueYearFilter}
+                  onChange={(e) =>
+                    setOverdueYearFilter(e.target.value as 'all' | '2025' | '2024')
+                  }
+                  aria-label="Filtrer par exercice"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="all">Exercice : Tous</option>
+                  <option value="2025">2025</option>
+                  <option value="2024">2024</option>
+                </select>
+
+                <select
+                  value={overdueRiskFilter}
+                  onChange={(e) =>
+                    setOverdueRiskFilter(
+                      e.target.value as 'all' | 'Critique' | 'Majeur' | 'Modéré' | 'Mineur'
+                    )
+                  }
+                  aria-label="Filtrer par criticité"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="all">Criticité : Toutes</option>
+                  <option value="Critique">Critique</option>
+                  <option value="Majeur">Majeur</option>
+                  <option value="Modéré">Modéré</option>
+                  <option value="Mineur">Mineur</option>
+                </select>
+
+                <select
+                  value={overdueStatusFilter}
+                  onChange={(e) =>
+                    setOverdueStatusFilter(
+                      e.target.value as 'all-open' | 'Non réalisé' | 'Reporté' | 'En attente'
+                    )
+                  }
+                  aria-label="Filtrer par statut"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="all-open">Statut : Ouverts</option>
+                  <option value="Non réalisé">Non réalisé</option>
+                  <option value="Reporté">Reporté</option>
+                  <option value="En attente">En attente</option>
+                </select>
+
+                <select
+                  value={overdueSortBy}
+                  onChange={(e) =>
+                    setOverdueSortBy(
+                      e.target.value as 'days-desc' | 'days-asc' | 'risk' | 'ref'
+                    )
+                  }
+                  aria-label="Trier les recommandations échues"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800"
+                >
+                  <option value="days-desc">Tri : Retard ↓</option>
+                  <option value="days-asc">Tri : Retard ↑</option>
+                  <option value="risk">Tri : Criticité</option>
+                  <option value="ref">Tri : Référence</option>
+                </select>
+
+                {selectedOverdueKeys.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOverdueKeys(new Set())}
+                    className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-800 hover:bg-blue-100 cursor-pointer"
+                  >
+                    <span>{selectedOverdueKeys.size} sélect.</span>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
                 )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
-                  <span className="text-[11px] text-slate-500">
-                    Workflow n8n : <code className="font-mono">Doc suivi recos relance n8n/workflow_n8n_suivi_recos_relance.json</code>
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isSendingRelance}
-                      onClick={() => void handleDispatchRelanceN8n(true)}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-                    >
-                      {isSendingRelance ? 'Traitement...' : 'Simuler (Dry-run n8n)'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSendingRelance}
-                      onClick={() => void handleDispatchRelanceN8n(false)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-700 bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-40 cursor-pointer"
-                    >
-                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {isSendingRelance
-                          ? 'Envoi en cours...'
-                          : 'Envoyer relances (ohada.finance@gmail.com)'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Cartes KPI synthétiques */}
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="rounded-xl border border-rose-200 bg-white px-3.5 py-2.5">
-                <div className="text-[11px] font-medium text-slate-500">
-                  Recos échues (filtrées)
-                </div>
-                <div className="mt-0.5 font-mono text-lg font-bold text-rose-700 tabular-nums">
-                  {overdueStats.total}
-                </div>
-              </div>
-              <div className="rounded-xl border border-red-200 bg-white px-3.5 py-2.5">
-                <div className="text-[11px] font-medium text-slate-500">
-                  Critiques échues
-                </div>
-                <div className="mt-0.5 font-mono text-lg font-bold text-red-700 tabular-nums">
-                  {overdueStats.critical}
-                </div>
-              </div>
-              <div className="rounded-xl border border-amber-200 bg-white px-3.5 py-2.5">
-                <div className="text-[11px] font-medium text-slate-500">
-                  Reports déjà dépassés
-                </div>
-                <div className="mt-0.5 font-mono text-lg font-bold text-amber-700 tabular-nums">
-                  {overdueStats.withReport}
-                </div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
-                <div className="text-[11px] font-medium text-slate-500">
-                  Retard moyen / max
-                </div>
-                <div className="mt-0.5 font-mono text-sm font-bold text-slate-900 tabular-nums">
-                  {overdueStats.avgDays}j / {overdueStats.maxDays}j
-                </div>
               </div>
             </div>
 
-            {/* Barre de recherche, filtres et tri */}
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={overdueSearch}
-                  onChange={(e) => setOverdueSearch(e.target.value)}
-                  placeholder="Rechercher réf., intitulé, mission, direction, responsable..."
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-600 focus:outline-none"
-                />
-              </div>
-
-              <select
-                value={overdueYearFilter}
-                onChange={(e) =>
-                  setOverdueYearFilter(e.target.value as 'all' | '2025' | '2024')
-                }
-                aria-label="Filtrer par exercice"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800"
-              >
-                <option value="all">Tous exercices</option>
-                <option value="2025">2025</option>
-                <option value="2024">2024</option>
-              </select>
-
-              <select
-                value={overdueRiskFilter}
-                onChange={(e) =>
-                  setOverdueRiskFilter(
-                    e.target.value as 'all' | 'Critique' | 'Majeur' | 'Modéré' | 'Mineur'
-                  )
-                }
-                aria-label="Filtrer par criticité"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800"
-              >
-                <option value="all">Toutes criticités</option>
-                <option value="Critique">Critique</option>
-                <option value="Majeur">Majeur</option>
-                <option value="Modéré">Modéré</option>
-                <option value="Mineur">Mineur</option>
-              </select>
-
-              <select
-                value={overdueStatusFilter}
-                onChange={(e) =>
-                  setOverdueStatusFilter(
-                    e.target.value as 'all-open' | 'Non réalisé' | 'Reporté' | 'En attente'
-                  )
-                }
-                aria-label="Filtrer par statut"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800"
-              >
-                <option value="all-open">Tous statuts ouverts</option>
-                <option value="Non réalisé">Non réalisé</option>
-                <option value="Reporté">Reporté</option>
-                <option value="En attente">En attente</option>
-              </select>
-
-              <select
-                value={overdueSortBy}
-                onChange={(e) =>
-                  setOverdueSortBy(
-                    e.target.value as 'days-desc' | 'days-asc' | 'risk' | 'ref'
-                  )
-                }
-                aria-label="Trier les recommandations échues"
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800"
-              >
-                <option value="days-desc">Tri : Retard décroissant</option>
-                <option value="days-asc">Tri : Retard croissant</option>
-                <option value="risk">Tri : Criticité puis retard</option>
-                <option value="ref">Tri : Référence</option>
-              </select>
-            </div>
-
-            {/* Table des recos échues */}
-            <div className="overflow-x-auto rounded-lg border border-slate-300/90 bg-white shadow-[0_6px_18px_-3px_rgba(15,23,42,0.22),0_3px_8px_-2px_rgba(15,23,42,0.14)]">
+            {/* Table épurée et lisible des recos échues (7 colonnes structurées sans surcharge) */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
               <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="wf-table-head-row divide-x text-[12px] font-semibold">
-                    <th className="px-2.5 py-2.5 text-center whitespace-nowrap">
+                <thead className="sticky top-0 z-10">
+                  <tr className="wf-table-head-row text-[11.5px] font-semibold">
+                    <th className="w-9 px-2.5 py-2.5 text-center whitespace-nowrap">
                       <input
                         type="checkbox"
                         checked={allVisibleOverdueSelected}
@@ -4491,26 +4334,20 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                         className="h-3.5 w-3.5 rounded border-slate-300 cursor-pointer"
                       />
                     </th>
-                    <th className="px-3 py-2.5 font-mono whitespace-nowrap">N°</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">Réf. Recos</th>
-                    <th className="px-3 py-2.5 min-w-[220px]">Intitulé de la recommandation</th>
-                    <th className="px-3 py-2.5 min-w-[180px]">Mission</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">Direction</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">Responsable</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">Délai initial</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">Report délai</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">Échéance retenue</th>
+                    <th className="px-3 py-2.5 whitespace-nowrap">Réf. &amp; Mission</th>
+                    <th className="px-3 py-2.5 min-w-[200px]">Recommandation</th>
+                    <th className="px-3 py-2.5 min-w-[140px]">Direction &amp; Porteur</th>
+                    <th className="px-3 py-2.5 whitespace-nowrap">Échéance</th>
                     <th className="px-3 py-2.5 text-right whitespace-nowrap">Retard</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">Criticité</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">Statut</th>
+                    <th className="px-3 py-2.5 whitespace-nowrap">Criticité &amp; Statut</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 bg-white">
+                <tbody className="divide-y divide-slate-200/80 bg-white">
                   {filteredOverdueRows.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={13}
-                        className="px-4 py-8 text-center text-xs text-slate-500"
+                        colSpan={7}
+                        className="px-4 py-10 text-center text-xs text-slate-500"
                       >
                         Aucune recommandation échue par rapport au{' '}
                         {formatFrDate(referenceDate)} pour les filtres sélectionnés.
@@ -4525,18 +4362,24 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                         r.refRecos === record.refRecos && r.no === record.no;
                       const riskBadgeClass =
                         r.evaluationRisque === 'Critique'
-                          ? 'bg-red-100 text-red-800 border-red-200'
+                          ? 'bg-red-50 text-red-700 border-red-200'
                           : r.evaluationRisque === 'Majeur'
-                          ? 'bg-amber-100 text-amber-800 border-amber-200'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
                           : r.evaluationRisque === 'Modéré'
-                          ? 'bg-sky-100 text-sky-800 border-sky-200'
+                          ? 'bg-sky-50 text-sky-800 border-sky-200'
                           : 'bg-slate-100 text-slate-700 border-slate-200';
                       const statutBadgeClass =
                         r.statut === 'Non réalisé'
-                          ? 'bg-rose-100 text-rose-800 border-rose-200'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
                           : r.statut === 'Reporté'
-                          ? 'bg-amber-100 text-amber-800 border-amber-200'
-                          : 'bg-sky-100 text-sky-800 border-sky-200';
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-sky-50 text-sky-700 border-sky-200';
+                      const delayPillClass =
+                        item.daysOverdue >= 365
+                          ? 'bg-red-50 text-red-700 border-red-200'
+                          : item.daysOverdue >= 90
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-rose-50 text-rose-700 border-rose-200';
 
                       return (
                         <tr
@@ -4548,13 +4391,17 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                             }
                           }}
                           title="Cliquer pour ouvrir cette recommandation dans la vue accordéon"
-                          className={`divide-x divide-slate-200 transition-colors hover:bg-[#EAF4FF] ${
+                          className={`transition-colors hover:bg-blue-50/70 ${
                             item.nodeId && onSelectRecoNode ? 'cursor-pointer' : ''
-                          } ${isRowChecked || isCurrent ? 'bg-[#EAF4FF]' : 'bg-white'}`}
+                          } ${
+                            isRowChecked || isCurrent
+                              ? 'bg-blue-50/80'
+                              : 'even:bg-slate-50/40'
+                          }`}
                         >
                           <td
                             onClick={(e) => e.stopPropagation()}
-                            className="px-2.5 py-2.5 text-center whitespace-nowrap"
+                            className="px-2.5 py-2.5 text-center align-top whitespace-nowrap"
                           >
                             <input
                               type="checkbox"
@@ -4568,60 +4415,88 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                                 });
                               }}
                               aria-label={`Sélectionner ${r.refRecos}`}
-                              className="h-3.5 w-3.5 rounded border-slate-300 cursor-pointer"
+                              className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 cursor-pointer"
                             />
                           </td>
-                          <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
-                            {r.no}
+                          <td className="px-3 py-2.5 align-top">
+                            <div className="flex items-center gap-1.5 whitespace-nowrap">
+                              <span className="font-mono font-semibold text-slate-900">
+                                {r.refRecos}
+                              </span>
+                              <span className="font-mono text-[10px] text-slate-400">
+                                #{r.no}
+                              </span>
+                            </div>
+                            <div
+                              title={r.mission}
+                              className="mt-0.5 max-w-[190px] truncate text-[11px] text-slate-500"
+                            >
+                              {r.mission}
+                            </div>
                           </td>
-                          <td className="px-3 py-2.5 font-mono font-semibold text-slate-900 whitespace-nowrap">
-                            {r.refRecos}
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-800 leading-snug">
-                            <div className="font-medium text-slate-900">
+                          <td className="px-3 py-2.5 align-top leading-snug">
+                            <div
+                              title={r.intituleRecos}
+                              className="font-medium text-slate-900 line-clamp-2"
+                            >
                               {r.intituleRecos}
                             </div>
-                            <div className="mt-0.5 text-[11px] text-slate-500 line-clamp-2">
-                              {r.intitule}
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-700">{r.mission}</td>
-                          <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">
-                            {r.direction}
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-800 whitespace-nowrap">
-                            {r.responsable}
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-slate-600 tabular-nums whitespace-nowrap">
-                            {r.delai}
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-slate-600 tabular-nums whitespace-nowrap">
-                            {r.reportDelai || 'Néant'}
-                          </td>
-                          <td className="px-3 py-2.5 font-mono font-semibold text-rose-700 tabular-nums whitespace-nowrap">
-                            {item.effectiveDeadlineStr}
-                            {item.isReportedDeadline && (
-                              <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-sans font-semibold text-amber-800">
-                                rep.
-                              </span>
+                            {r.intitule && r.intitule !== r.intituleRecos && (
+                              <div
+                                title={r.intitule}
+                                className="mt-0.5 text-[11px] text-slate-500 line-clamp-1"
+                              >
+                                {r.intitule}
+                              </div>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono font-bold text-rose-700 tabular-nums whitespace-nowrap">
-                            +{item.daysOverdue} j
-                          </td>
-                          <td className="px-3 py-2.5 whitespace-nowrap">
-                            <span
-                              className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-semibold ${riskBadgeClass}`}
+                          <td className="px-3 py-2.5 align-top">
+                            <div
+                              title={r.direction}
+                              className="max-w-[165px] truncate font-medium text-slate-800"
                             >
-                              {r.evaluationRisque}
+                              {r.direction}
+                            </div>
+                            <div
+                              title={r.responsable}
+                              className="mt-0.5 max-w-[165px] truncate text-[11px] text-slate-500"
+                            >
+                              {r.responsable}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                            <div className="flex items-center gap-1 font-mono font-semibold text-slate-900 tabular-nums">
+                              <span>{item.effectiveDeadlineStr}</span>
+                              {item.isReportedDeadline && (
+                                <span className="rounded bg-amber-100 px-1 py-0.5 font-sans text-[9px] font-semibold text-amber-800">
+                                  rep.
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 font-mono text-[10.5px] text-slate-400 tabular-nums">
+                              Init : {r.delai}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2.5 text-right align-top whitespace-nowrap">
+                            <span
+                              className={`inline-block rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${delayPillClass}`}
+                            >
+                              +{item.daysOverdue} j
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 whitespace-nowrap">
-                            <span
-                              className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-medium ${statutBadgeClass}`}
-                            >
-                              {r.statut}
-                            </span>
+                          <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className={`inline-block rounded border px-1.5 py-0.5 text-[10.5px] font-semibold ${riskBadgeClass}`}
+                              >
+                                {r.evaluationRisque}
+                              </span>
+                              <span
+                                className={`inline-block rounded border px-1.5 py-0.5 text-[10.5px] font-medium ${statutBadgeClass}`}
+                              >
+                                {r.statut}
+                              </span>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -4630,6 +4505,236 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
                 </tbody>
               </table>
             </div>
+
+            {/* Fenêtre modale épurée de relance par email */}
+            {showRelanceModal && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Relancer par email"
+                onClick={() => setShowRelanceModal(false)}
+                className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[1px]"
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+                >
+                  {/* En-tête sobre */}
+                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Mail className="h-4 w-4 text-rose-700" aria-hidden="true" />
+                        <h3 className="text-sm font-semibold text-slate-900">
+                          Relancer par email
+                        </h3>
+                        <span className="rounded-md bg-rose-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-rose-800 border border-rose-200 tabular-nums">
+                          {targetedOverdueRows.length} reco(s)
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Expéditeur : ohada.finance@gmail.com ·{' '}
+                        {
+                          new Set(
+                            targetedOverdueRows
+                              .map((x) => (x.record.emailAudite || '').toLowerCase())
+                              .filter(Boolean)
+                          ).size
+                        }{' '}
+                        destinataire(s)
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowRelanceModal(false)}
+                      aria-label="Fermer la fenêtre de relance"
+                      className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {/* Corps épuré */}
+                  <div className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4 text-xs">
+                    {/* Option de regroupement */}
+                    <label className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 cursor-pointer">
+                      <span className="flex items-center gap-2 font-medium text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={relanceGroupByRecipient}
+                          onChange={(e) => setRelanceGroupByRecipient(e.target.checked)}
+                          className="h-3.5 w-3.5 rounded border-slate-300 text-rose-700"
+                        />
+                        <span>Grouper les recommandations par destinataire</span>
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {relanceGroupByRecipient ? '1 email / audité' : '1 email / reco'}
+                      </span>
+                    </label>
+
+                    {/* Aperçu synthétique du mail */}
+                    {relancePreviewSample && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span className="font-semibold uppercase tracking-wide">
+                            Aperçu du message (1er destinataire)
+                          </span>
+                          <span className="font-mono">
+                            {relancePreviewSample.rows.length} reco(s)
+                          </span>
+                        </div>
+
+                        <div className="space-y-1 text-[11.5px] text-slate-700">
+                          <div>
+                            <span className="text-slate-500">À :</span>{' '}
+                            <strong className="font-medium text-slate-900">
+                              {relancePreviewSample.to || '—'}
+                            </strong>{' '}
+                            <span className="text-slate-500">
+                              ({relancePreviewSample.responsable})
+                            </span>
+                          </div>
+                          {relancePreviewSample.cc && (
+                            <div>
+                              <span className="text-slate-500">Cc :</span>{' '}
+                              <span>{relancePreviewSample.cc}</span>
+                            </div>
+                          )}
+                          <div className="text-slate-900">
+                            <span className="text-slate-500">Objet :</span>{' '}
+                            <span className="font-medium">{relancePreviewSample.subject}</span>
+                          </div>
+                        </div>
+
+                        <div className="rounded-lg border border-slate-200 bg-white p-3 text-[11.5px] text-slate-700 space-y-2 leading-relaxed">
+                          <p>
+                            Bonjour <strong>{relancePreviewSample.responsable}</strong>,
+                          </p>
+                          <p>{relancePreviewSample.intro}</p>
+                          <div className="rounded-md bg-rose-50 px-2.5 py-1.5 font-mono text-[11px] text-rose-900">
+                            {Array.from(
+                              new Set(
+                                relancePreviewSample.rows.map((x) => x.record.refRecos)
+                              )
+                            ).join(' · ')}
+                          </div>
+                          <p>{relanceClosingTemplate}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Personnalisation optionnelle repliée par défaut */}
+                    <div className="rounded-xl border border-slate-200 bg-white">
+                      <button
+                        type="button"
+                        aria-expanded={showRelanceCustomOptions}
+                        onClick={() => setShowRelanceCustomOptions((v) => !v)}
+                        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span>Personnaliser l&apos;objet ou le texte (optionnel)</span>
+                        <ChevronDown
+                          className={`h-4 w-4 text-slate-400 transition-transform ${
+                            showRelanceCustomOptions ? 'rotate-180' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+
+                      {showRelanceCustomOptions && (
+                        <div className="space-y-2.5 border-t border-slate-200 p-3.5">
+                          <label className="block">
+                            <span className="text-[11px] font-medium text-slate-600">
+                              Objet personnalisé
+                            </span>
+                            <input
+                              type="text"
+                              value={relanceSubjectTemplate}
+                              onChange={(e) => setRelanceSubjectTemplate(e.target.value)}
+                              placeholder="Laisser vide pour l'objet standard dynamique"
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-rose-600"
+                            />
+                          </label>
+
+                          <label className="block">
+                            <span className="text-[11px] font-medium text-slate-600">
+                              Introduction personnalisée
+                            </span>
+                            <textarea
+                              rows={2}
+                              value={relanceIntroTemplate}
+                              onChange={(e) => setRelanceIntroTemplate(e.target.value)}
+                              placeholder="Laisser vide pour l'introduction standard"
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-rose-600"
+                            />
+                          </label>
+
+                          <label className="block">
+                            <span className="text-[11px] font-medium text-slate-600">
+                              Formule de clôture
+                            </span>
+                            <textarea
+                              rows={2}
+                              value={relanceClosingTemplate}
+                              onChange={(e) => setRelanceClosingTemplate(e.target.value)}
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-rose-600"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+
+                    {relanceResult && (
+                      <div
+                        className={`rounded-lg border px-3 py-2.5 text-xs ${
+                          relanceResult.ok
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                            : 'border-rose-200 bg-rose-50 text-rose-900'
+                        }`}
+                      >
+                        <div className="font-semibold">{relanceResult.message}</div>
+                        {relanceResult.details && relanceResult.details.length > 0 && (
+                          <ul className="mt-1.5 space-y-0.5 text-[11px]">
+                            {relanceResult.details.slice(0, 6).map((d, idx) => (
+                              <li key={idx}>
+                                • <strong>{d.recipientEmail || 'Sans email'}</strong> ({d.refSummary}) :{' '}
+                                {d.status} — {d.reason}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Pied de fenêtre épuré */}
+                  <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/80 px-5 py-3">
+                    <span className="text-[11px] text-slate-500">
+                      Workflow n8n · Gmail OAuth2
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isSendingRelance}
+                        onClick={() => void handleDispatchRelanceN8n(true)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      >
+                        {isSendingRelance ? 'Traitement...' : 'Simuler'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSendingRelance}
+                        onClick={() => void handleDispatchRelanceN8n(false)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-40 cursor-pointer"
+                      >
+                        <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {isSendingRelance ? 'Envoi...' : 'Envoyer les relances'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -4949,7 +4949,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                             (dm) =>
                               `- ${dm.code} (${dm.titre}) : +${dm.ecartJours}j de retard (${dm.progressionPct}%, fin prévue ${formatDateFr(dm.dateFinPrevue)})`
                           )
-                          .join('\n')}\n\nMerci de mettre à jour l'avancement dans AuditFlow.`;
+                          .join('\n')}\n\nMerci de mettre à jour l'avancement dans E-audit Workflow.`;
                         return (
                           <div
                             key={g.chefMission}
@@ -4973,7 +4973,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                             <div className="pt-1 flex gap-2">
                               <a
                                 href={`mailto:?subject=${encodeURIComponent(
-                                  `[AuditFlow] Relance Plan d'audit — ${g.chefMission}`
+                                  `[E-audit Workflow] Relance Plan d'audit — ${g.chefMission}`
                                 )}&body=${encodeURIComponent(bodyText)}`}
                                 className="inline-flex items-center gap-1 rounded bg-rose-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-rose-800"
                               >
