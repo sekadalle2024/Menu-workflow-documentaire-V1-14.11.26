@@ -53,7 +53,10 @@ import {
   DossierTreeNode,
 } from './types/dossier';
 import {
+  AuditPlanCustomRubrique,
   AuditPlanMissionMeta,
+  AuditPlanSortDirection,
+  AuditPlanSortField,
   ClientSessionConfig,
   MissionTodoTask,
   RecoCustomRubrique,
@@ -69,6 +72,20 @@ import {
   WorkflowTreeNode,
   WorkflowViewMode,
 } from './types/workflow';
+import {
+  addPlanStepInTree,
+  createPlanMissionInTree,
+  CreatePlanMissionInput,
+  deletePlanStepInTree,
+  duplicatePlanMissionInTree,
+  importPlanMissionsBatchInTree,
+  initializeAuditPlanExerciceInTree,
+  reallocateMissionTeamInTree,
+  reorderPlanStepInTree,
+  rescheduleMissionCascadeInTree,
+  sortPlanMissionsInTrees,
+  updatePlanStepInTree,
+} from './utils/auditPlanOps';
 import {
   addBlankRecoInTree,
   batchUpdateRecosStatusInTree,
@@ -333,6 +350,7 @@ export default function App() {
   const [redoStack, setRedoStack] = useState<HistorySnapshot[]>([]);
   const [riskCustomRubriques, setRiskCustomRubriques] = useState<RiskCustomRubrique[]>([]);
   const [recoCustomRubriques, setRecoCustomRubriques] = useState<RecoCustomRubrique[]>([]);
+  const [planCustomRubriques, setPlanCustomRubriques] = useState<AuditPlanCustomRubrique[]>([]);
 
   // Collaboration sans compte (Partage par URL)
   const [guestShareToken, setGuestShareToken] = useState<string | null>(() => {
@@ -2216,6 +2234,342 @@ export default function App() {
     [session.userSignature, pushUndoSnapshot, flashStatus]
   );
 
+  const handleCreatePlanMission = useCallback(
+    (input: CreatePlanMissionInput, targetNodeId?: string): string | null => {
+      const result = createPlanMissionInTree(
+        workflowTrees,
+        input,
+        targetNodeId,
+        session.userSignature
+      );
+      if (!result.createdMissionId) {
+        if (result.error) flashStatus(result.error);
+        return null;
+      }
+      pushUndoSnapshot('Ajout mission Plan annuel d’audit');
+      setWorkflowTrees(result.trees);
+      const path = findNodePath(result.trees, result.createdMissionId) || [];
+      setWfExpandedIds((prev) => {
+        const next = new Set(prev);
+        path.forEach((p) => next.add(p.id));
+        next.add(result.createdMissionId!);
+        return next;
+      });
+      setHighlightedNodeId(result.createdMissionId);
+      flashStatus(`Mission créée dans le Plan annuel d’audit (${input.code || input.titre}).`);
+      return result.createdMissionId;
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleImportPlanMissionsBatch = useCallback(
+    (
+      inputs: CreatePlanMissionInput[],
+      targetNodeId: string | undefined,
+      mode: 'append' | 'replace'
+    ): string | null => {
+      const result = importPlanMissionsBatchInTree(
+        workflowTrees,
+        inputs,
+        targetNodeId,
+        mode,
+        session.userSignature
+      );
+      if (result.importedCount === 0) {
+        flashStatus(result.error || 'Aucune mission valide importée.');
+        return null;
+      }
+      pushUndoSnapshot(
+        mode === 'replace'
+          ? `Remplacement Plan d’audit (${result.importedCount} missions)`
+          : `Import Excel Plan d’audit (${result.importedCount} missions)`
+      );
+      setWorkflowTrees(result.trees);
+      if (result.firstMissionId) {
+        const path = findNodePath(result.trees, result.firstMissionId) || [];
+        setWfExpandedIds((prev) => {
+          const next = new Set(prev);
+          path.forEach((p) => next.add(p.id));
+          return next;
+        });
+        setHighlightedNodeId(result.firstMissionId);
+      }
+      flashStatus(
+        `${result.importedCount} mission(s) intégrée(s) dans le Plan annuel d’audit.`
+      );
+      return result.firstMissionId;
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleDuplicatePlanMission = useCallback(
+    (missionNodeId: string): string | null => {
+      const result = duplicatePlanMissionInTree(
+        workflowTrees,
+        missionNodeId,
+        session.userSignature
+      );
+      if (!result.duplicatedMissionId) {
+        if (result.error) flashStatus(result.error);
+        return null;
+      }
+      pushUndoSnapshot('Duplication mission Plan annuel d’audit');
+      setWorkflowTrees(result.trees);
+      const path = findNodePath(result.trees, result.duplicatedMissionId) || [];
+      setWfExpandedIds((prev) => {
+        const next = new Set(prev);
+        path.forEach((p) => next.add(p.id));
+        next.add(result.duplicatedMissionId!);
+        return next;
+      });
+      setHighlightedNodeId(result.duplicatedMissionId);
+      flashStatus('Mission dupliquée avec toutes ses phases, étapes et tâches.');
+      return result.duplicatedMissionId;
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleInitializePlanExercice = useCallback(
+    (opts: {
+      rootId: string;
+      year: string;
+      reconductMissionIds?: string[];
+      resetProgress?: boolean;
+    }): { createdNatureId: string; reconductedCount: number } | null => {
+      const result = initializeAuditPlanExerciceInTree(
+        workflowTrees,
+        opts,
+        session.userSignature
+      );
+      if (result.error || !result.createdNatureId) {
+        if (result.error) flashStatus(result.error);
+        return null;
+      }
+      pushUndoSnapshot(`Initialisation Plan d’audit ${opts.year}`);
+      setWorkflowTrees(result.trees);
+      const path = findNodePath(result.trees, result.createdNatureId) || [];
+      setWfExpandedIds((prev) => {
+        const next = new Set(prev);
+        next.add(opts.rootId);
+        path.forEach((p) => next.add(p.id));
+        next.add(result.createdNatureId);
+        return next;
+      });
+      setHighlightedNodeId(result.createdNatureId);
+      flashStatus(
+        `Exercice ${opts.year} initialisé (${result.reconductedCount} mission(s) reconduite(s)).`
+      );
+      return {
+        createdNatureId: result.createdNatureId,
+        reconductedCount: result.reconductedCount,
+      };
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleReallocateMissionTeam = useCallback(
+    (
+      missionNodeId: string,
+      chefMission: string,
+      auditeurs: string[],
+      rebalanceTasks: boolean
+    ) => {
+      const result = reallocateMissionTeamInTree(
+        workflowTrees,
+        missionNodeId,
+        chefMission,
+        auditeurs,
+        rebalanceTasks,
+        session.userSignature
+      );
+      if (!result.updated) {
+        if (result.error) flashStatus(result.error);
+        return;
+      }
+      pushUndoSnapshot('Réallocation équipe mission Plan d’audit');
+      setWorkflowTrees(result.trees);
+      flashStatus(
+        `Équipe mise à jour (Chef : ${chefMission} · ${auditeurs.length} auditeur(s)).`
+      );
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleRescheduleMissionCascade = useCallback(
+    (
+      missionNodeId: string,
+      opts: {
+        mode: 'shift' | 'fit';
+        newDateDebut: string;
+        newDateFinPrevue?: string;
+        shiftDays?: number;
+        dureeSemaines?: number;
+      }
+    ) => {
+      const result = rescheduleMissionCascadeInTree(
+        workflowTrees,
+        missionNodeId,
+        opts,
+        session.userSignature
+      );
+      if (!result.updated) {
+        if (result.error) flashStatus(result.error);
+        return;
+      }
+      pushUndoSnapshot('Replanification en cascade Plan d’audit');
+      setWorkflowTrees(result.trees);
+      flashStatus('Dates de la mission, phases, étapes et tâches recalculées en cascade.');
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleAddPlanStep = useCallback(
+    (
+      missionNodeId: string,
+      phaseNodeId: string,
+      input: {
+        label: string;
+        dateDebut: string;
+        dateFin: string;
+        assignee: string;
+        crippNormRef?: string;
+      }
+    ): string | null => {
+      const result = addPlanStepInTree(
+        workflowTrees,
+        missionNodeId,
+        phaseNodeId,
+        input,
+        session.userSignature
+      );
+      if (!result.createdStepId) {
+        if (result.error) flashStatus(result.error);
+        return null;
+      }
+      pushUndoSnapshot('Ajout étape mission Plan d’audit');
+      setWorkflowTrees(result.trees);
+      setWfExpandedIds((prev) => {
+        const next = new Set(prev);
+        next.add(missionNodeId);
+        next.add(phaseNodeId);
+        next.add(result.createdStepId!);
+        return next;
+      });
+      flashStatus(`Étape « ${input.label} » ajoutée à la mission.`);
+      return result.createdStepId;
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleUpdatePlanStep = useCallback(
+    (
+      stepNodeId: string,
+      patch: {
+        label?: string;
+        assignee?: string;
+        dateDebut?: string;
+        dateFin?: string;
+        dateFinReelle?: string;
+        progressionPct?: number;
+      }
+    ) => {
+      const result = updatePlanStepInTree(
+        workflowTrees,
+        stepNodeId,
+        patch,
+        session.userSignature
+      );
+      if (!result.updated) {
+        if (result.error) flashStatus(result.error);
+        return;
+      }
+      pushUndoSnapshot('Modification étape mission Plan d’audit');
+      setWorkflowTrees(result.trees);
+      flashStatus('Étape de mission mise à jour.');
+    },
+    [workflowTrees, session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleDeletePlanStep = useCallback(
+    (stepNodeId: string) => {
+      const result = deletePlanStepInTree(workflowTrees, stepNodeId);
+      if (!result.deletedLabel) {
+        if (result.error) flashStatus(result.error);
+        return;
+      }
+      pushUndoSnapshot('Suppression étape mission Plan d’audit');
+      setWorkflowTrees(result.trees);
+      flashStatus(`Étape « ${result.deletedLabel} » supprimée.`);
+    },
+    [workflowTrees, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleReorderPlanStep = useCallback(
+    (phaseNodeId: string, stepNodeId: string, direction: 'up' | 'down') => {
+      pushUndoSnapshot('Réordonnancement étape Plan d’audit');
+      setWorkflowTrees((prev) =>
+        reorderPlanStepInTree(prev, phaseNodeId, stepNodeId, direction)
+      );
+    },
+    [pushUndoSnapshot]
+  );
+
+  const handleAddPlanRubrique = useCallback(
+    (input: {
+      label: string;
+      multiline?: boolean;
+      initialValueForCurrent?: string;
+      missionNodeId?: string;
+    }) => {
+      const cleanLabel = input.label.trim();
+      if (!cleanLabel) return;
+      const slug = cleanLabel
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 32);
+      const key = `${slug || 'rub_plan'}_${Date.now().toString(36)}`;
+      const newRubrique: AuditPlanCustomRubrique = {
+        id: `pa-rub-${Date.now().toString(36)}`,
+        key,
+        label: cleanLabel,
+        header: cleanLabel,
+        multiline: input.multiline,
+      };
+      setPlanCustomRubriques((prev) => [...prev, newRubrique]);
+      if (input.initialValueForCurrent && input.missionNodeId) {
+        pushUndoSnapshot('Ajout rubrique personnalisée Plan d’audit');
+        setWorkflowTrees((prev) =>
+          updatePlanMissionMetaInTree(
+            prev,
+            input.missionNodeId!,
+            { customFields: { [key]: input.initialValueForCurrent! } },
+            session.userSignature
+          )
+        );
+      }
+      flashStatus(`Rubrique « ${cleanLabel} » ajoutée à toutes les missions du Plan.`);
+    },
+    [session.userSignature, pushUndoSnapshot, flashStatus]
+  );
+
+  const handleSortPlanMissions = useCallback(
+    (
+      field: AuditPlanSortField,
+      direction: AuditPlanSortDirection,
+      scopeNodeId?: string
+    ) => {
+      pushUndoSnapshot(`Tri des missions Plan d’audit (${field})`);
+      setWorkflowTrees((prev) =>
+        sortPlanMissionsInTrees(prev, field, direction, scopeNodeId)
+      );
+      flashStatus(`Missions du Plan d’audit triées (${field} · ${direction}).`);
+    },
+    [pushUndoSnapshot, flashStatus]
+  );
+
   const handleUpdateRecoMeta = useCallback(
     (recoNodeId: string, patch: Partial<RecoSourceMetadata>) => {
       pushUndoSnapshot('Modification fiche Suivi Recos');
@@ -3917,6 +4271,19 @@ export default function App() {
         onInjectPlanMissions={handleInjectPlanMissions}
         onUpdatePlanStepDates={handleUpdatePlanStepDates}
         onUpdatePlanMissionMeta={handleUpdatePlanMissionMeta}
+        planCustomRubriques={planCustomRubriques}
+        onCreatePlanMission={handleCreatePlanMission}
+        onImportPlanMissionsBatch={handleImportPlanMissionsBatch}
+        onDuplicatePlanMission={handleDuplicatePlanMission}
+        onInitializePlanExercice={handleInitializePlanExercice}
+        onReallocateMissionTeam={handleReallocateMissionTeam}
+        onRescheduleMissionCascade={handleRescheduleMissionCascade}
+        onAddPlanStep={handleAddPlanStep}
+        onUpdatePlanStep={handleUpdatePlanStep}
+        onDeletePlanStep={handleDeletePlanStep}
+        onReorderPlanStep={handleReorderPlanStep}
+        onAddPlanRubrique={handleAddPlanRubrique}
+        onSortPlanMissions={handleSortPlanMissions}
         onUpdateRecoMeta={handleUpdateRecoMeta}
         recoCustomRubriques={recoCustomRubriques}
         onAddBlankReco={handleAddBlankReco}

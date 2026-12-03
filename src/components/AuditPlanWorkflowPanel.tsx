@@ -1,29 +1,44 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Briefcase,
   Building2,
+  CalendarPlus,
   CalendarRange,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
+  CopyPlus,
+  Download,
   FileSpreadsheet,
+  Filter,
   FolderKanban,
   GanttChart,
   Hash,
   Layers,
   ListTodo,
+  Mail,
+  Menu,
   Plus,
   RefreshCw,
+  Search,
+  Send,
+  Share2,
   ShieldAlert,
   SquarePen,
   Target,
   Trash2,
   TrendingUp,
+  Upload,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import {
+  AUDIT_PLAN_PHASES_ORDER,
   AUDIT_PLAN_SCHEDULE_META,
   AUDIT_PLAN_STEP_TASK_EXAMPLES,
   computeAuditPlanMetrics,
@@ -34,8 +49,11 @@ import {
   LiveAuditPlanMission,
 } from '../data/auditPlanWorkflowData';
 import {
+  AuditPlanCustomRubrique,
   AuditPlanMissionMeta,
   AuditPlanScheduleStatus,
+  AuditPlanSortDirection,
+  AuditPlanSortField,
   AuditPlanTaskUnit,
   MethodologyAssessment,
   MissionTodoTask,
@@ -44,26 +62,53 @@ import {
 } from '../types/workflow';
 import {
   addWorkingDays,
+  CRIPP_STANDARDS,
   DEFAULT_AUDITOR_PROFILES,
   round2,
   snapToWorkingDay,
   WORKDAY_HOURS,
 } from '../utils/auditTodoOps';
+import {
+  buildDelayReminderSummaryForChefs,
+  collectAuditPlanDestinations,
+  computeAuditorWorkloadMatrix,
+  CreatePlanMissionInput,
+  downloadAuditPlanTemplateExcel,
+  exportAuditPlanToExcel,
+  generateUniquePlanCode,
+  mapRawRowsToPlanInputs,
+  ParsedPlanExcelSheetPreview,
+  parsePlanExcelFileRawRows,
+  sortPlanMissions,
+} from '../utils/auditPlanOps';
 
 export type AuditPlanPanelMode =
   | 'integrer'
   | 'integrale'
   | 'planification'
   | 'gantt-mission'
-  | 'gantt-annuel';
+  | 'gantt-annuel'
+  | 'add-mission'
+  | 'import-excel'
+  | 'new-exercice'
+  | 'edit-all'
+  | 'equipe'
+  | 'replanifier'
+  | 'steps-crud'
+  | 'add-rubrique'
+  | 'filter-sort';
 
 interface AuditPlanWorkflowPanelProps {
   trees: WorkflowTreeNode[];
   scopeNodeId?: string;
   initialMode?: AuditPlanPanelMode;
+  initialModeNonce?: number;
   initialMissionId?: string;
   initialStepId?: string;
   userSignature: string;
+  actionBanner?: string | null;
+  checkedMissionIds?: string[];
+  customRubriques?: AuditPlanCustomRubrique[];
   onClose?: () => void;
   onInjectPlanMissions: (targetNodeId: string, count: number) => void;
   onUpdateStepDates: (
@@ -101,29 +146,106 @@ interface AuditPlanWorkflowPanelProps {
   ) => void;
   onDeleteTodoTask: (nodeId: string, taskId: string) => void;
   onJumpToNode?: (nodeId: string) => void;
+  onCreatePlanMission?: (
+    input: CreatePlanMissionInput,
+    targetNodeId?: string
+  ) => string | null;
+  onImportPlanMissionsBatch?: (
+    inputs: CreatePlanMissionInput[],
+    targetNodeId: string | undefined,
+    mode: 'append' | 'replace'
+  ) => string | null;
+  onDuplicatePlanMission?: (missionNodeId: string) => string | null;
+  onInitializePlanExercice?: (opts: {
+    rootId: string;
+    year: string;
+    reconductMissionIds?: string[];
+    resetProgress?: boolean;
+  }) => { createdNatureId: string; reconductedCount: number } | null;
+  onReallocateMissionTeam?: (
+    missionNodeId: string,
+    chefMission: string,
+    auditeurs: string[],
+    rebalanceTasks: boolean
+  ) => void;
+  onRescheduleMissionCascade?: (
+    missionNodeId: string,
+    opts: {
+      mode: 'shift' | 'fit';
+      newDateDebut: string;
+      newDateFinPrevue?: string;
+      shiftDays?: number;
+      dureeSemaines?: number;
+    }
+  ) => void;
+  onAddPlanStep?: (
+    missionNodeId: string,
+    phaseNodeId: string,
+    input: {
+      label: string;
+      dateDebut: string;
+      dateFin: string;
+      assignee: string;
+      crippNormRef?: string;
+    }
+  ) => string | null;
+  onUpdatePlanStep?: (
+    stepNodeId: string,
+    patch: {
+      label?: string;
+      assignee?: string;
+      dateDebut?: string;
+      dateFin?: string;
+      dateFinReelle?: string;
+      progressionPct?: number;
+    }
+  ) => void;
+  onDeletePlanStep?: (stepNodeId: string) => void;
+  onReorderPlanStep?: (
+    phaseNodeId: string,
+    stepNodeId: string,
+    direction: 'up' | 'down'
+  ) => void;
+  onAddPlanRubrique?: (input: {
+    label: string;
+    multiline?: boolean;
+    initialValueForCurrent?: string;
+    missionNodeId?: string;
+  }) => void;
+  onSortPlanMissions?: (
+    field: AuditPlanSortField,
+    direction: AuditPlanSortDirection,
+    scopeNodeId?: string
+  ) => void;
+  onShareNodeById?: (nodeId: string) => void;
   compact?: boolean;
 }
 
-const MONTHS_2026 = [
-  { key: '2026-01', label: 'Jan', days: 31 },
-  { key: '2026-02', label: 'Fév', days: 28 },
-  { key: '2026-03', label: 'Mar', days: 31 },
-  { key: '2026-04', label: 'Avr', days: 30 },
-  { key: '2026-05', label: 'Mai', days: 31 },
-  { key: '2026-06', label: 'Juin', days: 30 },
-  { key: '2026-07', label: 'Juil', days: 31 },
-  { key: '2026-08', label: 'Août', days: 31 },
-  { key: '2026-09', label: 'Sep', days: 30 },
-  { key: '2026-10', label: 'Oct', days: 31 },
-  { key: '2026-11', label: 'Nov', days: 30 },
-  { key: '2026-12', label: 'Déc', days: 31 },
+const MONTHS_SHORT = [
+  'Jan',
+  'Fév',
+  'Mar',
+  'Avr',
+  'Mai',
+  'Juin',
+  'Juil',
+  'Août',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Déc',
 ];
 
-function dayOfYear2026(isoDate: string): number {
-  const start = new Date('2026-01-01T12:00:00').getTime();
+function dayOfYearForYear(isoDate: string, year = '2026'): number {
+  const yr = (year.match(/\d{4}/)?.[0] || '2026');
+  const start = new Date(`${yr}-01-01T12:00:00`).getTime();
   const target = new Date(`${isoDate}T12:00:00`).getTime();
   if (Number.isNaN(target)) return 0;
   return Math.max(0, Math.min(365, Math.round((target - start) / 86_400_000)));
+}
+
+function dayOfYear2026(isoDate: string): number {
+  return dayOfYearForYear(isoDate, '2026');
 }
 
 function formatDateFr(iso?: string): string {
@@ -163,9 +285,13 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
   trees,
   scopeNodeId,
   initialMode = 'integrer',
+  initialModeNonce = 0,
   initialMissionId,
   initialStepId,
   userSignature,
+  actionBanner,
+  checkedMissionIds = [],
+  customRubriques = [],
   onClose,
   onInjectPlanMissions,
   onUpdateStepDates,
@@ -174,9 +300,24 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
   onUpdateTodoTask,
   onDeleteTodoTask,
   onJumpToNode,
+  onCreatePlanMission,
+  onImportPlanMissionsBatch,
+  onDuplicatePlanMission,
+  onInitializePlanExercice,
+  onReallocateMissionTeam,
+  onRescheduleMissionCascade,
+  onAddPlanStep,
+  onUpdatePlanStep,
+  onDeletePlanStep,
+  onReorderPlanStep,
+  onAddPlanRubrique,
+  onSortPlanMissions,
+  onShareNodeById,
   compact = false,
 }) => {
   const [mode, setMode] = useState<AuditPlanPanelMode>(initialMode);
+  const [localBanner, setLocalBanner] = useState<string | null>(actionBanner || null);
+  const [showMenuRecherche, setShowMenuRecherche] = useState(false);
   const [expandedAccordionIds, setExpandedAccordionIds] = useState<Set<string>>(
     () => new Set(['col-mission'])
   );
@@ -197,10 +338,90 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
   const [editFinPrevueDraft, setEditFinPrevueDraft] = useState('');
   const [editFinReelleDraft, setEditFinReelleDraft] = useState('');
   const [editProgDraft, setEditProgDraft] = useState<number>(0);
+  const [editCustomDraft, setEditCustomDraft] = useState<Record<string, string>>({});
   const [injectCount, setInjectCount] = useState<number>(12);
   const [scheduleFilter, setScheduleFilter] = useState<'all' | AuditPlanScheduleStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [ganttUnit, setGanttUnit] = useState<AuditPlanTaskUnit>('jour');
+
+  // Action 1 : Nouvelle mission (fiche guidée + 17 étapes auto)
+  const planDestinations = useMemo(() => collectAuditPlanDestinations(trees), [trees]);
+  const [newMissionDestId, setNewMissionDestId] = useState<string>('');
+  const [newCode, setNewCode] = useState<string>('');
+  const [newTitre, setNewTitre] = useState<string>('');
+  const [newExercice, setNewExercice] = useState<string>('2026');
+  const [newSecteur, setNewSecteur] = useState<string>('Industrie');
+  const [newDirection, setNewDirection] = useState<string>('Direction Technique & Maintenance');
+  const [newPerimetre, setNewPerimetre] = useState<string>('');
+  const [newObjectif, setNewObjectif] = useState<string>('');
+  const [newRisque, setNewRisque] = useState<AuditPlanMissionMeta['risque']>('Élevé');
+  const [newNormeCripp, setNewNormeCripp] = useState<string>(CRIPP_STANDARDS[0]);
+  const [newChef, setNewChef] = useState<string>(userSignature || 'SEK');
+  const [newAuditeurs, setNewAuditeurs] = useState<string[]>(['SEK', 'JFK', 'TAK']);
+  const [newStartDate, setNewStartDate] = useState<string>('2026-06-01');
+  const [newDureeSemaines, setNewDureeSemaines] = useState<number>(3);
+
+  // Action 2 : Import Excel / CSV
+  const excelInputRef = useRef<HTMLInputElement | null>(null);
+  const [excelFile, setExcelFile] = useState<File | null>(null);
+  const [excelPreview, setExcelPreview] = useState<ParsedPlanExcelSheetPreview | null>(null);
+  const [excelMapping, setExcelMapping] = useState<Record<string, string>>({});
+  const [excelImportMode, setExcelImportMode] = useState<'append' | 'replace'>('append');
+  const [excelDestId, setExcelDestId] = useState<string>('');
+  const [excelError, setExcelError] = useState<string | null>(null);
+
+  // Action 5 : Nouvel exercice Plan d'audit
+  const [initRootId, setInitRootId] = useState<string>('root-workflow');
+  const [initYear, setInitYear] = useState<string>('2027');
+  const [initReconductIds, setInitReconductIds] = useState<string[]>([]);
+  const [initResetProgress, setInitResetProgress] = useState<boolean>(true);
+
+  // Action 6 : Édition globale complète (toutes les colonnes + rubriques perso)
+  const [bulkFormNormeCripp, setBulkFormNormeCripp] = useState<string>('');
+  const [bulkFormBudget, setBulkFormBudget] = useState<number>(120);
+  const [bulkFormRealisees, setBulkFormRealisees] = useState<number>(0);
+
+  // Action 7 : Équipe & charge 08h/j
+  const [teamChefDraft, setTeamChefDraft] = useState<string>('SEK');
+  const [teamAuditeursDraft, setTeamAuditeursDraft] = useState<string[]>(['SEK', 'JFK']);
+  const [teamRebalanceTasks, setTeamRebalanceTasks] = useState<boolean>(true);
+  const [customAuditorInput, setCustomAuditorInput] = useState<string>('');
+
+  // Action 8 : Replanification en cascade
+  const [cascadeMode, setCascadeMode] = useState<'shift' | 'fit'>('shift');
+  const [cascadeShiftDays, setCascadeShiftDays] = useState<number>(5);
+  const [cascadeStartDate, setCascadeStartDate] = useState<string>('2026-01-12');
+  const [cascadeEndDate, setCascadeEndDate] = useState<string>('2026-01-30');
+  const [cascadeWeeks, setCascadeWeeks] = useState<number>(3);
+
+  // Action 9 : CRUD Étapes de mission
+  const [newStepPhaseId, setNewStepPhaseId] = useState<string>('');
+  const [newStepLabel, setNewStepLabel] = useState<string>('');
+  const [newStepAssignee, setNewStepAssignee] = useState<string>('SEK');
+  const [newStepStart, setNewStepStart] = useState<string>('2026-01-12');
+  const [newStepEnd, setNewStepEnd] = useState<string>('2026-01-16');
+  const [editingStepId, setEditingStepId] = useState<string | null>(null);
+  const [stepEditLabel, setStepEditLabel] = useState<string>('');
+  const [stepEditAssignee, setStepEditAssignee] = useState<string>('SEK');
+  const [stepEditProg, setStepEditProg] = useState<number>(0);
+  const [confirmDeleteStepId, setConfirmDeleteStepId] = useState<string | null>(null);
+
+  // Action 10 : Ajouter rubrique personnalisée
+  const [newRubLabel, setNewRubLabel] = useState<string>('');
+  const [newRubMultiline, setNewRubMultiline] = useState<boolean>(false);
+  const [newRubInitialVal, setNewRubInitialVal] = useState<string>('');
+
+  // Action 15 : Filtrer, Trier & Actions groupées
+  const [advFilterExercice, setAdvFilterExercice] = useState<string>('all');
+  const [advFilterRisque, setAdvFilterRisque] = useState<string>('all');
+  const [advFilterDirection, setAdvFilterDirection] = useState<string>('all');
+  const [advFilterAuditor, setAdvFilterAuditor] = useState<string>('all');
+  const [sortField, setSortField] = useState<AuditPlanSortField>('no');
+  const [sortDir, setSortDir] = useState<AuditPlanSortDirection>('asc');
+  const [batchSelectedIds, setBatchSelectedIds] = useState<Set<string>>(
+    () => new Set(checkedMissionIds)
+  );
+  const [showRelancePreview, setShowRelancePreview] = useState<boolean>(false);
 
   // Résoudre la racine Plan annuel d'audit cible
   const planNatureNode = useMemo(() => {
@@ -227,6 +448,11 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
     [trees, planNatureNode?.id, scopeNodeId]
   );
 
+  const allPlanMissions = useMemo(
+    () => extractPlanMissionsFromTrees(trees),
+    [trees]
+  );
+
   const metrics = useMemo(() => computeAuditPlanMetrics(missions), [missions]);
 
   const [selectedMissionId, setSelectedMissionId] = useState<string>(
@@ -235,7 +461,12 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
 
   useEffect(() => {
     setMode(initialMode);
-  }, [initialMode, initialMissionId, initialStepId]);
+    setShowMenuRecherche(false);
+  }, [initialMode, initialModeNonce, initialMissionId, initialStepId]);
+
+  useEffect(() => {
+    setLocalBanner(actionBanner || null);
+  }, [actionBanner, initialModeNonce]);
 
   useEffect(() => {
     if (initialMissionId && missions.some((m) => m.node.id === initialMissionId)) {
@@ -252,6 +483,62 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
     () => missions.find((m) => m.node.id === selectedMissionId) || missions[0],
     [missions, selectedMissionId]
   );
+
+  useEffect(() => {
+    if (!newMissionDestId && (planNatureNode?.id || planDestinations[0]?.id)) {
+      setNewMissionDestId(planNatureNode?.id || planDestinations[0]?.id || '');
+    }
+    if (!excelDestId && (planNatureNode?.id || planDestinations[0]?.id)) {
+      setExcelDestId(planNatureNode?.id || planDestinations[0]?.id || '');
+    }
+  }, [planNatureNode?.id, planDestinations, newMissionDestId, excelDestId]);
+
+  useEffect(() => {
+    if (mode === 'add-mission' && !newCode) {
+      setNewCode(generateUniquePlanCode(trees, newExercice, 'IND'));
+    }
+  }, [mode, newCode, newExercice, trees]);
+
+  useEffect(() => {
+    if (!selectedMission) return;
+    const m = selectedMission.meta;
+    const rawTitre = selectedMission.node.label.startsWith(`${m.code} · `)
+      ? selectedMission.node.label.slice(`${m.code} · `.length)
+      : selectedMission.node.label;
+    setEditCodeDraft(m.code);
+    setEditTitreDraft(rawTitre);
+    setEditSecteurDraft(m.secteur);
+    setEditExerciceDraft(m.exercice);
+    setEditDirectionDraft(m.direction);
+    setEditPerimetreDraft(m.perimetre);
+    setEditObjectifDraft(m.objectif);
+    setEditRisqueDraft(m.risque);
+    setEditChefDraft(m.chefMission);
+    setEditAuditeursDraft([...m.auditeurs]);
+    setEditDureeDraft(m.dureeSemaines);
+    setEditDebutDraft(m.dateDebut);
+    setEditFinPrevueDraft(m.dateFinPrevue);
+    setEditFinReelleDraft(m.dateFinReelle || m.dateFinPrevue);
+    setEditProgDraft(m.progressionPct);
+    setEditCustomDraft({ ...(m.customFields || {}) });
+    setBulkFormNormeCripp(m.normeCripp);
+    setBulkFormBudget(m.budgetHeures);
+    setBulkFormRealisees(m.heuresRealisees);
+
+    setTeamChefDraft(m.chefMission);
+    setTeamAuditeursDraft([...m.auditeurs]);
+
+    setCascadeStartDate(m.dateDebut);
+    setCascadeEndDate(m.dateFinPrevue);
+    setCascadeWeeks(m.dureeSemaines);
+
+    if (selectedMission.phases[0]) {
+      setNewStepPhaseId(selectedMission.phases[0].node.id);
+      setNewStepStart(selectedMission.phases[0].dateDebut);
+      setNewStepEnd(selectedMission.phases[0].dateFin);
+      setNewStepAssignee(m.auditeurs[0] || m.chefMission);
+    }
+  }, [selectedMission]);
 
   useEffect(() => {
     setEditingAccordionId(null);
@@ -479,179 +766,420 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
     setTaskActualEndDraft('');
   };
 
+  const availableAuditorCodes = useMemo(() => {
+    const set = new Set<string>(DEFAULT_AUDITOR_PROFILES.map((p) => p.code));
+    missions.forEach((m) => {
+      if (m.meta.chefMission) set.add(m.meta.chefMission);
+      m.meta.auditeurs.forEach((a) => set.add(a));
+    });
+    return Array.from(set);
+  }, [missions]);
+
+  const workloadMatrix = useMemo(
+    () => computeAuditorWorkloadMatrix(allPlanMissions),
+    [allPlanMissions]
+  );
+
+  const advFilteredMissions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = missions.filter((m) => {
+      if (scheduleFilter !== 'all' && m.meta.statutProgression !== scheduleFilter) return false;
+      if (advFilterExercice !== 'all' && m.meta.exercice !== advFilterExercice) return false;
+      if (advFilterRisque !== 'all' && m.meta.risque !== advFilterRisque) return false;
+      if (advFilterDirection !== 'all' && m.meta.direction !== advFilterDirection) return false;
+      if (
+        advFilterAuditor !== 'all' &&
+        m.meta.chefMission !== advFilterAuditor &&
+        !m.meta.auditeurs.includes(advFilterAuditor)
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        m.meta.code.toLowerCase().includes(q) ||
+        m.node.label.toLowerCase().includes(q) ||
+        m.meta.direction.toLowerCase().includes(q) ||
+        m.meta.objectif.toLowerCase().includes(q) ||
+        m.meta.auditeurs.some((a) => a.toLowerCase().includes(q))
+      );
+    });
+    return sortPlanMissions(list, sortField, sortDir);
+  }, [
+    missions,
+    scheduleFilter,
+    searchQuery,
+    advFilterExercice,
+    advFilterRisque,
+    advFilterDirection,
+    advFilterAuditor,
+    sortField,
+    sortDir,
+  ]);
+
+  const ganttAnnualYear = useMemo(() => {
+    const yrs = new Set(filteredMissions.map((m) => m.meta.exercice).filter(Boolean));
+    if (yrs.size === 1) return Array.from(yrs)[0];
+    return selectedMission?.meta.exercice || '2026';
+  }, [filteredMissions, selectedMission?.meta.exercice]);
+
   return (
     <section
-      aria-label="Workflow Plan annuel d’audit — Exercice 2026"
+      aria-label="Workflow Plan annuel d’audit"
       className={`flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50 text-slate-900 ${
         compact ? 'border-b border-slate-700 lg:border-b-0 lg:border-r lg:border-slate-800' : 'rounded-xl border border-slate-200'
       }`}
     >
-      {/* En-tête : sobre et épuré en mode détail du plan (compact), complet pour les vues Gantt/Planification */}
-      {compact && mode === 'integrale' ? (
-        <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-3.5 text-slate-900">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[11px] font-medium text-slate-500">
-                Plan annuel d&apos;audit · Exercice {selectedMission?.meta.exercice || '2026'}
-              </div>
-              <h2 className="mt-0.5 truncate text-base font-semibold text-slate-900">
-                Détail du plan — {selectedMission?.node.label || 'Mission'}
-              </h2>
-            </div>
-            {onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Fermer le détail du plan"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="shrink-0 border-b border-slate-200 bg-slate-900 px-4 py-3 text-white">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs text-slate-300">
-                <CalendarRange className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                <span>Workflow Plan annuel d&apos;audit · Industrie 2026</span>
-                {mode !== 'integrale' && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums text-sky-300">
-                      {metrics.nbMissions} missions
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums text-slate-300">
-                      Moy. {metrics.avgDurationWeeks} sem. / {metrics.avgAuditorsPerMission} auditeurs
-                    </span>
-                  </>
-                )}
-              </div>
-              <h2 className="mt-0.5 truncate font-display text-base font-semibold text-white">
-                {mode === 'integrale'
-                  ? 'Détail du Plan annuel d’audit (10 colonnes clés)'
-                  : 'Pilotage Plan d’Audit Annuel, Planification 08h/j & Gantt Multi-Niveau'}
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {mode !== 'integrale' && (
-                <div className="hidden xl:flex items-center gap-4 border-r border-slate-700 pr-4 text-xs">
-                  <div>
-                    <div className="text-[10px] text-slate-400">Avancement</div>
-                    <div className="font-mono font-semibold text-white tabular-nums">
-                      {metrics.avgProgressionPct}%
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-slate-400">Normal</div>
-                    <div className="font-mono font-semibold text-emerald-400 tabular-nums">
-                      {metrics.countNormal}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-slate-400">En avance</div>
-                    <div className="font-mono font-semibold text-sky-400 tabular-nums">
-                      {metrics.countAhead}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-slate-400">En retard</div>
-                    <div className="font-mono font-semibold text-red-400 tabular-nums">
-                      {metrics.countLate}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-slate-400">Écart cumulé</div>
-                    <div className="font-mono font-semibold text-amber-300 tabular-nums">
-                      {metrics.totalVarianceHours > 0
-                        ? `+${metrics.totalVarianceHours}h`
-                        : `${metrics.totalVarianceHours}h`}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {onClose && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Fermer le panneau Plan annuel d’audit"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+      {/* En-tête unifié 1 ligne : Titre + Métadonnées + Menu & Recherche + Fermer */}
+      {(() => {
+        const isLightHeader = compact && mode === 'integrale';
+        return (
+          <div
+            className={`shrink-0 border-b px-4 py-2.5 ${
+              isLightHeader
+                ? 'border-slate-200 bg-white text-slate-900'
+                : 'border-slate-800 bg-slate-900 text-white'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div
+                  className={`flex flex-wrap items-center gap-1.5 text-[11px] font-medium ${
+                    isLightHeader ? 'text-slate-500' : 'text-slate-300'
+                  }`}
                 >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Navigation entre les 5 vues du Workflow Plan annuel d'audit */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div
-              role="tablist"
-              aria-label="Vues du Plan annuel d'audit"
-              className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-800 p-1"
-            >
-              {(
-                [
-                  { id: 'integrer', label: 'Intégrer le plan d’audit', icon: FileSpreadsheet },
-                  { id: 'integrale', label: 'Plan d’audit intégrale', icon: FolderKanban },
-                  { id: 'planification', label: 'Planification des tâches', icon: ListTodo },
-                  { id: 'gantt-mission', label: 'Gantt par Mission (Niv. 1)', icon: Layers },
-                  { id: 'gantt-annuel', label: 'Gantt Plan annuel (Niv. 2)', icon: GanttChart },
-                ] as Array<{
-                  id: AuditPlanPanelMode;
-                  label: string;
-                  icon: React.ComponentType<{ className?: string }>;
-                }>
-              ).map((tab) => {
-                const Icon = tab.icon;
-                const isActive = mode === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setMode(tab.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      isActive
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'text-slate-300 hover:bg-slate-700/70 hover:text-white'
+                  <CalendarRange
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      isLightHeader ? 'text-blue-600' : 'text-sky-400'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Plan annuel d&apos;audit · Exercice {selectedMission?.meta.exercice || '2026'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span
+                    className={`font-mono tabular-nums ${
+                      isLightHeader ? 'text-slate-700' : 'text-sky-300'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{tab.label}</span>
+                    {metrics.nbMissions} missions
+                  </span>
+                  {mode !== 'integrale' && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">
+                        {metrics.avgProgressionPct}% avancement
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums text-amber-300">
+                        {metrics.totalVarianceHours > 0
+                          ? `+${metrics.totalVarianceHours}h`
+                          : `${metrics.totalVarianceHours}h`}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <h2
+                  className={`mt-0.5 truncate text-sm sm:text-base font-semibold ${
+                    isLightHeader ? 'text-slate-900' : 'font-display text-white'
+                  }`}
+                >
+                  {mode === 'integrale'
+                    ? `Détail du plan — ${selectedMission?.node.label || 'Mission'}`
+                    : mode === 'add-mission'
+                    ? 'Ajouter une nouvelle mission d’audit (17 étapes CRIPP auto)'
+                    : mode === 'import-excel'
+                    ? 'Importer / Intégrer un Plan annuel depuis Excel ou CSV'
+                    : mode === 'new-exercice'
+                    ? 'Initialiser un nouvel exercice du Plan annuel d’audit'
+                    : mode === 'edit-all'
+                    ? 'Modification complète des données de la mission'
+                    : mode === 'equipe'
+                    ? 'Affectation équipe d’auditeurs & Charge quotidienne 08h/j'
+                    : mode === 'replanifier'
+                    ? 'Replanification en cascade (Phases, 17 Étapes & Gantts)'
+                    : mode === 'steps-crud'
+                    ? 'Gestion CRUD des étapes & diligences de la mission'
+                    : mode === 'add-rubrique'
+                    ? 'Ajouter une rubrique / colonne personnalisée au Plan d’audit'
+                    : mode === 'filter-sort'
+                    ? 'Filtrage avancé, Tri multi-critères & Actions groupées'
+                    : 'Pilotage Plan d’Audit Annuel, Planification 08h/j & Gantt Multi-Niveau'}
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  aria-expanded={showMenuRecherche}
+                  onClick={() => setShowMenuRecherche((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isLightHeader
+                      ? showMenuRecherche ||
+                        searchQuery.trim().length > 0 ||
+                        scheduleFilter !== 'all'
+                        ? 'border-blue-600 bg-blue-50 text-blue-800 hover:bg-blue-100'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      : showMenuRecherche ||
+                        searchQuery.trim().length > 0 ||
+                        scheduleFilter !== 'all'
+                      ? 'border-sky-400 bg-sky-950/80 text-sky-100'
+                      : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  }`}
+                >
+                  <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Menu &amp; Recherche</span>
+                  {(searchQuery.trim().length > 0 || scheduleFilter !== 'all') && (
+                    <span
+                      className={`rounded px-1 font-mono text-[10px] ${
+                        isLightHeader
+                          ? 'bg-blue-700/10 text-blue-800'
+                          : 'bg-sky-400/20 text-sky-200'
+                      }`}
+                    >
+                      filtre
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      showMenuRecherche ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {onClose && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Fermer le panneau Plan annuel d’audit"
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border cursor-pointer ${
+                      isLightHeader
+                        ? 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                        : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
+                    }`}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
-                );
-              })}
+                )}
+              </div>
             </div>
 
-            {mode !== 'integrale' && (
-              <div className="flex items-center gap-2 text-[11px] text-slate-300">
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-sky-500" aria-hidden="true" />
-                  <span>En avance</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" aria-hidden="true" />
-                  <span>Progression normale</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-red-500" aria-hidden="true" />
-                  <span>En retard</span>
-                </span>
+            {/* Section rétractable "Menu & Recherche" : Recherche, Filtres, Vues et Actions CRUD */}
+            {showMenuRecherche && (
+              <div
+                className={`mt-2.5 space-y-2.5 border-t pt-2.5 ${
+                  isLightHeader ? 'border-slate-200' : 'border-slate-800'
+                }`}
+              >
+                {/* Ligne 1 : Recherche, Filtre avancement et Sélecteur rapide de mission */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-[200px] flex-1">
+                    <Search
+                      className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Rechercher mission, code, direction, auditeur..."
+                      aria-label="Filtrer les missions du plan d’audit"
+                      className={`w-full rounded-md border py-1.5 pr-7 pl-8 text-xs focus:outline-2 focus:outline-blue-600 ${
+                        isLightHeader
+                          ? 'border-slate-300 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:bg-white'
+                          : 'border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500'
+                      }`}
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        aria-label="Effacer la recherche"
+                        className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <select
+                    value={scheduleFilter}
+                    onChange={(e) =>
+                      setScheduleFilter(e.target.value as 'all' | AuditPlanScheduleStatus)
+                    }
+                    aria-label="Filtrer par état de progression"
+                    className={`rounded-md border px-2.5 py-1.5 text-xs ${
+                      isLightHeader
+                        ? 'border-slate-300 bg-white text-slate-800'
+                        : 'border-slate-700 bg-slate-950 text-slate-100'
+                    }`}
+                  >
+                    <option value="all">Tous les états ({missions.length})</option>
+                    <option value="en-avance">En avance ({metrics.countAhead})</option>
+                    <option value="normal">Progression normale ({metrics.countNormal})</option>
+                    <option value="en-retard">En retard ({metrics.countLate})</option>
+                  </select>
+
+                  {missions.length > 0 && (
+                    <select
+                      aria-label="Aller à une mission"
+                      value={selectedMission?.node.id || ''}
+                      onChange={(e) => {
+                        setSelectedMissionId(e.target.value);
+                        setShowMenuRecherche(false);
+                      }}
+                      className={`min-w-[180px] max-w-xs flex-1 rounded-md border px-2.5 py-1.5 text-xs ${
+                        isLightHeader
+                          ? 'border-slate-300 bg-white text-slate-900'
+                          : 'border-slate-700 bg-slate-950 text-slate-100'
+                      }`}
+                    >
+                      {missions.map((m) => (
+                        <option key={m.node.id} value={m.node.id}>
+                          {m.meta.code} · {m.node.label.replace(`${m.meta.code} · `, '')}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                {/* Ligne 2 : Navigation principale (5 vues) */}
+                <div
+                  role="tablist"
+                  aria-label="Vues du Plan annuel d'audit"
+                  className="flex flex-wrap items-center gap-1"
+                >
+                  {(
+                    [
+                      { id: 'integrer', label: 'Intégrer le plan d’audit', icon: FileSpreadsheet },
+                      { id: 'integrale', label: 'Plan d’audit intégrale', icon: FolderKanban },
+                      { id: 'planification', label: 'Planification des tâches', icon: ListTodo },
+                      { id: 'gantt-mission', label: 'Gantt par Mission (Niv. 1)', icon: Layers },
+                      { id: 'gantt-annuel', label: 'Gantt Plan annuel (Niv. 2)', icon: GanttChart },
+                    ] as Array<{
+                      id: AuditPlanPanelMode;
+                      label: string;
+                      icon: React.ComponentType<{ className?: string }>;
+                    }>
+                  ).map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = mode === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => {
+                          setMode(tab.id);
+                          setShowMenuRecherche(false);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          isActive
+                            ? 'border-blue-600 bg-blue-600 text-white'
+                            : isLightHeader
+                            ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Ligne 3 : Actions manuelles CRUD & Pilotage avancées */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'add-mission', label: '+ Mission', icon: Plus },
+                      { id: 'import-excel', label: 'Importer Excel/CSV', icon: Upload },
+                      { id: 'new-exercice', label: 'Nouvel exercice', icon: CalendarPlus },
+                      { id: 'edit-all', label: 'Édition globale', icon: SquarePen },
+                      { id: 'equipe', label: 'Équipe 08h/j', icon: Users },
+                      { id: 'replanifier', label: 'Replanifier cascade', icon: RefreshCw },
+                      { id: 'steps-crud', label: 'Étapes (CRUD)', icon: Layers },
+                      { id: 'add-rubrique', label: '+ Rubrique', icon: Hash },
+                      { id: 'filter-sort', label: 'Filtrer, Trier & Export', icon: Filter },
+                    ] as Array<{
+                      id: AuditPlanPanelMode;
+                      label: string;
+                      icon: React.ComponentType<{ className?: string }>;
+                    }>
+                  ).map((btn) => {
+                    const Icon = btn.icon;
+                    const isActive = mode === btn.id;
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        onClick={() => {
+                          setMode(btn.id);
+                          setShowMenuRecherche(false);
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                          isActive
+                            ? 'border-teal-500 bg-teal-600 text-white'
+                            : isLightHeader
+                            ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-slate-500 hover:text-white'
+                        }`}
+                      >
+                        <Icon className="h-3 w-3" aria-hidden="true" />
+                        <span>{btn.label}</span>
+                      </button>
+                    );
+                  })}
+
+                  {selectedMission && onDuplicatePlanMission && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const dupId = onDuplicatePlanMission(selectedMission.node.id);
+                        if (dupId) {
+                          setSelectedMissionId(dupId);
+                          setMode('integrale');
+                          setLocalBanner(`Mission ${selectedMission.meta.code} dupliquée.`);
+                        }
+                        setShowMenuRecherche(false);
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                        isLightHeader
+                          ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          : 'border-slate-700 bg-slate-800/80 text-sky-300 hover:border-sky-500 hover:text-white'
+                      }`}
+                    >
+                      <CopyPlus className="h-3 w-3" aria-hidden="true" />
+                      <span>Dupliquer mission</span>
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Corps scrollable */}
       <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
+        {localBanner && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs text-teal-900">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" aria-hidden="true" />
+              <span>{localBanner}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLocalBanner(null)}
+              aria-label="Fermer la notification"
+              className="rounded p-0.5 text-teal-700 hover:bg-teal-100 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {/* Bandeau KPI synthétique 4 colonnes (masqué dans Détail du plan) */}
         {mode !== 'integrale' && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -718,7 +1246,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
         ================================================================ */}
         {mode === 'integrer' && (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
                   <span>Nb missions à injecter (10–15) :</span>
@@ -751,32 +1279,23 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filtrer mission, direction, auditeur..."
-                  aria-label="Filtrer les missions du plan d’audit"
-                  className="rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-blue-600"
-                />
-                <select
-                  value={scheduleFilter}
-                  onChange={(e) =>
-                    setScheduleFilter(e.target.value as 'all' | AuditPlanScheduleStatus)
-                  }
-                  aria-label="Filtrer par état de progression"
-                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
-                >
-                  <option value="all">Tous les états ({missions.length})</option>
-                  <option value="en-avance">En avance ({metrics.countAhead})</option>
-                  <option value="normal">Progression normale ({metrics.countNormal})</option>
-                  <option value="en-retard">En retard ({metrics.countLate})</option>
-                </select>
+              <div className="flex items-center gap-3 text-[11px] text-slate-600">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-xs bg-sky-500" aria-hidden="true" />
+                  <span>En avance</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-xs bg-emerald-500" aria-hidden="true" />
+                  <span>Normal</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-xs bg-red-500" aria-hidden="true" />
+                  <span>En retard</span>
+                </span>
               </div>
             </div>
 
-            {/* Tableau 10 colonnes du Plan annuel d'audit */}
+            {/* Tableau 10+N colonnes du Plan annuel d'audit */}
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
               <table className="w-full min-w-[1040px] border-collapse text-left text-xs">
                 <thead className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold text-slate-700">
@@ -791,6 +1310,11 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                     <th className="px-3 py-2.5">8. Début</th>
                     <th className="px-3 py-2.5">9. Fin prévue</th>
                     <th className="px-3 py-2.5">10. Avancement &amp; Écart</th>
+                    {customRubriques.map((rub) => (
+                      <th key={rub.id} className="px-3 py-2.5 whitespace-nowrap text-violet-800">
+                        {rub.label}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -866,12 +1390,20 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                           </button>
                         </div>
                       </td>
+                      {customRubriques.map((rub) => (
+                        <td key={rub.id} className="px-3 py-2 text-slate-700 max-w-[180px]">
+                          {m.meta.customFields?.[rub.key] || '—'}
+                        </td>
+                      ))}
                     </tr>
                   ))}
                   {filteredMissions.length === 0 && (
                     <tr>
-                      <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
-                        Aucune mission ne correspond aux filtres. Cliquez sur « Intégrer / Générer » pour peupler le plan.
+                      <td
+                        colSpan={10 + customRubriques.length}
+                        className="px-4 py-8 text-center text-slate-500"
+                      >
+                        Aucune mission ne correspond aux filtres. Cliquez sur « + Mission » ou « Intégrer / Générer » pour peupler le plan.
                       </td>
                     </tr>
                   )}
@@ -901,6 +1433,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
             'col-debut',
             'col-fin',
             'col-avancement',
+            ...customRubriques.map((r) => `rub:${r.key}`),
           ];
 
           const accordionTabs: Array<{
@@ -918,6 +1451,11 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
             { id: 'col-debut', label: '8. Début', icon: CalendarRange },
             { id: 'col-fin', label: '9. Fin prévue', icon: CalendarRange },
             { id: 'col-avancement', label: '10. Avancement & Écart', icon: TrendingUp },
+            ...customRubriques.map((r, idx) => ({
+              id: `rub:${r.key}`,
+              label: `${11 + idx}. ${r.label}`,
+              icon: Layers,
+            })),
           ];
 
           const renderFormButtons = () => (
@@ -1337,6 +1875,58 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                       Fin réelle / estimée : {formatDateFr(m.dateFinReelle)}
                     </div>
                   )}
+                </div>
+              );
+            }
+
+            if (tabId.startsWith('rub:')) {
+              const rubKey = tabId.slice(4);
+              const rub = customRubriques.find((r) => r.key === rubKey);
+              const currentVal = m.customFields?.[rubKey] || '';
+              if (isEditing && rub) {
+                return (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      onUpdateMissionMeta?.(selectedMission.node.id, {
+                        customFields: {
+                          ...(m.customFields || {}),
+                          [rubKey]: editCustomDraft[rubKey] ?? '',
+                        },
+                      });
+                      setEditingAccordionId(null);
+                    }}
+                    className="space-y-2.5 text-xs"
+                  >
+                    <label className="block">
+                      <span className="text-[11px] text-slate-500">{rub.label}</span>
+                      {rub.multiline ? (
+                        <textarea
+                          rows={2}
+                          value={editCustomDraft[rubKey] ?? currentVal}
+                          onChange={(e) =>
+                            setEditCustomDraft((prev) => ({ ...prev, [rubKey]: e.target.value }))
+                          }
+                          className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          value={editCustomDraft[rubKey] ?? currentVal}
+                          onChange={(e) =>
+                            setEditCustomDraft((prev) => ({ ...prev, [rubKey]: e.target.value }))
+                          }
+                          className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                        />
+                      )}
+                    </label>
+                    {renderFormButtons()}
+                  </form>
+                );
+              }
+              return (
+                <div className="text-[13px] text-slate-700 whitespace-pre-wrap">
+                  {currentVal || '—'}
                 </div>
               );
             }
@@ -2311,7 +2901,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
         )}
 
         {/* ================================================================
-            VUE 5 : GANTT NIVEAU 2 — GANTT PLAN ANNUEL D'AUDIT (EXERCICE 2026)
+            VUE 5 : GANTT NIVEAU 2 — GANTT PLAN ANNUEL D'AUDIT (EXERCICE DYNAMIQUE)
         ================================================================ */}
         {mode === 'gantt-annuel' && (
           <div className="space-y-3">
@@ -2319,7 +2909,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
               <div className="flex items-center gap-2">
                 <GanttChart className="h-4 w-4 text-blue-700" aria-hidden="true" />
                 <span className="font-semibold text-slate-900">
-                  Gantt Plan annuel d&apos;audit — Exercice 2026 (Secteur Industrie · {filteredMissions.length} missions)
+                  Gantt Plan annuel d&apos;audit — Exercice {ganttAnnualYear} ({filteredMissions.length} missions)
                 </span>
               </div>
 
@@ -2350,7 +2940,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
 
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
               <div className="min-w-[1000px]">
-                {/* En-tête 12 mois 2026 */}
+                {/* En-tête 12 mois */}
                 <div className="grid grid-cols-12 border-b border-slate-200 bg-slate-100 text-[11px] font-semibold text-slate-700">
                   <div className="col-span-4 border-r border-slate-200 px-3 py-2">
                     Mission (Code · Direction · Auditeurs)
@@ -2359,26 +2949,26 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                     Avanc. / Écart
                   </div>
                   <div className="col-span-6 grid grid-cols-12">
-                    {MONTHS_2026.map((mo) => (
+                    {MONTHS_SHORT.map((mo, idx) => (
                       <div
-                        key={mo.key}
+                        key={`${ganttAnnualYear}-${idx + 1}`}
                         className="border-l border-slate-200 py-2 text-center font-mono text-[10px]"
                       >
-                        {mo.label}
+                        {mo}
                       </div>
                     ))}
                   </div>
                 </div>
 
-                {/* Lignes des missions sur la ligne de temps 2026 */}
+                {/* Lignes des missions sur la ligne de temps */}
                 <div className="divide-y divide-slate-200">
                   {filteredMissions.map((m) => {
-                    const startDoy = dayOfYear2026(m.meta.dateDebut);
+                    const startDoy = dayOfYearForYear(m.meta.dateDebut, ganttAnnualYear);
                     const endRef =
                       m.meta.dateFinReelle && m.meta.dateFinReelle > m.meta.dateFinPrevue
                         ? m.meta.dateFinReelle
                         : m.meta.dateFinPrevue;
-                    const endDoy = Math.max(startDoy + 7, dayOfYear2026(endRef));
+                    const endDoy = Math.max(startDoy + 7, dayOfYearForYear(endRef, ganttAnnualYear));
                     const leftPct = (startDoy / 365) * 100;
                     const widthPct = Math.max(3, ((endDoy - startDoy) / 365) * 100);
                     const schedMeta = AUDIT_PLAN_SCHEDULE_META[m.meta.statutProgression];
@@ -2439,6 +3029,2074 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
             </div>
           </div>
         )}
+
+        {/* ================================================================
+            ACTION 1 : AJOUTER UNE MISSION D'AUDIT (FICHE GUIDÉE + 17 ÉTAPES CRIPP AUTO)
+        ================================================================ */}
+        {mode === 'add-mission' && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!onCreatePlanMission) return;
+              const createdId = onCreatePlanMission(
+                {
+                  code: newCode.trim() || undefined,
+                  titre: newTitre.trim() || `Mission d'audit ${newCode}`,
+                  secteur: newSecteur,
+                  exercice: newExercice,
+                  direction: newDirection,
+                  objectif: newObjectif,
+                  perimetre: newPerimetre,
+                  risque: newRisque,
+                  normeCripp: newNormeCripp,
+                  chefMission: newChef,
+                  auditeurs: newAuditeurs.length > 0 ? newAuditeurs : [newChef],
+                  startDate: newStartDate,
+                  dureeSemaines: newDureeSemaines,
+                },
+                newMissionDestId || planNatureNode?.id
+              );
+              if (createdId) {
+                setSelectedMissionId(createdId);
+                setNewCode('');
+                setNewTitre('');
+                setNewPerimetre('');
+                setNewObjectif('');
+                setMode('integrale');
+                setLocalBanner('Mission créée avec ses 3 phases, 17 étapes CRIPP et 4 outils.');
+              }
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-4 space-y-4 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Créer une mission d&apos;audit (génération auto des 17 étapes &amp; Gantt)
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Structure complète : Phase de préparation (11 étapes), Réalisation, Conclusion (5 étapes) et 4 Outils.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMode('integrer')}
+                className="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Retour au tableau
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="block sm:col-span-2">
+                <span className="text-[11px] font-medium text-slate-600">
+                  Destination Plan annuel d&apos;audit
+                </span>
+                <select
+                  value={newMissionDestId}
+                  onChange={(e) => setNewMissionDestId(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900"
+                >
+                  {planDestinations.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Code mission</span>
+                <input
+                  type="text"
+                  required
+                  value={newCode}
+                  onChange={(e) => setNewCode(e.target.value)}
+                  placeholder="IND-26-13"
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Exercice / Secteur</span>
+                <div className="mt-1 flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newExercice}
+                    onChange={(e) => setNewExercice(e.target.value)}
+                    className="w-20 rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={newSecteur}
+                    onChange={(e) => setNewSecteur(e.target.value)}
+                    className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                  />
+                </div>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">
+                  Intitulé de la mission *
+                </span>
+                <input
+                  type="text"
+                  required
+                  value={newTitre}
+                  onChange={(e) => setNewTitre(e.target.value)}
+                  placeholder="Ex : Audit Cybersécurité ERP & Gestion des Accès"
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Direction auditée</span>
+                <input
+                  type="text"
+                  value={newDirection}
+                  onChange={(e) => setNewDirection(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Objectif principal</span>
+                <textarea
+                  rows={2}
+                  value={newObjectif}
+                  onChange={(e) => setNewObjectif(e.target.value)}
+                  placeholder="Objectif d'évaluation et maîtrise des risques..."
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Périmètre couvert</span>
+                <textarea
+                  rows={2}
+                  value={newPerimetre}
+                  onChange={(e) => setNewPerimetre(e.target.value)}
+                  placeholder="Sites, processus, systèmes ou flux..."
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Niveau de risque</span>
+                <select
+                  value={newRisque}
+                  onChange={(e) =>
+                    setNewRisque(e.target.value as AuditPlanMissionMeta['risque'])
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <option value="Critique">Critique</option>
+                  <option value="Élevé">Élevé</option>
+                  <option value="Moyen">Moyen</option>
+                  <option value="Faible">Faible</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Date début</span>
+                <input
+                  type="date"
+                  value={newStartDate}
+                  onChange={(e) => setNewStartDate(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Durée (semaines)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={26}
+                  value={newDureeSemaines}
+                  onChange={(e) =>
+                    setNewDureeSemaines(Math.max(1, Number.parseInt(e.target.value, 10) || 1))
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Chef de mission</span>
+                <select
+                  value={newChef}
+                  onChange={(e) => setNewChef(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                >
+                  {availableAuditorCodes.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Norme CRIPP associée</span>
+                <select
+                  value={newNormeCripp}
+                  onChange={(e) => setNewNormeCripp(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  {CRIPP_STANDARDS.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div>
+                <span className="block text-[11px] font-medium text-slate-600 mb-1">
+                  Équipe d&apos;auditeurs affectée ({newAuditeurs.length})
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {availableAuditorCodes.map((c) => {
+                    const checked = newAuditeurs.includes(c);
+                    return (
+                      <label
+                        key={c}
+                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setNewAuditeurs((prev) =>
+                              checked ? prev.filter((x) => x !== c) : [...prev, c]
+                            )
+                          }
+                          className="accent-blue-600"
+                        />
+                        <span className="font-mono text-[11px]">{c}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setMode('integrer')}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={!onCreatePlanMission}
+                className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Créer la mission (17 étapes auto)</span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ================================================================
+            ACTION 2 : IMPORTER UN PLAN D'AUDIT EXCEL / CSV (MAPPING + APERÇU)
+        ================================================================ */}
+        {mode === 'import-excel' && (
+          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Importer un Plan annuel d&apos;audit depuis Excel (.xlsx) ou CSV
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Correspondance automatique des colonnes, aperçu des lignes et choix Ajouter ou Remplacer.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => downloadAuditPlanTemplateExcel(customRubriques)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Télécharger modèle Excel vierge</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Dossier cible</span>
+                <select
+                  value={excelDestId}
+                  onChange={(e) => setExcelDestId(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs"
+                >
+                  {planDestinations.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Mode d&apos;intégration</span>
+                <select
+                  value={excelImportMode}
+                  onChange={(e) =>
+                    setExcelImportMode(e.target.value as 'append' | 'replace')
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <option value="append">Ajouter aux missions existantes</option>
+                  <option value="replace">Remplacer les missions du dossier cible</option>
+                </select>
+              </label>
+
+              <div>
+                <span className="block text-[11px] font-medium text-slate-600 mb-1">
+                  Fichier Excel / CSV
+                </span>
+                <input
+                  ref={excelInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setExcelError(null);
+                    try {
+                      const preview = await parsePlanExcelFileRawRows(
+                        file,
+                        undefined,
+                        customRubriques
+                      );
+                      setExcelFile(file);
+                      setExcelPreview(preview);
+                      setExcelMapping(preview.autoMapping);
+                    } catch {
+                      setExcelError("Impossible de lire ce fichier Excel ou CSV.");
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => excelInputRef.current?.click()}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-blue-400 bg-blue-50/70 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100 cursor-pointer"
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{excelFile ? excelFile.name : 'Choisir un fichier .xlsx / .csv'}</span>
+                </button>
+              </div>
+            </div>
+
+            {excelError && (
+              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {excelError}
+              </div>
+            )}
+
+            {excelPreview && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-slate-700">Onglet :</span>
+                    <select
+                      value={excelPreview.activeSheet}
+                      onChange={async (e) => {
+                        if (!excelFile) return;
+                        const next = await parsePlanExcelFileRawRows(
+                          excelFile,
+                          e.target.value,
+                          customRubriques
+                        );
+                        setExcelPreview(next);
+                        setExcelMapping(next.autoMapping);
+                      }}
+                      className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                    >
+                      {excelPreview.sheetNames.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-slate-500">
+                      ({excelPreview.rows.length} ligne(s) détectée(s))
+                    </span>
+                  </div>
+                </div>
+
+                {/* Mapping des colonnes */}
+                <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {excelPreview.headers.map((h) => (
+                    <div key={h} className="flex items-center justify-between gap-2 rounded bg-white px-2.5 py-1.5 border border-slate-200">
+                      <span className="truncate font-medium text-slate-700" title={h}>
+                        {h}
+                      </span>
+                      <select
+                        value={excelMapping[h] || ''}
+                        onChange={(e) =>
+                          setExcelMapping((prev) => ({ ...prev, [h]: e.target.value }))
+                        }
+                        className="max-w-[160px] rounded border border-slate-300 bg-slate-50 px-1.5 py-1 text-[11px]"
+                      >
+                        <option value="">(Ignorer)</option>
+                        <option value="code">Code mission</option>
+                        <option value="titre">Intitulé Mission</option>
+                        <option value="direction">Direction</option>
+                        <option value="objectif">Objectif</option>
+                        <option value="perimetre">Périmètre</option>
+                        <option value="risque">Risque</option>
+                        <option value="chefMission">Chef de mission</option>
+                        <option value="auditeurs">Équipe / Auditeurs</option>
+                        <option value="dureeSemaines">Durée (sem.)</option>
+                        <option value="dateDebut">Date début</option>
+                        <option value="progressionPct">Avancement (%)</option>
+                        <option value="normeCripp">Norme CRIPP</option>
+                        <option value="secteur">Secteur</option>
+                        <option value="exercice">Exercice</option>
+                        {customRubriques.map((rub) => (
+                          <option key={rub.id} value={`custom:${rub.key}`}>
+                            + {rub.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Aperçu 5 premières lignes */}
+                <div className="overflow-x-auto rounded-lg border border-slate-200">
+                  <table className="w-full border-collapse text-left text-[11px]">
+                    <thead className="bg-slate-100 text-slate-700">
+                      <tr>
+                        {excelPreview.headers.map((h) => (
+                          <th key={h} className="px-2.5 py-1.5 whitespace-nowrap">
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {excelPreview.rows.slice(0, 5).map((r, rIdx) => (
+                        <tr key={rIdx}>
+                          {r.map((cell, cIdx) => (
+                            <td key={cIdx} className="px-2.5 py-1.5 max-w-[180px] truncate">
+                              {cell || '—'}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMode('integrer')}
+                    className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!onImportPlanMissionsBatch}
+                    onClick={() => {
+                      if (!onImportPlanMissionsBatch || !excelPreview) return;
+                      const mapped = mapRawRowsToPlanInputs(
+                        excelPreview.headers,
+                        excelPreview.rows,
+                        excelMapping
+                      );
+                      if (mapped.length === 0) {
+                        setExcelError('Aucune ligne valide détectée avec le mapping sélectionné.');
+                        return;
+                      }
+                      const firstId = onImportPlanMissionsBatch(
+                        mapped,
+                        excelDestId || planNatureNode?.id,
+                        excelImportMode
+                      );
+                      if (firstId) setSelectedMissionId(firstId);
+                      setMode('integrer');
+                      setLocalBanner(
+                        `${mapped.length} mission(s) importée(s) depuis « ${excelFile?.name || 'Excel'} » avec leurs 17 étapes.`
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Importer {excelPreview.rows.length} ligne(s) dans le Plan</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================================================================
+            ACTION 5 : INITIALISER UN NOUVEL EXERCICE DE PLAN D'AUDIT (EX. 2027)
+        ================================================================ */}
+        {mode === 'new-exercice' && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!onInitializePlanExercice) return;
+              const res = onInitializePlanExercice({
+                rootId: initRootId,
+                year: initYear,
+                reconductMissionIds: initReconductIds,
+                resetProgress: initResetProgress,
+              });
+              if (res) {
+                setMode('integrer');
+                setLocalBanner(
+                  `Exercice ${initYear} initialisé (${res.reconductedCount} mission(s) reconduite(s)).`
+                );
+              }
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-4 space-y-4 text-xs"
+          >
+            <div className="border-b border-slate-100 pb-2.5">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Initialiser un nouvel exercice du Plan annuel d&apos;audit (ex. Plan 2027)
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Crée l&apos;exercice annuel dans le pôle choisi avec possibilité de reconduire des missions N → N+1.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="block sm:col-span-2">
+                <span className="text-[11px] font-medium text-slate-600">Pôle Workflow cible</span>
+                <select
+                  value={initRootId}
+                  onChange={(e) => setInitRootId(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs"
+                >
+                  {trees.map((root) => (
+                    <option key={root.id} value={root.id}>
+                      {root.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">Année de l&apos;exercice</span>
+                <input
+                  type="text"
+                  required
+                  value={initYear}
+                  onChange={(e) => setInitYear(e.target.value)}
+                  placeholder="2027"
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium text-slate-700">
+                  Missions existantes à reconduire en {initYear} (optionnel : {initReconductIds.length} cochée(s))
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInitReconductIds(allPlanMissions.map((m) => m.node.id))
+                    }
+                    className="rounded border border-slate-200 px-2 py-0.5 text-[11px] hover:bg-slate-50 cursor-pointer"
+                  >
+                    Tout cocher
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInitReconductIds([])}
+                    className="rounded border border-slate-200 px-2 py-0.5 text-[11px] hover:bg-slate-50 cursor-pointer"
+                  >
+                    Plan vierge (0)
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2 space-y-1">
+                {allPlanMissions.map((m) => {
+                  const checked = initReconductIds.includes(m.node.id);
+                  return (
+                    <label
+                      key={m.node.id}
+                      className="flex items-center justify-between gap-2 rounded bg-white px-2.5 py-1.5 border border-slate-200 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setInitReconductIds((prev) =>
+                              checked ? prev.filter((id) => id !== m.node.id) : [...prev, m.node.id]
+                            )
+                          }
+                          className="accent-blue-600"
+                        />
+                        <span className="truncate font-medium text-slate-800">{m.node.label}</span>
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                        {m.meta.exercice} · {m.meta.dureeSemaines} sem.
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={initResetProgress}
+                  onChange={(e) => setInitResetProgress(e.target.checked)}
+                  className="accent-blue-600"
+                />
+                <span>Réinitialiser l&apos;avancement à 0% et décaler les dates vers {initYear}</span>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-2">
+              <button
+                type="button"
+                onClick={() => setMode('integrer')}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={!onInitializePlanExercice}
+                className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer"
+              >
+                <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Créer l&apos;exercice {initYear}</span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ================================================================
+            ACTION 6 : MODIFIER TOUTES LES DONNÉES DE LA MISSION (ÉDITION GLOBALE)
+        ================================================================ */}
+        {mode === 'edit-all' && selectedMission && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onUpdateMissionMeta?.(selectedMission.node.id, {
+                code: editCodeDraft,
+                titre: editTitreDraft,
+                secteur: editSecteurDraft,
+                exercice: editExerciceDraft,
+                direction: editDirectionDraft,
+                perimetre: editPerimetreDraft,
+                objectif: editObjectifDraft,
+                risque: editRisqueDraft,
+                normeCripp: bulkFormNormeCripp,
+                chefMission: editChefDraft,
+                auditeurs:
+                  editAuditeursDraft.length > 0 ? editAuditeursDraft : [editChefDraft || 'SEK'],
+                dureeSemaines: editDureeDraft,
+                dateDebut: editDebutDraft,
+                dateFinPrevue: editFinPrevueDraft,
+                dateFinReelle: editFinReelleDraft,
+                budgetHeures: bulkFormBudget,
+                heuresRealisees: bulkFormRealisees,
+                progressionPct: editProgDraft,
+                customFields: editCustomDraft,
+              });
+              setMode('integrale');
+              setLocalBanner(`Fiche mission ${editCodeDraft} enregistrée (toutes rubriques).`);
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-4 space-y-4 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-900">Mission :</span>
+                <select
+                  value={selectedMission.node.id}
+                  onChange={(e) => setSelectedMissionId(e.target.value)}
+                  className="max-w-md rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-medium"
+                >
+                  {missions.map((mi) => (
+                    <option key={mi.node.id} value={mi.node.id}>
+                      {mi.node.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMode('integrale')}
+                className="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Retour fiche accordéon
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <label className="block">
+                <span className="text-[11px] text-slate-500">1. Code</span>
+                <input
+                  type="text"
+                  value={editCodeDraft}
+                  onChange={(e) => setEditCodeDraft(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+                />
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="text-[11px] text-slate-500">2. Intitulé mission</span>
+                <input
+                  type="text"
+                  value={editTitreDraft}
+                  onChange={(e) => setEditTitreDraft(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-slate-500">Exercice / Secteur</span>
+                <div className="mt-1 flex gap-1.5">
+                  <input
+                    type="text"
+                    value={editExerciceDraft}
+                    onChange={(e) => setEditExerciceDraft(e.target.value)}
+                    className="w-20 rounded-md border border-slate-300 px-2 py-1.5 font-mono text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={editSecteurDraft}
+                    onChange={(e) => setEditSecteurDraft(e.target.value)}
+                    className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-xs"
+                  />
+                </div>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="text-[11px] text-slate-500">3. Direction</span>
+                <input
+                  type="text"
+                  value={editDirectionDraft}
+                  onChange={(e) => setEditDirectionDraft(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-slate-500">Périmètre</span>
+                <input
+                  type="text"
+                  value={editPerimetreDraft}
+                  onChange={(e) => setEditPerimetreDraft(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+              </label>
+            </div>
+
+            <label className="block">
+              <span className="text-[11px] text-slate-500">4. Objectif principal</span>
+              <textarea
+                rows={2}
+                value={editObjectifDraft}
+                onChange={(e) => setEditObjectifDraft(e.target.value)}
+                className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+            </label>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <label className="block">
+                <span className="text-[11px] text-slate-500">5. Risque</span>
+                <select
+                  value={editRisqueDraft}
+                  onChange={(e) =>
+                    setEditRisqueDraft(e.target.value as AuditPlanMissionMeta['risque'])
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                >
+                  <option value="Critique">Critique</option>
+                  <option value="Élevé">Élevé</option>
+                  <option value="Moyen">Moyen</option>
+                  <option value="Faible">Faible</option>
+                </select>
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="text-[11px] text-slate-500">Norme CRIPP</span>
+                <input
+                  type="text"
+                  value={bulkFormNormeCripp}
+                  onChange={(e) => setBulkFormNormeCripp(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-slate-500">Chef de mission</span>
+                <select
+                  value={editChefDraft}
+                  onChange={(e) => setEditChefDraft(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+                >
+                  {availableAuditorCodes.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+              <label className="block">
+                <span className="text-[11px] text-slate-500">7. Durée (sem.)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={26}
+                  value={editDureeDraft}
+                  onChange={(e) =>
+                    setEditDureeDraft(Math.max(1, Number.parseInt(e.target.value, 10) || 1))
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 font-mono text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-slate-500">8. Début</span>
+                <input
+                  type="date"
+                  value={editDebutDraft}
+                  onChange={(e) => setEditDebutDraft(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 font-mono text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-slate-500">9. Fin prévue</span>
+                <input
+                  type="date"
+                  value={editFinPrevueDraft}
+                  onChange={(e) => setEditFinPrevueDraft(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 font-mono text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-slate-500">Fin réelle</span>
+                <input
+                  type="date"
+                  value={editFinReelleDraft}
+                  onChange={(e) => setEditFinReelleDraft(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 font-mono text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-slate-500">Budget (h)</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={bulkFormBudget}
+                  onChange={(e) =>
+                    setBulkFormBudget(Number.parseFloat(e.target.value) || 0)
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 font-mono text-xs"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-slate-500">10. Avancement (%)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={editProgDraft}
+                  onChange={(e) =>
+                    setEditProgDraft(
+                      Math.min(100, Math.max(0, Number.parseInt(e.target.value, 10) || 0))
+                    )
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 font-mono text-xs"
+                />
+              </label>
+            </div>
+
+            {customRubriques.length > 0 && (
+              <div className="space-y-2 border-t border-slate-100 pt-3">
+                <div className="text-[11px] font-semibold text-violet-800">
+                  Rubriques personnalisées ({customRubriques.length})
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {customRubriques.map((rub) => (
+                    <label key={rub.id} className="block">
+                      <span className="text-[11px] text-slate-500">{rub.label}</span>
+                      {rub.multiline ? (
+                        <textarea
+                          rows={2}
+                          value={editCustomDraft[rub.key] || ''}
+                          onChange={(e) =>
+                            setEditCustomDraft((prev) => ({
+                              ...prev,
+                              [rub.key]: e.target.value,
+                            }))
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          value={editCustomDraft[rub.key] || ''}
+                          onChange={(e) =>
+                            setEditCustomDraft((prev) => ({
+                              ...prev,
+                              [rub.key]: e.target.value,
+                            }))
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-2">
+              <button
+                type="button"
+                onClick={() => setMode('integrale')}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Enregistrer toutes les modifications</span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ================================================================
+            ACTION 7 : AFFECTER / RÉALLOUER L'ÉQUIPE & CHARGE 08H/J
+        ================================================================ */}
+        {mode === 'equipe' && selectedMission && (
+          <div className="space-y-4 text-xs">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onReallocateMissionTeam?.(
+                  selectedMission.node.id,
+                  teamChefDraft,
+                  teamAuditeursDraft,
+                  teamRebalanceTasks
+                );
+                setLocalBanner(
+                  `Équipe réallouée pour ${selectedMission.meta.code} (Chef : ${teamChefDraft}).`
+                );
+              }}
+              className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Réallocation Chef de mission &amp; Auditeurs (base 08h/j)
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Détecte automatiquement les journées en surcharge (&gt; 8h/j) à travers tout le Plan d&apos;audit.
+                  </p>
+                </div>
+                <select
+                  value={selectedMission.node.id}
+                  onChange={(e) => setSelectedMissionId(e.target.value)}
+                  className="max-w-sm rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium"
+                >
+                  {missions.map((mi) => (
+                    <option key={mi.node.id} value={mi.node.id}>
+                      {mi.node.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="block">
+                  <span className="text-[11px] font-medium text-slate-600">Chef de mission</span>
+                  <select
+                    value={teamChefDraft}
+                    onChange={(e) => setTeamChefDraft(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                  >
+                    {Array.from(new Set([...availableAuditorCodes, ...teamAuditeursDraft])).map(
+                      (c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </label>
+
+                <div className="sm:col-span-2">
+                  <span className="block text-[11px] font-medium text-slate-600 mb-1">
+                    Auditeurs affectés ({teamAuditeursDraft.length})
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {Array.from(new Set([...availableAuditorCodes, ...teamAuditeursDraft])).map(
+                      (c) => {
+                        const checked = teamAuditeursDraft.includes(c);
+                        return (
+                          <label
+                            key={c}
+                            className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setTeamAuditeursDraft((prev) =>
+                                  checked ? prev.filter((x) => x !== c) : [...prev, c]
+                                )
+                              }
+                              className="accent-blue-600"
+                            />
+                            <span className="font-mono">{c}</span>
+                          </label>
+                        );
+                      }
+                    )}
+
+                    <div className="inline-flex items-center gap-1">
+                      <input
+                        type="text"
+                        value={customAuditorInput}
+                        onChange={(e) => setCustomAuditorInput(e.target.value.toUpperCase())}
+                        placeholder="Trigramme..."
+                        maxLength={6}
+                        className="w-24 rounded border border-slate-300 px-2 py-1 font-mono text-[11px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const code = customAuditorInput.trim().toUpperCase();
+                          if (!code) return;
+                          setTeamAuditeursDraft((prev) =>
+                            prev.includes(code) ? prev : [...prev, code]
+                          );
+                          setCustomAuditorInput('');
+                        }}
+                        className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium hover:bg-slate-50 cursor-pointer"
+                      >
+                        + Ajouter
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={teamRebalanceTasks}
+                    onChange={(e) => setTeamRebalanceTasks(e.target.checked)}
+                    className="accent-blue-600"
+                  />
+                  <span>
+                    Rééquilibrer automatiquement les étapes et tâches ouvertes entre les auditeurs affectés
+                  </span>
+                </label>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer"
+                >
+                  <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Enregistrer l&apos;équipe</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Matrice de charge 08h/j & conflits par auditeur */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold text-slate-700">
+                  <tr>
+                    <th className="px-3 py-2">Auditeur</th>
+                    <th className="px-3 py-2 text-right">Missions</th>
+                    <th className="px-3 py-2 text-right">Heures planifiées</th>
+                    <th className="px-3 py-2 text-right">Heures réelles</th>
+                    <th className="px-3 py-2">Surcharges (&gt; 8h/jour ouvrable)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {workloadMatrix.map((row) => (
+                    <tr key={row.auditor} className="hover:bg-slate-50/70">
+                      <td className="px-3 py-2 font-medium text-slate-900">
+                        <span className="font-mono font-semibold">{row.auditor}</span> ·{' '}
+                        <span className="text-slate-600">{row.name}</span>
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums">
+                        {row.missionsCount} ({row.missionCodes.slice(0, 4).join(', ')}
+                        {row.missionCodes.length > 4 ? '...' : ''})
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums">
+                        {row.totalPlannedHours}h
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums">
+                        {row.totalActualHours}h
+                      </td>
+                      <td className="px-3 py-2">
+                        {row.overloadedDays.length === 0 ? (
+                          <span className="text-emerald-700 font-medium">
+                            Capacité 08h/j respectée
+                          </span>
+                        ) : (
+                          <span className="text-red-700 font-medium">
+                            {row.overloadedDays.length} jour(s) en surcharge (max{' '}
+                            {Math.max(...row.overloadedDays.map((d) => d.hours))}h le{' '}
+                            {formatDateFr(row.overloadedDays[0].date)})
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================
+            ACTION 8 : REPLANIFIER LES DATES & RECALCULER EN CASCADE
+        ================================================================ */}
+        {mode === 'replanifier' && selectedMission && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onRescheduleMissionCascade?.(selectedMission.node.id, {
+                mode: cascadeMode,
+                newDateDebut: cascadeStartDate,
+                newDateFinPrevue: cascadeEndDate,
+                shiftDays: cascadeMode === 'shift' ? cascadeShiftDays : undefined,
+                dureeSemaines: cascadeMode === 'fit' ? cascadeWeeks : undefined,
+              });
+              setLocalBanner(
+                `Dates replanifiées en cascade sur les 3 phases, 17 étapes et tâches de ${selectedMission.meta.code}.`
+              );
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-4 space-y-4 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Replanification en cascade (Mission → 3 Phases → 17 Étapes → Tâches 08h/j)
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Cale automatiquement chaque date sur les jours ouvrables et met à jour les Gantts Niv. 1 &amp; 2.
+                </p>
+              </div>
+              <select
+                value={selectedMission.node.id}
+                onChange={(e) => setSelectedMissionId(e.target.value)}
+                className="max-w-sm rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium"
+              >
+                {missions.map((mi) => (
+                  <option key={mi.node.id} value={mi.node.id}>
+                    {mi.node.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 cursor-pointer hover:bg-slate-50">
+                <input
+                  type="radio"
+                  name="cascadeMode"
+                  checked={cascadeMode === 'shift'}
+                  onChange={() => setCascadeMode('shift')}
+                  className="mt-0.5 accent-blue-600"
+                />
+                <div>
+                  <div className="font-semibold text-slate-900">
+                    Décaler toute la mission (Shift +/- N jours ouvrables)
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Conserve les durées et écarts relatifs de chaque phase, étape et tâche.
+                  </div>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 cursor-pointer hover:bg-slate-50">
+                <input
+                  type="radio"
+                  name="cascadeMode"
+                  checked={cascadeMode === 'fit'}
+                  onChange={() => setCascadeMode('fit')}
+                  className="mt-0.5 accent-blue-600"
+                />
+                <div>
+                  <div className="font-semibold text-slate-900">
+                    Recalculer proportionnellement (Nouvelle plage début → fin)
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Redistribue les 3 phases (35% Prép / 40% Réal / 25% Concl) et les étapes sur la nouvelle durée.
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            {cascadeMode === 'shift' ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 max-w-xl">
+                <label className="block">
+                  <span className="text-[11px] text-slate-600">
+                    Décalage en jours ouvrables (ex: +5 ou -5)
+                  </span>
+                  <input
+                    type="number"
+                    value={cascadeShiftDays}
+                    onChange={(e) =>
+                      setCascadeShiftDays(Number.parseInt(e.target.value, 10) || 0)
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+                  />
+                </label>
+                <div className="rounded-md bg-slate-50 px-3 py-2 border border-slate-200">
+                  <div className="text-[11px] text-slate-500">Aperçu nouvelle période</div>
+                  <div className="mt-0.5 font-mono font-semibold text-slate-900">
+                    {formatDateFr(addWorkingDays(selectedMission.meta.dateDebut, cascadeShiftDays))} →{' '}
+                    {formatDateFr(addWorkingDays(selectedMission.meta.dateFinPrevue, cascadeShiftDays))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 max-w-2xl">
+                <label className="block">
+                  <span className="text-[11px] text-slate-600">Nouvelle date début</span>
+                  <input
+                    type="date"
+                    value={cascadeStartDate}
+                    onChange={(e) => setCascadeStartDate(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] text-slate-600">Nouvelle date fin prévue</span>
+                  <input
+                    type="date"
+                    value={cascadeEndDate}
+                    onChange={(e) => setCascadeEndDate(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[11px] text-slate-600">Durée cible (semaines)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={26}
+                    value={cascadeWeeks}
+                    onChange={(e) =>
+                      setCascadeWeeks(Math.max(1, Number.parseInt(e.target.value, 10) || 1))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+                  />
+                </label>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-2">
+              <button
+                type="submit"
+                disabled={!onRescheduleMissionCascade}
+                className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Appliquer la replanification en cascade</span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ================================================================
+            ACTION 9 : GÉRER LES ÉTAPES ET TÂCHES DE LA MISSION (CRUD ÉTAPES)
+        ================================================================ */}
+        {mode === 'steps-crud' && selectedMission && (
+          <div className="space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-900">Mission :</span>
+                <select
+                  value={selectedMission.node.id}
+                  onChange={(e) => setSelectedMissionId(e.target.value)}
+                  className="max-w-md rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium"
+                >
+                  {missions.map((mi) => (
+                    <option key={mi.node.id} value={mi.node.id}>
+                      {mi.node.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMode('planification')}
+                className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100 cursor-pointer"
+              >
+                <ListTodo className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Gérer les tâches 08h/j</span>
+              </button>
+            </div>
+
+            {/* Formulaire ajout d'une étape personnalisée */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!onAddPlanStep || !newStepLabel.trim() || !newStepPhaseId) return;
+                const createdStepId = onAddPlanStep(selectedMission.node.id, newStepPhaseId, {
+                  label: newStepLabel.trim(),
+                  dateDebut: newStepStart,
+                  dateFin: newStepEnd,
+                  assignee: newStepAssignee,
+                });
+                if (createdStepId) {
+                  setNewStepLabel('');
+                  setLocalBanner('Nouvelle étape ajoutée à la mission.');
+                }
+              }}
+              className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"
+            >
+              <div className="font-semibold text-slate-900">
+                Ajouter une nouvelle étape dans une phase
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
+                <label className="block">
+                  <span className="text-[11px] text-slate-500">Phase</span>
+                  <select
+                    value={newStepPhaseId}
+                    onChange={(e) => setNewStepPhaseId(e.target.value)}
+                    className="mt-1 w-full rounded border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs"
+                  >
+                    {selectedMission.phases.map((p) => (
+                      <option key={p.node.id} value={p.node.id}>
+                        {p.phaseName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block sm:col-span-2">
+                  <span className="text-[11px] text-slate-500">Intitulé de l&apos;étape *</span>
+                  <input
+                    type="text"
+                    required
+                    value={newStepLabel}
+                    onChange={(e) => setNewStepLabel(e.target.value)}
+                    placeholder="Ex : Audit flash conformité fournisseur..."
+                    className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-[11px] text-slate-500">Auditeur</span>
+                  <select
+                    value={newStepAssignee}
+                    onChange={(e) => setNewStepAssignee(e.target.value)}
+                    className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs"
+                  >
+                    {availableAuditorCodes.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    disabled={!onAddPlanStep}
+                    className="inline-flex w-full items-center justify-center gap-1 rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Ajouter étape</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            {/* Liste des phases & étapes avec Renommer / Monter / Descendre / Supprimer */}
+            {selectedMission.phases.map((phase) => (
+              <div
+                key={phase.node.id}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+              >
+                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-100 px-3.5 py-2">
+                  <span className="font-semibold text-slate-900">
+                    {phase.phaseName} ({phase.steps.length} étapes)
+                  </span>
+                  <span className="font-mono text-[11px] text-slate-600">
+                    {formatDateFr(phase.dateDebut)} → {formatDateFr(phase.dateFin)} ·{' '}
+                    {phase.progressionPct}%
+                  </span>
+                </div>
+                <div className="divide-y divide-slate-200">
+                  {phase.steps.map((step, idx) => {
+                    const isEditingStep = editingStepId === step.node.id;
+                    return (
+                      <div
+                        key={step.node.id}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 hover:bg-slate-50"
+                      >
+                        {isEditingStep ? (
+                          <div className="flex flex-1 flex-wrap items-center gap-2">
+                            <input
+                              type="text"
+                              value={stepEditLabel}
+                              onChange={(e) => setStepEditLabel(e.target.value)}
+                              className="min-w-[220px] flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+                            />
+                            <select
+                              value={stepEditAssignee}
+                              onChange={(e) => setStepEditAssignee(e.target.value)}
+                              className="rounded border border-slate-300 px-2 py-1 font-mono text-xs"
+                            >
+                              {availableAuditorCodes.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={stepEditProg}
+                              onChange={(e) =>
+                                setStepEditProg(
+                                  Math.min(
+                                    100,
+                                    Math.max(0, Number.parseInt(e.target.value, 10) || 0)
+                                  )
+                                )
+                              }
+                              className="w-16 rounded border border-slate-300 px-2 py-1 font-mono text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onUpdatePlanStep?.(step.node.id, {
+                                  label: stepEditLabel,
+                                  assignee: stepEditAssignee,
+                                  progressionPct: stepEditProg,
+                                });
+                                setEditingStepId(null);
+                              }}
+                              className="rounded bg-blue-700 px-2.5 py-1 text-[11px] font-medium text-white cursor-pointer"
+                            >
+                              Valider
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingStepId(null)}
+                              className="rounded border border-slate-300 px-2 py-1 text-[11px] cursor-pointer"
+                            >
+                              Annuler
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="min-w-0 flex-1">
+                              <div className="font-medium text-slate-900">
+                                {step.stepNumber}. {step.node.label}
+                              </div>
+                              <div className="text-[11px] text-slate-500 font-mono">
+                                Resp: {step.node.assignee || step.node.owner || 'SEK'} ·{' '}
+                                {formatDateFr(step.dateDebut)} → {formatDateFr(step.dateFin)} ·{' '}
+                                {step.progressionPct}% · {step.tasks.length} tâche(s)
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedPhaseId(phase.node.id);
+                                  setSelectedStepId(step.node.id);
+                                  setMode('planification');
+                                }}
+                                className="rounded border border-slate-200 px-2 py-1 text-[11px] text-blue-700 hover:bg-blue-50 cursor-pointer"
+                              >
+                                Tâches ({step.tasks.length})
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() =>
+                                  onReorderPlanStep?.(phase.node.id, step.node.id, 'up')
+                                }
+                                aria-label="Monter l'étape"
+                                className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === phase.steps.length - 1}
+                                onClick={() =>
+                                  onReorderPlanStep?.(phase.node.id, step.node.id, 'down')
+                                }
+                                aria-label="Descendre l'étape"
+                                className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingStepId(step.node.id);
+                                  setStepEditLabel(step.node.label);
+                                  setStepEditAssignee(
+                                    step.node.assignee || step.node.owner || 'SEK'
+                                  );
+                                  setStepEditProg(step.progressionPct);
+                                }}
+                                aria-label="Modifier l'étape"
+                                className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                              >
+                                <SquarePen className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                              {confirmDeleteStepId === step.node.id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onDeletePlanStep?.(step.node.id);
+                                    setConfirmDeleteStepId(null);
+                                  }}
+                                  className="rounded bg-red-600 px-2 py-1 text-[10px] font-medium text-white cursor-pointer"
+                                >
+                                  Confirmer
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteStepId(step.node.id)}
+                                  aria-label="Supprimer l'étape"
+                                  className="rounded border border-slate-200 p-1 text-red-600 hover:bg-red-50 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ================================================================
+            ACTION 10 : AJOUTER UNE RUBRIQUE / COLONNE PERSONNALISÉE
+        ================================================================ */}
+        {mode === 'add-rubrique' && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!onAddPlanRubrique || !newRubLabel.trim()) return;
+              onAddPlanRubrique({
+                label: newRubLabel.trim(),
+                multiline: newRubMultiline,
+                initialValueForCurrent: newRubInitialVal.trim() || undefined,
+                missionNodeId: selectedMission?.node.id,
+              });
+              setNewRubLabel('');
+              setNewRubInitialVal('');
+              setMode('integrale');
+              setLocalBanner(
+                `Rubrique « ${newRubLabel.trim()} » ajoutée à toutes les missions du Plan d'audit.`
+              );
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-4 space-y-4 text-xs max-w-2xl"
+          >
+            <div className="border-b border-slate-100 pb-2.5">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Ajouter une rubrique / colonne personnalisée au Plan d&apos;audit
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Cette rubrique apparaîtra immédiatement dans le tableau du Plan (10+N col.), dans la fiche accordéon et dans l&apos;export Excel.
+              </p>
+            </div>
+
+            <label className="block">
+              <span className="text-[11px] font-medium text-slate-600">
+                Libellé de la nouvelle rubrique *
+              </span>
+              <input
+                type="text"
+                required
+                value={newRubLabel}
+                onChange={(e) => setNewRubLabel(e.target.value)}
+                placeholder="Ex : Budget Déplacement, Entité / Filiale, Validation Comité d'Audit..."
+                className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+              />
+            </label>
+
+            {selectedMission && (
+              <label className="block">
+                <span className="text-[11px] font-medium text-slate-600">
+                  Valeur initiale pour {selectedMission.meta.code} (optionnel)
+                </span>
+                <input
+                  type="text"
+                  value={newRubInitialVal}
+                  onChange={(e) => setNewRubInitialVal(e.target.value)}
+                  placeholder="Ex : Validé COMEX Q1"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                />
+              </label>
+            )}
+
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={newRubMultiline}
+                onChange={(e) => setNewRubMultiline(e.target.checked)}
+                className="accent-blue-600"
+              />
+              <span>Champ texte multi-lignes</span>
+            </label>
+
+            {customRubriques.length > 0 && (
+              <div className="rounded-lg bg-slate-50 p-3 border border-slate-200">
+                <div className="text-[11px] font-semibold text-slate-700 mb-1">
+                  Rubriques déjà actives ({customRubriques.length})
+                </div>
+                <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-700">
+                  {customRubriques.map((r) => (
+                    <span
+                      key={r.id}
+                      className="rounded border border-slate-200 bg-white px-2 py-0.5"
+                    >
+                      {r.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-2">
+              <button
+                type="button"
+                onClick={() => setMode('integrale')}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={!onAddPlanRubrique}
+                className="inline-flex items-center gap-1.5 rounded-md bg-violet-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-violet-800 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Créer la rubrique globale</span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ================================================================
+            ACTION 15 : FILTRER, TRIER MULTI-CRITÈRES & ACTIONS GROUPÉES
+        ================================================================ */}
+        {mode === 'filter-sort' && (() => {
+          const allExercices = Array.from(new Set(missions.map((m) => m.meta.exercice)));
+          const allDirections = Array.from(new Set(missions.map((m) => m.meta.direction)));
+          const selectedMissionsList =
+            batchSelectedIds.size > 0
+              ? advFilteredMissions.filter((m) => batchSelectedIds.has(m.node.id))
+              : advFilteredMissions;
+          const delayGroups = buildDelayReminderSummaryForChefs(selectedMissionsList);
+
+          return (
+            <div className="space-y-4 text-xs">
+              {/* Critères de filtrage et tri */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                  <div className="font-semibold text-slate-900">
+                    Filtrage multi-critères &amp; Tri ({advFilteredMissions.length} / {missions.length} missions)
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setScheduleFilter('all');
+                        setAdvFilterExercice('all');
+                        setAdvFilterRisque('all');
+                        setAdvFilterDirection('all');
+                        setAdvFilterAuditor('all');
+                        setSortField('no');
+                        setSortDir('asc');
+                      }}
+                      className="rounded border border-slate-200 px-2.5 py-1 text-[11px] hover:bg-slate-50 cursor-pointer"
+                    >
+                      Réinitialiser
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Mot-clé, code, objectif..."
+                    className="rounded border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs"
+                  />
+                  <select
+                    value={advFilterExercice}
+                    onChange={(e) => setAdvFilterExercice(e.target.value)}
+                    className="rounded border border-slate-300 px-2 py-1.5 text-xs"
+                  >
+                    <option value="all">Tous exercices</option>
+                    {allExercices.map((ex) => (
+                      <option key={ex} value={ex}>
+                        Exercice {ex}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={advFilterRisque}
+                    onChange={(e) => setAdvFilterRisque(e.target.value)}
+                    className="rounded border border-slate-300 px-2 py-1.5 text-xs"
+                  >
+                    <option value="all">Tous risques</option>
+                    <option value="Critique">Critique</option>
+                    <option value="Élevé">Élevé</option>
+                    <option value="Moyen">Moyen</option>
+                    <option value="Faible">Faible</option>
+                  </select>
+                  <select
+                    value={advFilterDirection}
+                    onChange={(e) => setAdvFilterDirection(e.target.value)}
+                    className="rounded border border-slate-300 px-2 py-1.5 text-xs"
+                  >
+                    <option value="all">Toutes directions</option>
+                    {allDirections.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={advFilterAuditor}
+                    onChange={(e) => setAdvFilterAuditor(e.target.value)}
+                    className="rounded border border-slate-300 font-mono px-2 py-1.5 text-xs"
+                  >
+                    <option value="all">Tous auditeurs</option>
+                    {availableAuditorCodes.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={scheduleFilter}
+                    onChange={(e) =>
+                      setScheduleFilter(e.target.value as 'all' | AuditPlanScheduleStatus)
+                    }
+                    className="rounded border border-slate-300 px-2 py-1.5 text-xs"
+                  >
+                    <option value="all">Tous états</option>
+                    <option value="en-avance">En avance</option>
+                    <option value="normal">Normal</option>
+                    <option value="en-retard">En retard</option>
+                  </select>
+                </div>
+
+                {/* Tri + Actions groupées */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-slate-700">Trier par :</span>
+                    <select
+                      value={sortField}
+                      onChange={(e) =>
+                        setSortField(e.target.value as AuditPlanSortField)
+                      }
+                      className="rounded border border-slate-300 px-2 py-1 text-xs"
+                    >
+                      <option value="no">Numéro</option>
+                      <option value="code">Code mission</option>
+                      <option value="risque">Criticité risque</option>
+                      <option value="dateDebut">Date début</option>
+                      <option value="dateFinPrevue">Date fin prévue</option>
+                      <option value="progressionPct">Avancement (%)</option>
+                      <option value="ecartJours">Écart (jours)</option>
+                      <option value="direction">Direction</option>
+                      <option value="chefMission">Chef de mission</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))
+                      }
+                      className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50 cursor-pointer"
+                    >
+                      <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                      <span>{sortDir === 'asc' ? 'Croissant' : 'Décroissant'}</span>
+                    </button>
+                    {onSortPlanMissions && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSortPlanMissions(sortField, sortDir, planNatureNode?.id);
+                          setLocalBanner(`Arborescence triée (${sortField} · ${sortDir}).`);
+                        }}
+                        className="rounded bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-slate-900 cursor-pointer"
+                      >
+                        Appliquer tri dans l&apos;arbre
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void exportAuditPlanToExcel(
+                          selectedMissionsList,
+                          customRubriques,
+                          batchSelectedIds.size > 0 ? 'selection' : 'filtre',
+                          `Plan annuel d'audit (${selectedMissionsList.length} missions)`
+                        );
+                        setLocalBanner(
+                          `Export Excel multi-onglets généré (${selectedMissionsList.length} missions).`
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 cursor-pointer"
+                    >
+                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        Exporter Excel multi-onglets ({selectedMissionsList.length})
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowRelancePreview((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Relancer Chefs de mission ({delayGroups.length})</span>
+                    </button>
+
+                    {onShareNodeById && (selectedMissionsList[0]?.node.id || planNatureNode?.id) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onShareNodeById(
+                            selectedMissionsList[0]?.node.id || planNatureNode!.id
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-800 hover:bg-sky-100 cursor-pointer"
+                      >
+                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Partager par URL</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Aperçu Relance Chefs de mission en retard */}
+              {showRelancePreview && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-rose-900">
+                      Récapitulatif des missions / tâches en retard par Chef de mission ({delayGroups.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowRelancePreview(false)}
+                      className="text-[11px] text-rose-700 hover:underline cursor-pointer"
+                    >
+                      Fermer
+                    </button>
+                  </div>
+                  {delayGroups.length === 0 ? (
+                    <div className="text-slate-600">
+                      Aucune mission en retard dans la sélection actuelle.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {delayGroups.map((g) => {
+                        const bodyText = `Bonjour ${g.chefMission},\n\nPoint de suivi Plan annuel d'audit :\n${g.delayedMissions
+                          .map(
+                            (dm) =>
+                              `- ${dm.code} (${dm.titre}) : +${dm.ecartJours}j de retard (${dm.progressionPct}%, fin prévue ${formatDateFr(dm.dateFinPrevue)})`
+                          )
+                          .join('\n')}\n\nMerci de mettre à jour l'avancement dans AuditFlow.`;
+                        return (
+                          <div
+                            key={g.chefMission}
+                            className="rounded-lg border border-rose-200 bg-white p-3 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-slate-900">
+                                {g.auditorName}
+                              </span>
+                              <span className="font-mono text-[11px] text-red-700">
+                                {g.delayedMissions.length} mission(s) · {g.delayedTasksCount} tâche(s)
+                              </span>
+                            </div>
+                            <ul className="text-[11px] text-slate-600 list-disc pl-4">
+                              {g.delayedMissions.map((dm) => (
+                                <li key={dm.code}>
+                                  {dm.code} · {dm.titre} (+{dm.ecartJours}j)
+                                </li>
+                              ))}
+                            </ul>
+                            <div className="pt-1 flex gap-2">
+                              <a
+                                href={`mailto:?subject=${encodeURIComponent(
+                                  `[AuditFlow] Relance Plan d'audit — ${g.chefMission}`
+                                )}&body=${encodeURIComponent(bodyText)}`}
+                                className="inline-flex items-center gap-1 rounded bg-rose-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-rose-800"
+                              >
+                                <Send className="h-3 w-3" aria-hidden="true" />
+                                <span>Ouvrir email</span>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard?.writeText(bodyText);
+                                  setLocalBanner(
+                                    `Texte de relance pour ${g.chefMission} copié dans le presse-papiers.`
+                                  );
+                                }}
+                                className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] text-slate-700 hover:bg-slate-50 cursor-pointer"
+                              >
+                                Copier message
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Tableau sélectionnable */}
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold text-slate-700">
+                    <tr>
+                      <th className="px-3 py-2 w-8">
+                        <input
+                          type="checkbox"
+                          aria-label="Tout sélectionner"
+                          checked={
+                            advFilteredMissions.length > 0 &&
+                            advFilteredMissions.every((m) => batchSelectedIds.has(m.node.id))
+                          }
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setBatchSelectedIds(
+                                new Set(advFilteredMissions.map((m) => m.node.id))
+                              );
+                            } else {
+                              setBatchSelectedIds(new Set());
+                            }
+                          }}
+                          className="accent-blue-600"
+                        />
+                      </th>
+                      <th className="px-3 py-2">Code</th>
+                      <th className="px-3 py-2">Mission</th>
+                      <th className="px-3 py-2">Direction</th>
+                      <th className="px-3 py-2">Risque</th>
+                      <th className="px-3 py-2">Chef</th>
+                      <th className="px-3 py-2">Période</th>
+                      <th className="px-3 py-2 text-right">Avancement</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {advFilteredMissions.map((m) => {
+                      const isSel = batchSelectedIds.has(m.node.id);
+                      return (
+                        <tr key={m.node.id} className="hover:bg-blue-50/40">
+                          <td className="px-3 py-2">
+                            <input
+                              type="checkbox"
+                              checked={isSel}
+                              onChange={() =>
+                                setBatchSelectedIds((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(m.node.id)) next.delete(m.node.id);
+                                  else next.add(m.node.id);
+                                  return next;
+                                })
+                              }
+                              className="accent-blue-600"
+                            />
+                          </td>
+                          <td className="px-3 py-2 font-mono font-semibold text-slate-900">
+                            {m.meta.code}
+                          </td>
+                          <td className="px-3 py-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedMissionId(m.node.id);
+                                setMode('integrale');
+                              }}
+                              className="text-left font-medium text-blue-800 hover:underline cursor-pointer"
+                            >
+                              {m.node.label.replace(`${m.meta.code} · `, '')}
+                            </button>
+                          </td>
+                          <td className="px-3 py-2 text-slate-700">{m.meta.direction}</td>
+                          <td className="px-3 py-2">{m.meta.risque}</td>
+                          <td className="px-3 py-2 font-mono">{m.meta.chefMission}</td>
+                          <td className="px-3 py-2 font-mono text-[11px] text-slate-600">
+                            {formatDateFr(m.meta.dateDebut)} → {formatDateFr(m.meta.dateFinPrevue)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono font-semibold">
+                            {m.meta.progressionPct}% ·{' '}
+                            <span
+                              className={
+                                AUDIT_PLAN_SCHEDULE_META[m.meta.statutProgression].textClass
+                              }
+                            >
+                              {m.meta.ecartJours > 0
+                                ? `+${m.meta.ecartJours}j`
+                                : `${m.meta.ecartJours}j`}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </section>
   );

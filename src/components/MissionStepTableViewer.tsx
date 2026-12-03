@@ -17,11 +17,13 @@ import {
   Layers,
   Loader2,
   Lock,
+  Menu,
   MessageSquarePlus,
   MoreVertical,
   Pencil,
   Plus,
   RotateCcw,
+  Search,
   SeparatorHorizontal,
   Share2,
   Sparkles,
@@ -165,6 +167,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   const [openHeaderSubmenu, setOpenHeaderSubmenu] = useState<
     'import' | 'export' | 'modelisation-design' | null
   >(null);
+  const [showStepMenuRecherche, setShowStepMenuRecherche] = useState(false);
+  const [stepSearchQuery, setStepSearchQuery] = useState('');
   const [openRowSubmenu, setOpenRowSubmenu] = useState<
     'import' | 'export' | 'modelisation-design' | null
   >(null);
@@ -270,6 +274,9 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
       setRowMenu(null);
       setLastSyncNote(null);
       setImportError(null);
+      setShowStepMenuRecherche(false);
+      setStepSearchQuery('');
+      setOpenHeaderSubmenu(null);
     }
 
     if (externalTables) {
@@ -982,10 +989,10 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
           flushTop ? 'rounded-none border-0' : 'rounded-lg border border-slate-700'
         }`}
       >
-        {/* Barre supérieure */}
+        {/* Barre supérieure sobre 1 ligne : Titre + Menu & Recherche + Fermer */}
         <div
-          className={`wf-step-topbar flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 text-xs ${
-            compactHeader ? 'py-1.5' : 'px-3.5 py-2'
+          className={`wf-step-topbar flex shrink-0 items-center justify-between gap-3 px-3.5 text-xs ${
+            compactHeader ? 'py-2' : 'py-2.5'
           }`}
         >
           <div className="flex min-w-0 items-center gap-2">
@@ -995,33 +1002,29 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                 <span className="truncate font-semibold" title={node.label}>
                   {node.label}
                 </span>
-                {compactHeader && (
-                  <span className="wf-step-topbar-btn shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px]">
-                    {tables.length} table(s)
-                  </span>
-                )}
-                {compactHeader && lastSyncNote && (
-                  <span className="shrink-0 rounded bg-emerald-600/85 px-1.5 py-0.5 font-mono text-[10px] text-white">
-                    {lastSyncNote}
-                  </span>
+                {isLocked && (
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="Verrouillé" />
                 )}
               </div>
-              {!compactHeader && (
-                <div className="wf-step-topbar-sub flex items-center gap-1.5 text-[10px]">
-                  <span>{formatPayload.phase}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatPayload.formatLabel}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono">{formatPayload.reference}</span>
-                </div>
-              )}
+              <div className="wf-step-topbar-sub flex items-center gap-1.5 text-[10px]">
+                <span className="truncate">{formatPayload.phase}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums whitespace-nowrap">
+                  {tables.length} table(s)
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono whitespace-nowrap">{formatPayload.reference}</span>
+                {lastSyncNote && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate font-mono text-emerald-200">{lastSyncNote}</span>
+                  </>
+                )}
+              </div>
             </div>
-            {isLocked && (
-              <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="Verrouillé" />
-            )}
           </div>
 
-          <div ref={headerMenuWrapRef} className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <input
               ref={docInputRef}
               type="file"
@@ -1044,75 +1047,252 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
               onChange={(e) => void handleExcelFileChange(e)}
             />
 
-            {/* Sélecteur de vue : Tables / Document Word paginé */}
-            <div
-              role="tablist"
-              aria-label="Mode d'affichage de l'étape de mission"
-              className="inline-flex items-center rounded-md border border-white/25 bg-black/20 p-0.5"
+            <button
+              type="button"
+              aria-expanded={showStepMenuRecherche}
+              onClick={() => {
+                setShowStepMenuRecherche((v) => !v);
+                setOpenHeaderSubmenu(null);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                showStepMenuRecherche ||
+                stepSearchQuery.trim().length > 0 ||
+                editingEnabled ||
+                viewMode === 'document'
+                  ? 'border-white/60 bg-white text-slate-900 shadow-xs'
+                  : 'wf-step-topbar-btn border-white/25'
+              }`}
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === 'tables'}
-                onClick={() => setViewMode('tables')}
-                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                  viewMode === 'tables'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-white/85 hover:text-white'
+              <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Menu &amp; Recherche</span>
+              {stepSearchQuery.trim().length > 0 && (
+                <span className="rounded bg-slate-900/10 px-1 font-mono text-[10px]">
+                  filtre
+                </span>
+              )}
+              <ChevronDown
+                className={`h-3 w-3 transition-transform ${
+                  showStepMenuRecherche ? 'rotate-180' : ''
                 }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fermer l'aperçu de l'étape de mission"
+              className="wf-step-topbar-btn inline-flex h-7 w-7 items-center justify-center rounded-md cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Section rétractable "Menu & Recherche" pour les boutons manuels et la recherche */}
+        {showStepMenuRecherche && (
+          <div
+            ref={headerMenuWrapRef}
+            className="relative z-30 shrink-0 space-y-2.5 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-800"
+          >
+            {/* Ligne 1 : Recherche + Sélecteur Tables / Document Word */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[210px] flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={stepSearchQuery}
+                  onChange={(e) => setStepSearchQuery(e.target.value)}
+                  placeholder="Rechercher une rubrique, valeur ou ligne dans cette étape..."
+                  aria-label="Rechercher dans les tables de l'étape"
+                  className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-7 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-blue-600"
+                />
+                {stepSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setStepSearchQuery('')}
+                    aria-label="Effacer la recherche"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Mode d'affichage de l'étape de mission"
+                className="inline-flex items-center rounded-md border border-slate-300 bg-white p-0.5 shrink-0"
               >
-                <Table2 className="h-3 w-3" aria-hidden="true" />
-                <span>Tables</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === 'document'}
-                onClick={() => setViewMode('document')}
-                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                  viewMode === 'document'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-white/85 hover:text-white'
-                }`}
-              >
-                <BookOpen className="h-3 w-3" aria-hidden="true" />
-                <span>Document Word ({paginatedPages.length}p.)</span>
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'tables'}
+                  onClick={() => setViewMode('tables')}
+                  className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    viewMode === 'tables'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <Table2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Tables</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'document'}
+                  onClick={() => setViewMode('document')}
+                  className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    viewMode === 'document'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <BookOpen className="h-3 w-3" aria-hidden="true" />
+                  <span>Document Word ({paginatedPages.length}p.)</span>
+                </button>
+              </div>
             </div>
 
-            {!isLocked && (
+            {/* Ligne 2 : Actions manuelles regroupées */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!isLocked && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={importingDoc}
+                    aria-expanded={openHeaderSubmenu === 'import'}
+                    onClick={() =>
+                      setOpenHeaderSubmenu((prev) =>
+                        prev === 'import' ? null : 'import'
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-900 hover:bg-sky-100 disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                  >
+                    {importingDoc ? (
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <FileUp className="h-3 w-3 text-sky-700" aria-hidden="true" />
+                    )}
+                    <span>{importingDoc ? 'Import en cours...' : 'Importer étape mission'}</span>
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform ${
+                        openHeaderSubmenu === 'import' ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {openHeaderSubmenu === 'import' && (
+                    <div
+                      role="menu"
+                      aria-label="Sous-menu format d'import étape de mission"
+                      className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-[11px] text-slate-100 shadow-2xl"
+                    >
+                      <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        Sans [Modélisation design] (Standard)
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => triggerDocImportPicker('without-design')}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                        <span>Word · Tables (.doc / .docx)</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => triggerReportDocImportPicker('without-design')}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
+                        <span>Word · Rapport (.doc / .docx)</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => triggerExcelImportPicker('without-design')}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                        <span>Excel (.xlsx / .xls)</span>
+                      </button>
+
+                      <div className="my-1 border-t border-slate-800" />
+                      <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                        Avec [Modélisation design] (Multi-niveaux)
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => triggerDocImportPicker('with-design', selectedDesignPreset)}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
+                        <span>Word · Tables + Design (.doc / .docx)</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          triggerReportDocImportPicker('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-300" aria-hidden="true" />
+                        <span>Word · Rapport + Design (.doc / .docx)</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => triggerExcelImportPicker('with-design', selectedDesignPreset)}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                        <span>Excel + Design (.xlsx / .xls)</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="relative">
                 <button
                   type="button"
-                  disabled={importingDoc}
-                  aria-expanded={openHeaderSubmenu === 'import'}
+                  disabled={tables.length === 0 || exportingExcel}
+                  aria-expanded={openHeaderSubmenu === 'export'}
                   onClick={() =>
                     setOpenHeaderSubmenu((prev) =>
-                      prev === 'import' ? null : 'import'
+                      prev === 'export' ? null : 'export'
                     )
                   }
-                  title="Importer l'étape de mission (Tables .doc, Rapport Word .doc ou Excel .xlsx)"
-                  className="inline-flex items-center gap-1 rounded bg-sky-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-500 disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap cursor-pointer"
                 >
-                  {importingDoc ? (
+                  {exportingExcel ? (
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                   ) : (
-                    <FileUp className="h-3 w-3" aria-hidden="true" />
+                    <FileDown className="h-3 w-3 text-slate-600" aria-hidden="true" />
                   )}
-                  <span>{importingDoc ? 'Import en cours...' : 'Importer étape mission'}</span>
+                  <span>Exporter étape mission</span>
                   <ChevronDown
                     className={`h-3 w-3 transition-transform ${
-                      openHeaderSubmenu === 'import' ? 'rotate-180' : ''
+                      openHeaderSubmenu === 'export' ? 'rotate-180' : ''
                     }`}
                     aria-hidden="true"
                   />
                 </button>
 
-                {openHeaderSubmenu === 'import' && (
+                {openHeaderSubmenu === 'export' && (
                   <div
                     role="menu"
-                    aria-label="Sous-menu format d'import étape de mission"
-                    className="absolute right-0 top-full z-40 mt-1 w-72 rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-[11px] text-slate-100 shadow-2xl"
+                    aria-label="Sous-menu format d'export étape de mission"
+                    className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-[11px] text-slate-100 shadow-2xl"
                   >
                     <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                       Sans [Modélisation design] (Standard)
@@ -1120,32 +1300,29 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={() => triggerDocImportPicker('without-design')}
+                      onClick={() => handleExportStepToDoc('without-design')}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
                     >
                       <FileText className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-                      <span>Word · Tables (.doc / .docx)</span>
+                      <span>Word · Tables (.doc)</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={() => triggerReportDocImportPicker('without-design')}
+                      onClick={() => handleExportStepToDocReport('without-design')}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
                     >
                       <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
-                      <span>Word · Rapport (.doc / .docx)</span>
+                      <span>Word · Rapport (.doc)</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={() => triggerExcelImportPicker('without-design')}
+                      onClick={() => void handleExportStepToExcel('without-design')}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
                     >
-                      <FileSpreadsheet
-                        className="h-3.5 w-3.5 shrink-0 text-emerald-400"
-                        aria-hidden="true"
-                      />
-                      <span>Excel (.xlsx / .xls)</span>
+                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                      <span>Excel (.xlsx)</span>
                     </button>
 
                     <div className="my-1 border-t border-slate-800" />
@@ -1155,330 +1332,174 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={() => triggerDocImportPicker('with-design', selectedDesignPreset)}
+                      onClick={() => handleExportStepToDoc('with-design', selectedDesignPreset)}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
                     >
                       <FileText className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
-                      <span>Word · Tables + Design (.doc / .docx)</span>
+                      <span>Word · Tables + Design (.doc)</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() =>
-                        triggerReportDocImportPicker('with-design', selectedDesignPreset)
+                        handleExportStepToDocReport('with-design', selectedDesignPreset)
                       }
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
                     >
                       <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-300" aria-hidden="true" />
-                      <span>Word · Rapport + Design (.doc / .docx)</span>
+                      <span>Word · Rapport + Design (.doc)</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={() => triggerExcelImportPicker('with-design', selectedDesignPreset)}
+                      onClick={() => void handleExportStepToExcel('with-design', selectedDesignPreset)}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
                     >
-                      <FileSpreadsheet
-                        className="h-3.5 w-3.5 shrink-0 text-emerald-300"
-                        aria-hidden="true"
-                      />
-                      <span>Excel + Design (.xlsx / .xls)</span>
+                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                      <span>Excel + Design (.xlsx)</span>
                     </button>
                   </div>
                 )}
               </div>
-            )}
 
-            <div className="relative">
-              <button
-                type="button"
-                disabled={tables.length === 0 || exportingExcel}
-                aria-expanded={openHeaderSubmenu === 'export'}
-                onClick={() =>
-                  setOpenHeaderSubmenu((prev) =>
-                    prev === 'export' ? null : 'export'
-                  )
-                }
-                title="Exporter l'étape de mission (Tables .doc, Rapport Word .doc ou Excel .xlsx)"
-                className="wf-brand-btn inline-flex items-center gap-1 rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                {exportingExcel ? (
-                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                ) : (
-                  <FileDown className="h-3 w-3" aria-hidden="true" />
-                )}
-                <span>Exporter étape mission</span>
-                <ChevronDown
-                  className={`h-3 w-3 transition-transform ${
-                    openHeaderSubmenu === 'export' ? 'rotate-180' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-
-              {openHeaderSubmenu === 'export' && (
-                <div
-                  role="menu"
-                  aria-label="Sous-menu format d'export étape de mission"
-                  className="absolute right-0 top-full z-40 mt-1 w-72 rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-[11px] text-slate-100 shadow-2xl"
-                >
-                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                    Sans [Modélisation design] (Standard)
-                  </div>
+              {!isLocked && (
+                <div className="relative">
                   <button
                     type="button"
-                    role="menuitem"
-                    onClick={() => handleExportStepToDoc('without-design')}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                  >
-                    <FileText className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-                    <span>Word · Tables (.doc)</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleExportStepToDocReport('without-design')}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                  >
-                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
-                    <span>Word · Rapport (.doc)</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExportStepToExcel('without-design')}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                  >
-                    <FileSpreadsheet
-                      className="h-3.5 w-3.5 shrink-0 text-emerald-400"
-                      aria-hidden="true"
-                    />
-                    <span>Excel (.xlsx)</span>
-                  </button>
-
-                  <div className="my-1 border-t border-slate-800" />
-                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
-                    Avec [Modélisation design] (Multi-niveaux)
-                  </div>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleExportStepToDoc('with-design', selectedDesignPreset)}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
-                  >
-                    <FileText className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
-                    <span>Word · Tables + Design (.doc)</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
+                    aria-expanded={openHeaderSubmenu === 'modelisation-design'}
                     onClick={() =>
-                      handleExportStepToDocReport('with-design', selectedDesignPreset)
+                      setOpenHeaderSubmenu((prev) =>
+                        prev === 'modelisation-design' ? null : 'modelisation-design'
+                      )
                     }
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                      openN8nDesignPanel
+                        ? 'border-amber-500 bg-amber-100 text-amber-950'
+                        : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                    }`}
                   >
-                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-300" aria-hidden="true" />
-                    <span>Word · Rapport + Design (.doc)</span>
+                    <Layers className="h-3 w-3 text-amber-700" aria-hidden="true" />
+                    <span>[Modélisation design]</span>
+                    <ChevronDown className="h-3 w-3 opacity-80" aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExportStepToExcel('with-design', selectedDesignPreset)}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
-                  >
-                    <FileSpreadsheet
-                      className="h-3.5 w-3.5 shrink-0 text-emerald-300"
-                      aria-hidden="true"
-                    />
-                    <span>Excel + Design (.xlsx)</span>
-                  </button>
+
+                  {openHeaderSubmenu === 'modelisation-design' && (
+                    <div
+                      role="menu"
+                      aria-label="Modes de Modélisation design"
+                      className="absolute left-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-xs text-slate-100 shadow-2xl"
+                    >
+                      <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                        Workflow n8n · Modélisation design
+                      </div>
+                      {N8N_DESIGN_MODES.map((m) => {
+                        const ModeIcon =
+                          m.id === 'auto'
+                            ? Wand2
+                            : m.id === 'manuel'
+                            ? Pencil
+                            : m.id === 'intelligent'
+                            ? Sparkles
+                            : BookMarked;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              handleOpenN8nDesignMode(m.id);
+                              setShowStepMenuRecherche(false);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-100 hover:bg-slate-800 cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2">
+                              <ModeIcon className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                              <span>{m.tag}</span>
+                            </span>
+                            <ChevronRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                      <div className="my-1 border-t border-slate-800" />
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                        Blocs en cours ({contextMenuDesignBlocks.length})
+                      </div>
+                      <div className="max-h-36 space-y-0.5 overflow-y-auto">
+                        {contextMenuDesignBlocks.map((blk, bIdx) => (
+                          <button
+                            key={blk.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              handleOpenN8nDesignMode(activeN8nDesignMode, bIdx);
+                              setShowStepMenuRecherche(false);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 rounded px-2.5 py-1 text-left text-[11px] text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          >
+                            <span className="truncate">{blk.title}</span>
+                            <span className="shrink-0 text-[9px] text-amber-300">
+                              {blk.colonnesCouvertes.length}c
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
 
-            {!isLocked && (
-              <div className="relative">
-                <button
-                  type="button"
-                  aria-expanded={openHeaderSubmenu === 'modelisation-design'}
-                  onClick={() =>
-                    setOpenHeaderSubmenu((prev) =>
-                      prev === 'modelisation-design' ? null : 'modelisation-design'
-                    )
-                  }
-                  title="Configurer et exécuter la [Modélisation design] via workflow n8n"
-                  className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                    openN8nDesignPanel
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'bg-amber-500/90 text-slate-950 hover:bg-amber-400'
-                  }`}
-                >
-                  <Layers className="h-3 w-3" aria-hidden="true" />
-                  <span>[Modélisation design]</span>
-                  <ChevronDown className="h-3 w-3 opacity-85" aria-hidden="true" />
-                </button>
-
-                {openHeaderSubmenu === 'modelisation-design' && (
-                  <div
-                    role="menu"
-                    aria-label="Modes de Modélisation design"
-                    className="absolute right-0 top-full z-40 mt-1.5 w-64 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-xs text-slate-100 shadow-2xl"
-                  >
-                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
-                      Workflow n8n · Modélisation design
-                    </div>
-                    {N8N_DESIGN_MODES.map((m) => {
-                      const ModeIcon =
-                        m.id === 'auto'
-                          ? Wand2
-                          : m.id === 'manuel'
-                          ? Pencil
-                          : m.id === 'intelligent'
-                          ? Sparkles
-                          : BookMarked;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => handleOpenN8nDesignMode(m.id)}
-                          className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-100 hover:bg-slate-800 cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2">
-                            <ModeIcon className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                            <span>{m.tag}</span>
-                          </span>
-                          <ChevronRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                        </button>
-                      );
-                    })}
-                    <div className="my-1 border-t border-slate-800" />
-                    <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
-                      Blocs en cours ({contextMenuDesignBlocks.length})
-                    </div>
-                    <div className="max-h-36 space-y-0.5 overflow-y-auto">
-                      {contextMenuDesignBlocks.map((blk, bIdx) => (
-                        <button
-                          key={blk.id}
-                          type="button"
-                          role="menuitem"
-                          onClick={() =>
-                            handleOpenN8nDesignMode(activeN8nDesignMode, bIdx)
-                          }
-                          className="flex w-full items-center justify-between gap-2 rounded px-2.5 py-1 text-left text-[11px] text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
-                        >
-                          <span className="truncate">{blk.title}</span>
-                          <span className="shrink-0 text-[9px] text-amber-300">
-                            {blk.colonnesCouvertes.length}c
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-            {!isLocked && (
-              <button
-                type="button"
-                onClick={() => setEditingEnabled((prev) => !prev)}
-                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                  editingEnabled
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'wf-step-topbar-btn'
-                }`}
-              >
-                <Pencil className="h-3 w-3" aria-hidden="true" />
-                <span>{editingEnabled ? 'Édition active' : 'Éditer cellules'}</span>
-              </button>
-            )}
-            {compactHeader && !isLocked && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleToggleDesignModeling(
-                      !stepHasAnyDesignModeling(tables),
-                      selectedDesignPreset,
-                    )
-                  }
-                  title="Basculer entre Standard et [Modélisation design]"
-                  className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                    stepHasAnyDesignModeling(tables)
-                      ? 'bg-rose-200 text-rose-950'
-                      : 'wf-step-topbar-btn'
-                  }`}
-                >
-                  <span>
-                    {stepHasAnyDesignModeling(tables)
-                      ? 'Design : ON'
-                      : 'Design : OFF'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetStepToDefault}
-                  title="Restaurer le modèle initial de l'étape"
-                  className="wf-step-topbar-btn inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  <span>Réinitialiser</span>
-                </button>
-              </>
-            )}
-            {onShareStep && (
-              <button
-                type="button"
-                onClick={() => onShareStep(node, tables)}
-                className="inline-flex items-center gap-1 rounded bg-emerald-500 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-400 cursor-pointer"
-              >
-                <Share2 className="h-3 w-3" aria-hidden="true" />
-                <span>Partager</span>
-              </button>
-            )}
-            {!hideSendToChat && (
-              <button
-                type="button"
-                onClick={() => onSendStepToChat(node, tables)}
-                className="wf-step-topbar-btn inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium cursor-pointer"
-              >
-                <MessageSquarePlus className="h-3 w-3" aria-hidden="true" />
-                <span>Envoyer au chat</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fermer l'aperçu de l'étape de mission"
-              className="wf-step-topbar-btn rounded p-1 cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        {/* Barre utilitaire compacte (masquée si compactHeader pour maximiser la hauteur des tables) */}
-        {!compactHeader && (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-100 px-4 py-1.5 text-[11px]">
-            <div className="flex min-w-0 items-center gap-2 text-slate-600">
-              <span className="font-semibold text-slate-800 whitespace-nowrap">
-                {tables.length} table(s)
-              </span>
-              <span aria-hidden="true" className="text-slate-300">·</span>
-              <span className="truncate">
-                {formatPayload.isEmptyPlaceholder && !sqliteRow
-                  ? 'Étape sans données · Double-clic, « Éditer cellules » ou clic droit / ⋮ sur une ligne.'
-                  : 'Double-clic sur une cellule, « Éditer cellules » ou clic droit / ⋮ pour le menu contextuel.'}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {!isLocked && (
-                <div className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white p-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingEnabled((prev) => !prev);
+                    setShowStepMenuRecherche(false);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    editingEnabled
+                      ? 'border-amber-500 bg-amber-400 text-slate-950'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+                  }`}
+                >
+                  <Pencil className="h-3 w-3" aria-hidden="true" />
+                  <span>{editingEnabled ? 'Édition active' : 'Éditer cellules'}</span>
+                </button>
+              )}
+
+              {onShareStep && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowStepMenuRecherche(false);
+                    onShareStep(node, tables);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
+                >
+                  <Share2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Partager</span>
+                </button>
+              )}
+
+              {!hideSendToChat && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowStepMenuRecherche(false);
+                    onSendStepToChat(node, tables);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                >
+                  <MessageSquarePlus className="h-3 w-3" aria-hidden="true" />
+                  <span>Envoyer au chat</span>
+                </button>
+              )}
+
+              {!isLocked && (
+                <div className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white p-0.5">
                   <button
                     type="button"
                     onClick={() => handleToggleDesignModeling(false)}
-                    className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+                    className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                       !stepHasAnyDesignModeling(tables)
                         ? 'bg-slate-800 text-white'
                         : 'text-slate-600 hover:bg-slate-100'
@@ -1489,13 +1510,13 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                   <button
                     type="button"
                     onClick={() => handleToggleDesignModeling(true, selectedDesignPreset)}
-                    className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+                    className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                       stepHasAnyDesignModeling(tables)
                         ? 'bg-[#8B0000] text-white'
                         : 'text-slate-700 hover:bg-rose-50'
                     }`}
                   >
-                    [Modélisation design]
+                    Design
                   </button>
                   <select
                     aria-label="Modèle de [Modélisation design]"
@@ -1517,21 +1538,58 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                   </select>
                 </div>
               )}
-              {lastSyncNote && (
-                <span className="font-mono text-[10px] font-medium text-emerald-700">
-                  {lastSyncNote}
-                </span>
-              )}
+
               {!isLocked && (
                 <button
                   type="button"
-                  onClick={handleResetStepToDefault}
+                  onClick={() => {
+                    handleResetStepToDefault();
+                    setShowStepMenuRecherche(false);
+                  }}
                   title="Restaurer le modèle initial de l'étape"
-                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   <span>Réinitialiser</span>
                 </button>
+              )}
+
+              {viewMode === 'document' && !isLocked && (
+                <div className="inline-flex items-center gap-1 border-l border-slate-300 pl-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAddDocBlock('heading-1');
+                      setShowStepMenuRecherche(false);
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                  >
+                    <Heading1 className="h-3 w-3" style={{ color: reportBrandRed }} aria-hidden="true" />
+                    <span>+ Titre</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAddDocBlock('paragraph');
+                      setShowStepMenuRecherche(false);
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                  >
+                    <Type className="h-3 w-3 text-slate-600" aria-hidden="true" />
+                    <span>+ Paragraphe</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAddDocBlock('page-break');
+                      setShowStepMenuRecherche(false);
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                  >
+                    <SeparatorHorizontal className="h-3 w-3 text-slate-500" aria-hidden="true" />
+                    <span>+ Saut de page</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -1562,63 +1620,34 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         >
           {viewMode === 'document' ? (
             <div className="mx-auto max-w-[850px] space-y-6 pb-8">
-              {/* Ruban de statut Word (Pages, Mots, Outils d'édition du document) */}
-              <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white/95 px-3.5 py-2 text-[11px] text-slate-700 shadow-sm backdrop-blur-sm">
+              {/* Ruban discret de statut Word */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white/95 px-3.5 py-1.5 text-[11px] text-slate-700">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
                     <BookOpen className="h-3.5 w-3.5" style={{ color: reportBrandRed }} aria-hidden="true" />
                     <span>Mode Page Word A4</span>
                   </span>
                   <span className="text-slate-300">|</span>
-                  <span>
+                  <span className="tabular-nums">
                     <strong className="text-slate-900">{paginatedPages.length}</strong> page(s)
                   </span>
                   <span className="text-slate-300">·</span>
-                  <span>
+                  <span className="tabular-nums">
                     <strong className="text-slate-900">{documentWordCount}</strong> mots
                   </span>
                   <span className="text-slate-300">·</span>
-                  <span>
+                  <span className="tabular-nums">
                     <strong className="text-slate-900">{tables.length}</strong> tableau(x)
                   </span>
                   {resolvedDocument.sourceFileName && (
                     <>
                       <span className="text-slate-300">·</span>
-                      <span className="max-w-[200px] truncate rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-800">
+                      <span className="max-w-[200px] truncate text-[10px] font-medium text-rose-800">
                         {resolvedDocument.sourceFileName}
                       </span>
                     </>
                   )}
                 </div>
-
-                {!isLocked && (
-                  <div className="flex flex-wrap items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleAddDocBlock('heading-1')}
-                      className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                    >
-                      <Heading1 className="h-3 w-3" style={{ color: reportBrandRed }} aria-hidden="true" />
-                      <span>+ Titre</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleAddDocBlock('paragraph')}
-                      className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                    >
-                      <Type className="h-3 w-3 text-slate-600" aria-hidden="true" />
-                      <span>+ Paragraphe</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleAddDocBlock('page-break')}
-                      className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                    >
-                      <SeparatorHorizontal className="h-3 w-3 text-slate-500" aria-hidden="true" />
-                      <span>+ Saut de page</span>
-                    </button>
-                  </div>
-                )}
               </div>
 
               {/* Pages A4 séquentielles */}
@@ -2134,7 +2163,17 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                         ))}
                       </thead>
                       <tbody className="divide-y divide-slate-200 bg-white text-slate-800">
-                        {table.rows.map((row, rIdx) => {
+                        {table.rows
+                          .map((row, rIdx) => ({ row, rIdx }))
+                          .filter(({ row }) => {
+                            const q = stepSearchQuery.trim().toLowerCase();
+                            if (!q || hiddenSet.size > 0 || spanMap.size > 0) return true;
+                            return row.some((c) => (c ?? '').toLowerCase().includes(q));
+                          })
+                          .map(({ row, rIdx }) => {
+                          const q = stepSearchQuery.trim().toLowerCase();
+                          const isSearchMatch =
+                            q.length > 0 && row.some((c) => (c ?? '').toLowerCase().includes(q));
                           const isNonSatRow = row.some((c) => c === 'Non-satisfaisant');
                           const isRowContextActive =
                             rowMenu?.tIdx === tIdx && rowMenu?.rIdx === rIdx;
@@ -2148,6 +2187,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                               className={`group divide-x divide-slate-200 ${
                                 isRowContextActive
                                   ? 'bg-sky-50/50'
+                                  : isSearchMatch
+                                  ? 'bg-amber-50/60'
                                   : isNonSatRow
                                   ? 'bg-red-50/50'
                                   : 'bg-white'

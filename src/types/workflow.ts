@@ -85,6 +85,27 @@ export interface MissionTodoTask {
   createdAt: string;
 }
 
+export interface AuditPlanCustomRubrique {
+  id: string;
+  key: string;
+  label: string;
+  header: string;
+  multiline?: boolean;
+}
+
+export type AuditPlanSortField =
+  | 'no'
+  | 'code'
+  | 'risque'
+  | 'dateDebut'
+  | 'dateFinPrevue'
+  | 'progressionPct'
+  | 'ecartJours'
+  | 'direction'
+  | 'chefMission';
+
+export type AuditPlanSortDirection = 'asc' | 'desc';
+
 export interface AuditPlanMissionMeta {
   code: string;
   no: number;
@@ -107,6 +128,7 @@ export interface AuditPlanMissionMeta {
   heuresRealisees: number;
   ecartJours: number; // < 0 en avance, 0 normal, > 0 en retard
   statutProgression: AuditPlanScheduleStatus;
+  customFields?: Record<string, string>;
 }
 
 export interface AuditPlanStepMeta {

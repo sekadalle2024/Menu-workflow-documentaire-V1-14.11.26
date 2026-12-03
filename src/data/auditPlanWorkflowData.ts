@@ -233,6 +233,9 @@ export interface IndustrialMissionBlueprint {
   scheduleStatus: AuditPlanScheduleStatus;
   varianceDays: number; // <0 ahead, 0 normal, >0 late
   progressionPct: number;
+  secteur?: string;
+  exercice?: string;
+  customFields?: Record<string, string>;
 }
 
 export const INDUSTRIAL_2026_MISSION_BLUEPRINTS: IndustrialMissionBlueprint[] = [
@@ -908,8 +911,8 @@ export function buildMissionNodeFromBlueprint(
   const missionMeta: AuditPlanMissionMeta = {
     code: bp.code,
     no: bp.no,
-    secteur: 'Industrie',
-    exercice: '2026',
+    secteur: bp.secteur || 'Industrie',
+    exercice: bp.exercice || (bp.startDate.match(/^\d{4}/)?.[0] ?? '2026'),
     direction: bp.direction,
     objectif: bp.objectif,
     perimetre: bp.perimetre,
@@ -927,6 +930,7 @@ export function buildMissionNodeFromBlueprint(
     heuresRealisees: Math.max(0, heuresRealisees),
     ecartJours: bp.varianceDays,
     statutProgression: bp.scheduleStatus,
+    customFields: bp.customFields ? { ...bp.customFields } : {},
   };
 
   return {
@@ -1593,6 +1597,10 @@ export function updatePlanMissionMetaInTree(
           ecartJours: nextEcartJours,
           statutProgression: nextStatut,
           progressionPct: nextProg,
+          customFields: {
+            ...(prevMeta.customFields || {}),
+            ...(patch.customFields || {}),
+          },
         };
 
         const phasesChanged =

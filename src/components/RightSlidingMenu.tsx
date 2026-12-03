@@ -10,6 +10,7 @@ import {
   BarChart3,
   BookMarked,
   BookOpen,
+  CalendarPlus,
   CalendarRange,
   Check,
   ChevronDown,
@@ -37,6 +38,7 @@ import {
   FileText,
   GanttChart,
   GripHorizontal,
+  Hash,
   History,
   Info,
   KeyRound,
@@ -59,6 +61,7 @@ import {
   PenLine,
   Plus,
   Redo2,
+  RefreshCw,
   RotateCcw,
   Search,
   Send,
@@ -66,6 +69,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  SquarePen,
   Table2,
   Trash2,
   Undo2,
@@ -83,7 +87,10 @@ import {
   IntegratedCollectionDocument,
 } from '../data/feuilleCouvertureTemplates';
 import {
+  AuditPlanCustomRubrique,
   AuditPlanMissionMeta,
+  AuditPlanSortDirection,
+  AuditPlanSortField,
   ClientSessionConfig,
   MissionTodoTask,
   RecoCustomRubrique,
@@ -99,6 +106,10 @@ import {
   WorkflowTreeNode,
   WorkflowViewMode,
 } from '../types/workflow';
+import {
+  CreatePlanMissionInput,
+  exportAuditPlanToExcel,
+} from '../utils/auditPlanOps';
 import { exportRecosListToExcel } from '../utils/suiviRecosOps';
 import { NewTodoTaskInput } from '../utils/auditTodoOps';
 import {
@@ -126,7 +137,10 @@ import {
   extractRisksFromTrees,
   findRiskRecordByRefOrLabel,
 } from '../data/riskManagementData';
-import { computeContextualWorkflowMetrics } from '../data/auditPlanWorkflowData';
+import {
+  computeContextualWorkflowMetrics,
+  extractPlanMissionsFromTrees,
+} from '../data/auditPlanWorkflowData';
 import { IntegratedDataViewer } from './IntegratedDataViewer';
 import { RecoInfoManagerPanel, RecoPanelViewMode } from './RecoInfoManagerPanel';
 import {
@@ -317,6 +331,78 @@ interface RightSlidingMenuProps {
   onUpdatePlanMissionMeta?: (
     missionNodeId: string,
     patch: Partial<AuditPlanMissionMeta> & { titre?: string }
+  ) => void;
+  planCustomRubriques?: AuditPlanCustomRubrique[];
+  onCreatePlanMission?: (
+    input: CreatePlanMissionInput,
+    targetNodeId?: string
+  ) => string | null;
+  onImportPlanMissionsBatch?: (
+    inputs: CreatePlanMissionInput[],
+    targetNodeId: string | undefined,
+    mode: 'append' | 'replace'
+  ) => string | null;
+  onDuplicatePlanMission?: (missionNodeId: string) => string | null;
+  onInitializePlanExercice?: (opts: {
+    rootId: string;
+    year: string;
+    reconductMissionIds?: string[];
+    resetProgress?: boolean;
+  }) => { createdNatureId: string; reconductedCount: number } | null;
+  onReallocateMissionTeam?: (
+    missionNodeId: string,
+    chefMission: string,
+    auditeurs: string[],
+    rebalanceTasks: boolean
+  ) => void;
+  onRescheduleMissionCascade?: (
+    missionNodeId: string,
+    opts: {
+      mode: 'shift' | 'fit';
+      newDateDebut: string;
+      newDateFinPrevue?: string;
+      shiftDays?: number;
+      dureeSemaines?: number;
+    }
+  ) => void;
+  onAddPlanStep?: (
+    missionNodeId: string,
+    phaseNodeId: string,
+    input: {
+      label: string;
+      dateDebut: string;
+      dateFin: string;
+      assignee: string;
+      crippNormRef?: string;
+    }
+  ) => string | null;
+  onUpdatePlanStep?: (
+    stepNodeId: string,
+    patch: {
+      label?: string;
+      assignee?: string;
+      dateDebut?: string;
+      dateFin?: string;
+      dateFinReelle?: string;
+      progressionPct?: number;
+    }
+  ) => void;
+  onDeletePlanStep?: (stepNodeId: string) => void;
+  onReorderPlanStep?: (
+    phaseNodeId: string,
+    stepNodeId: string,
+    direction: 'up' | 'down'
+  ) => void;
+  onAddPlanRubrique?: (input: {
+    label: string;
+    multiline?: boolean;
+    initialValueForCurrent?: string;
+    missionNodeId?: string;
+  }) => void;
+  onSortPlanMissions?: (
+    field: AuditPlanSortField,
+    direction: AuditPlanSortDirection,
+    scopeNodeId?: string
   ) => void;
   onUpdateRecoMeta?: (
     recoNodeId: string,
@@ -510,6 +596,19 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   onInjectPlanMissions,
   onUpdatePlanStepDates,
   onUpdatePlanMissionMeta,
+  planCustomRubriques = [],
+  onCreatePlanMission,
+  onImportPlanMissionsBatch,
+  onDuplicatePlanMission,
+  onInitializePlanExercice,
+  onReallocateMissionTeam,
+  onRescheduleMissionCascade,
+  onAddPlanStep,
+  onUpdatePlanStep,
+  onDeletePlanStep,
+  onReorderPlanStep,
+  onAddPlanRubrique,
+  onSortPlanMissions,
   onUpdateRecoMeta,
   recoCustomRubriques = [],
   onAddBlankReco,
@@ -607,7 +706,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const [showStatusSubmenu, setShowStatusSubmenu] = useState(false);
   const [showExportEtatSubmenu, setShowExportEtatSubmenu] = useState(false);
   const [showModeViewSubmenu, setShowModeViewSubmenu] = useState(false);
-  const [showHeaderViewModeSubmenu, setShowHeaderViewModeSubmenu] = useState(false);
   const [showStepMenuViewModeOpen, setShowStepMenuViewModeOpen] = useState(false);
   const [localViewMode, setLocalViewMode] = useState<WorkflowViewMode>(() => {
     if (typeof window === 'undefined') return 'standard';
@@ -672,7 +770,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     scopeNodeId?: string;
     missionId?: string;
     stepId?: string;
+    banner?: string | null;
   } | null>(null);
+  const [openedAuditPlanNonce, setOpenedAuditPlanNonce] = useState(0);
   const [openedExportEtat, setOpenedExportEtat] = useState<{
     activity: ExportActivityType;
     mode: ExportFormatKind;
@@ -687,7 +787,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     useState<N8nDesignModelingMode | null>(null);
   const [stepN8nDesignNonce, setStepN8nDesignNonce] = useState(0);
   const [showStepHeaderSubmenu, setShowStepHeaderSubmenu] = useState(false);
-  const [showHeaderThemeSubmenu, setShowHeaderThemeSubmenu] = useState(false);
   const [showStepMenuThemesOpen, setShowStepMenuThemesOpen] = useState(false);
   const [showCtxThemeSubmenu, setShowCtxThemeSubmenu] = useState(false);
   const [showStepImportSubmenu, setShowStepImportSubmenu] = useState(false);
@@ -795,16 +894,11 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
       openedMissionStepNode
   );
 
-  const isMissionStepTopMode = Boolean(
-    openedMissionStepNode &&
-      !openedWordDoc &&
-      !integratedDataDoc &&
-      !integratedCollectionDoc &&
-      !(openedRecoInfoNode && openedRecoInfoRecord) &&
-      !(openedRiskInfoNode && openedRiskInfoRecord) &&
-      !openedAuditPlanState &&
-      !openedExportEtat
-  );
+  useEffect(() => {
+    if (!isOpen) {
+      setShowStepHeaderSubmenu(false);
+    }
+  }, [isOpen]);
 
   const handleStartSplitResize = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !splitContainerRef.current) return;
@@ -950,7 +1044,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
       hasUserAdjustedTransposableRef.current = false;
       setTransposableRect(computeTransposableRect());
     }
-    setShowHeaderViewModeSubmenu(false);
     setShowStepMenuViewModeOpen(false);
     setShowModeViewSubmenu(false);
   };
@@ -1730,7 +1823,8 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
   const openAuditPlanPanel = (
     panelMode: AuditPlanPanelMode,
-    targetNode: WorkflowTreeNode | null
+    targetNode: WorkflowTreeNode | null,
+    banner: string | null = null
   ) => {
     if (openedWordDoc) onCloseWordDoc();
     if (integratedDataDoc) onCloseIntegratedData();
@@ -1757,13 +1851,63 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
       scopeNodeId: natureNode?.id || targetNode?.id,
       missionId: missionNode?.id,
       stepId: stepNode?.id,
+      banner,
     });
+    setOpenedAuditPlanNonce((n) => n + 1);
     if (missionNode && !expandedIds.has(missionNode.id)) {
       onToggleExpand(missionNode.id);
     }
     if (targetNode) {
       onJumpToNode(targetNode.id);
     }
+  };
+
+  const resolveTargetPlanMissionNode = (
+    ctxNode: WorkflowTreeNode | null
+  ): WorkflowTreeNode | null => {
+    if (ctxNode) {
+      if (ctxNode.planMissionMeta) return ctxNode;
+      const ancestor = [...(findNodePath(trees, ctxNode.id) || [])]
+        .reverse()
+        .find((n) => Boolean(n.planMissionMeta));
+      if (ancestor) return ancestor;
+    }
+    if (openedAuditPlanState?.missionId) {
+      const opened = findNodeById(trees, openedAuditPlanState.missionId);
+      if (opened?.planMissionMeta) return opened;
+    }
+    if (ctxNode) {
+      const scoped = extractPlanMissionsFromTrees(trees, ctxNode.id);
+      if (scoped.length > 0) return scoped[0].node;
+    }
+    return extractPlanMissionsFromTrees(trees)[0]?.node ?? null;
+  };
+
+  const handlePlanDuplicateAction = (missionNodeId: string) => {
+    if (!onDuplicatePlanMission) return;
+    const duplicatedId = onDuplicatePlanMission(missionNodeId);
+    if (!duplicatedId) return;
+    const dupNode = findNodeById(trees, duplicatedId) ?? null;
+    if (openedWordDoc) onCloseWordDoc();
+    if (integratedDataDoc) onCloseIntegratedData();
+    if (integratedCollectionDoc) onCloseIntegratedCollection();
+    setOpenedRecoInfoId(null);
+    setOpenedRiskInfoId(null);
+    setOpenedRiskScopeId(undefined);
+    setOpenedExportEtat(null);
+    setOpenedMissionStepNode(null);
+    const path = findNodePath(trees, duplicatedId) || [];
+    const nat = [...path]
+      .reverse()
+      .find((p) => p.nodeType === 'nature' && p.natureId === 'plan-audit');
+    setOpenedAuditPlanState({
+      mode: 'integrale',
+      scopeNodeId: nat?.id ?? openedAuditPlanState?.scopeNodeId,
+      missionId: duplicatedId,
+      banner: 'Mission dupliquée avec toutes ses phases, étapes et tâches 08h/j.',
+    });
+    setOpenedAuditPlanNonce((n) => n + 1);
+    if (dupNode) onJumpToNode(dupNode.id);
   };
 
   useEffect(() => {
@@ -1922,6 +2066,14 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const checkedRecoIds = useMemo(
     () => checkedRecoNodes.map((n) => n.id),
     [checkedRecoNodes]
+  );
+
+  const checkedPlanMissionIds = useMemo(
+    () =>
+      checkedNonRootNodes
+        .filter((n) => Boolean(n.planMissionMeta))
+        .map((n) => n.id),
+    [checkedNonRootNodes]
   );
 
   const handleExportCheckedRecosExcel = async (targetIds: string[]) => {
@@ -2804,300 +2956,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             </div>
           </div>
         )}
-        {/* Header identité & accès API — masqué quand une étape de mission occupe toute la partie haute */}
-        {!isMissionStepTopMode && (
-        <div
-          onPointerDown={
-            effectiveViewMode === 'transposable' ? handleStartTransposableDrag : undefined
-          }
-          className={`wf-theme-chrome relative flex items-center justify-between gap-4 border-b border-slate-800 px-5 py-3.5 ${
-            effectiveViewMode === 'transposable' ? 'cursor-grab active:cursor-grabbing' : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <h2 className="font-display truncate text-base font-semibold text-white">
-              Menu coulissant · Workflows documentaires
-            </h2>
-            <p className="mt-0.5 truncate text-xs text-slate-400">
-              {session.client} · {session.email} · Signature{' '}
-              <span className="font-mono text-slate-200">{session.userSignature}</span>
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {(onShareNode || onShareMissionStep) && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (openedMissionStepNode && onShareNode) {
-                    onShareNode(openedMissionStepNode);
-                    return;
-                  }
-                  const checkedFirst =
-                    checkedNonRootNodes[0] ??
-                    (highlightedNodeId ? findNodeById(trees, highlightedNodeId) : null) ??
-                    findNodeById(trees, 'user-2026-ex-audit') ??
-                    visibleRoots[0];
-                  if (checkedFirst && onShareNode) {
-                    onShareNode(checkedFirst);
-                  }
-                }}
-                title="Générer une URL de partage collaborative sans compte"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600/80 bg-emerald-600/20 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-600 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Partager</span>
-              </button>
-            )}
-
-            {onOpenSuiviRecosAnalyticsTab && (
-              <button
-                type="button"
-                onClick={onOpenSuiviRecosAnalyticsTab}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-700/70 bg-blue-950/60 px-2.5 py-1.5 text-xs font-medium text-blue-200 transition-colors hover:bg-blue-900/70 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <BarChart3 className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
-                <span>Analytics Recos</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onOpenAuditPlanTab}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700/70 bg-teal-950/60 px-2.5 py-1.5 text-xs font-medium text-teal-200 transition-colors hover:bg-teal-900/70 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ListTodo className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
-              <span>Plan d&apos;audit (8h/j)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowStatsDashboard((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                showStatsDashboard
-                  ? 'border-blue-500 bg-blue-950/70 text-blue-200'
-                  : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-              }`}
-            >
-              <BarChart3 className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
-              <span>Stats &amp; Gantt</span>
-            </button>
-
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                aria-expanded={showHeaderThemeSubmenu}
-                onClick={() => setShowHeaderThemeSubmenu((v) => !v)}
-                title={`Section Thèmes — Actif : ${activeWorkflowTheme.label}`}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  showHeaderThemeSubmenu
-                    ? 'border-blue-500 bg-blue-950/70 text-blue-200'
-                    : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                }`}
-              >
-                <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Thèmes</span>
-                <span
-                  className="h-2.5 w-2.5 rounded-full border shrink-0"
-                  style={{
-                    backgroundColor: activeWorkflowTheme.swatchHex,
-                    borderColor: activeWorkflowTheme.swatchBorderHex,
-                  }}
-                  aria-hidden="true"
-                />
-                <ChevronDown
-                  className={`h-3 w-3 transition-transform ${
-                    showHeaderThemeSubmenu ? 'rotate-180' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-
-              {showHeaderThemeSubmenu && (
-                <div
-                  role="menu"
-                  aria-label="Sous-menu Thèmes workflow"
-                  className="wf-theme-chrome absolute right-0 top-full z-40 mt-1.5 w-60 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl"
-                >
-                  <div className="mb-1.5 flex items-center justify-between border-b border-slate-800 px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    <span>Thèmes (Couleurs marque)</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowHeaderThemeSubmenu(false)}
-                      aria-label="Fermer le sous-menu Thèmes"
-                      className="rounded p-0.5 text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                  <div className="space-y-1">
-                    {WORKFLOW_THEMES.map((theme) => {
-                      const isSelected = theme.id === activeWorkflowTheme.id;
-                      return (
-                        <button
-                          key={theme.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={isSelected}
-                          onClick={() => {
-                            onSelectWorkflowTheme?.(theme.id);
-                            setShowHeaderThemeSubmenu(false);
-                          }}
-                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-blue-950/70 font-semibold text-white ring-1 ring-blue-500/70'
-                              : 'text-slate-200 hover:bg-slate-800 hover:text-white'
-                          }`}
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <span
-                              className="h-3.5 w-3.5 shrink-0 rounded-full border"
-                              style={{
-                                backgroundColor: theme.swatchHex,
-                                borderColor: theme.swatchBorderHex,
-                              }}
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">{theme.label}</span>
-                          </span>
-                          {isSelected && (
-                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                aria-expanded={showHeaderViewModeSubmenu}
-                onClick={() => setShowHeaderViewModeSubmenu((v) => !v)}
-                title="Mode view (View standard · View full screen · View transposable)"
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  showHeaderViewModeSubmenu || effectiveViewMode !== 'standard'
-                    ? 'border-sky-500 bg-sky-950/70 text-sky-200'
-                    : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                }`}
-              >
-                {effectiveViewMode === 'fullscreen' ? (
-                  <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                ) : effectiveViewMode === 'transposable' ? (
-                  <Move className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <PanelRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span>Mode view</span>
-                <ChevronDown
-                  className={`h-3 w-3 transition-transform ${
-                    showHeaderViewModeSubmenu ? 'rotate-180' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-
-              {showHeaderViewModeSubmenu && (
-                <div
-                  role="menu"
-                  aria-label="Sous-menu Mode view"
-                  className="wf-theme-chrome absolute right-0 top-full z-40 mt-1.5 w-64 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl"
-                >
-                  <div className="mb-1.5 flex items-center justify-between border-b border-slate-800 px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    <span>Mode view (au-dessus du chat)</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowHeaderViewModeSubmenu(false)}
-                      aria-label="Fermer le sous-menu Mode view"
-                      className="rounded p-0.5 text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                  <div className="space-y-1">
-                    {(
-                      [
-                        {
-                          id: 'standard',
-                          label: 'View standard',
-                          desc: 'Étapes à gauche · Workflows à droite',
-                          Icon: PanelRight,
-                        },
-                        {
-                          id: 'fullscreen',
-                          label: 'View full screen',
-                          desc: 'Plein écran · Zone URL masquée',
-                          Icon: Maximize2,
-                        },
-                        {
-                          id: 'transposable',
-                          label: 'View transposable',
-                          desc: 'Déplaçable 2D · 80% du chat',
-                          Icon: Move,
-                        },
-                      ] as const
-                    ).map(({ id, label, desc, Icon }) => {
-                      const active = effectiveViewMode === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={active}
-                          onClick={() => handleSelectViewMode(id)}
-                          className={`flex w-full items-start justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-sky-950/70 font-semibold text-white ring-1 ring-sky-500/70'
-                              : 'text-slate-200 hover:bg-slate-800 hover:text-white'
-                          }`}
-                        >
-                          <span className="flex min-w-0 items-start gap-2">
-                            <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-                            <span className="min-w-0">
-                              <span className="block truncate">{label}</span>
-                              <span className="block truncate text-[10px] font-normal text-slate-400">
-                                {desc}
-                              </span>
-                            </span>
-                          </span>
-                          {active && (
-                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowApiPanel((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                showApiPanel
-                  ? 'border-blue-500 bg-blue-950/70 text-blue-200'
-                  : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-              }`}
-            >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Clés API</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fermer le menu coulissant"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-        )}
-
         {/* Panneau PostgreSQL / User Api Key & Team Api Key */}
         {showApiPanel && (
           <form
@@ -3169,9 +3027,8 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
           </form>
         )}
 
-        {/* Recherche, Contrôles TreeView & Saisie contextuelle */}
-        {(!isMissionStepTopMode ||
-          activatedSourceIds.length > 0 ||
+        {/* Bannières & Saisie contextuelle TreeView */}
+        {(activatedSourceIds.length > 0 ||
           moveSourceIds.length > 0 ||
           clipboardIds.length > 0 ||
           Boolean(pinPrompt) ||
@@ -3181,42 +3038,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
           Boolean(addToCollectionPrompt) ||
           Boolean(statusMessage)) && (
         <div className="wf-theme-chrome space-y-2.5 border-b border-slate-800 px-5 py-3">
-          {!isMissionStepTopMode && (
-            <>
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Rechercher un workflow, exercice, signature [SEK] ou document..."
-                  className="w-full rounded-lg border border-slate-700 bg-slate-800/90 py-1.5 pr-8 pl-9 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-2 focus:outline-blue-500"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-                <span className="font-mono tabular-nums">
-                  {checkedNodes.length} coché{checkedNodes.length > 1 ? 's' : ''}
-                </span>
-
-                <span className="text-[11px] text-slate-400">
-                  Clic droit ou glisser-déposer pour actions
-                </span>
-              </div>
-            </>
-          )}
 
           {activatedSourceIds.length > 0 && (
             <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-800/70 bg-emerald-950/50 px-3 py-1.5 text-xs text-emerald-200">
@@ -4116,9 +3937,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 trees={trees}
                 scopeNodeId={openedAuditPlanState.scopeNodeId}
                 initialMode={openedAuditPlanState.mode}
+                initialModeNonce={openedAuditPlanNonce}
                 initialMissionId={openedAuditPlanState.missionId}
                 initialStepId={openedAuditPlanState.stepId}
                 userSignature={session.userSignature}
+                actionBanner={openedAuditPlanState.banner}
+                checkedMissionIds={checkedPlanMissionIds}
+                customRubriques={planCustomRubriques}
                 onClose={() => setOpenedAuditPlanState(null)}
                 onInjectPlanMissions={onInjectPlanMissions}
                 onUpdateStepDates={onUpdatePlanStepDates}
@@ -4127,6 +3952,26 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 onUpdateTodoTask={onUpdateTodoTask}
                 onDeleteTodoTask={onDeleteTodoTask}
                 onJumpToNode={onJumpToNode}
+                onCreatePlanMission={onCreatePlanMission}
+                onImportPlanMissionsBatch={onImportPlanMissionsBatch}
+                onDuplicatePlanMission={onDuplicatePlanMission}
+                onInitializePlanExercice={onInitializePlanExercice}
+                onReallocateMissionTeam={onReallocateMissionTeam}
+                onRescheduleMissionCascade={onRescheduleMissionCascade}
+                onAddPlanStep={onAddPlanStep}
+                onUpdatePlanStep={onUpdatePlanStep}
+                onDeletePlanStep={onDeletePlanStep}
+                onReorderPlanStep={onReorderPlanStep}
+                onAddPlanRubrique={onAddPlanRubrique}
+                onSortPlanMissions={onSortPlanMissions}
+                onShareNodeById={
+                  onShareNode
+                    ? (nodeId) => {
+                        const target = findNodeById(trees, nodeId);
+                        if (target) onShareNode(target);
+                      }
+                    : undefined
+                }
               />
             )}
 
@@ -4279,100 +4124,109 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 : 'flex-1'
             }`}
           >
-            {/* Barre compacte + bouton sous-menu (boutons + recherche) quand une étape occupe toute la partie haute */}
-            {openedMissionStepNode &&
-              !openedWordDoc &&
-              !integratedDataDoc &&
-              !integratedCollectionDoc &&
-              !(openedRecoInfoNode && openedRecoInfoRecord) &&
-              !(openedRiskInfoNode && openedRiskInfoRecord) &&
-              !openedAuditPlanState &&
-              !openedExportEtat && (
-                <div className="relative shrink-0 border-b border-slate-800 bg-slate-950/90 px-3 py-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      aria-expanded={showStepHeaderSubmenu}
-                      onClick={() => setShowStepHeaderSubmenu((v) => !v)}
-                      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                        showStepHeaderSubmenu || searchQuery.trim().length > 0
-                          ? 'border-blue-500 bg-blue-950/70 text-blue-100'
-                          : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                      }`}
-                    >
-                      <Menu className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                      <span>Menu &amp; Recherche</span>
-                      {searchQuery.trim().length > 0 && (
-                        <span className="rounded bg-blue-500/30 px-1 font-mono text-[10px] text-blue-200">
-                          filtre
-                        </span>
-                      )}
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 transition-transform ${
-                          showStepHeaderSubmenu ? 'rotate-180' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
+            {/* Barre compacte unifiée "Menu & Recherche" en haut de la TreeView (vue seule ou vue partagée) */}
+            <div className="relative shrink-0 border-b border-slate-800 bg-slate-950/90 px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  aria-expanded={showStepHeaderSubmenu}
+                  onClick={() => setShowStepHeaderSubmenu((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    showStepHeaderSubmenu || searchQuery.trim().length > 0
+                      ? 'border-blue-500 bg-blue-950/70 text-blue-100'
+                      : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  }`}
+                >
+                  <Menu className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                  <span>Menu &amp; Recherche</span>
+                  {searchQuery.trim().length > 0 && (
+                    <span className="rounded bg-blue-500/30 px-1 font-mono text-[10px] text-blue-200">
+                      filtre
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      showStepHeaderSubmenu ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
 
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-                        {checkedNodes.length} coché{checkedNodes.length > 1 ? 's' : ''}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Fermer le menu coulissant"
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
+                <div className="flex items-center gap-2.5">
+                  {!hasLeftDetailPane && (
+                    <span className="hidden sm:inline text-[11px] text-slate-400">
+                      Clic droit ou glisser-déposer
+                    </span>
+                  )}
+                  <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                    {checkedNodes.length} coché{checkedNodes.length > 1 ? 's' : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Fermer le menu coulissant"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {showStepHeaderSubmenu && (
+                <div className="mt-2 space-y-2.5 rounded-lg border border-slate-700 bg-slate-900 p-3 shadow-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                    <span className="truncate font-medium text-slate-200">
+                      Menu coulissant · Workflows documentaires
+                    </span>
+                    <span className="truncate">
+                      {session.client} ·{' '}
+                      <span className="font-mono text-slate-200">{session.userSignature}</span>
+                    </span>
                   </div>
 
-                  {showStepHeaderSubmenu && (
-                    <div className="mt-2 space-y-2.5 rounded-lg border border-slate-700 bg-slate-900 p-3 shadow-xl">
-                      <div className="relative">
-                        <Search
-                          className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                          aria-hidden="true"
-                        />
-                        <input
-                          type="text"
-                          autoFocus
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Rechercher un workflow, exercice, [SEK]..."
-                          className="w-full rounded-md border border-slate-700 bg-slate-950 py-1.5 pr-7 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-2 focus:outline-blue-500"
-                        />
-                        {searchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setSearchQuery('')}
-                            className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
+                  <div className="relative">
+                    <Search
+                      className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      autoFocus
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Rechercher un workflow, exercice, signature [SEK] ou document..."
+                      className="w-full rounded-md border border-slate-700 bg-slate-950 py-1.5 pr-7 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-2 focus:outline-blue-500"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
 
-                      <div className="grid grid-cols-2 gap-1.5">
+                  <div className={`grid gap-1.5 ${hasLeftDetailPane ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                         {(onShareNode || onShareMissionStep) && (
                           <button
                             type="button"
                             onClick={() => {
                               setShowStepHeaderSubmenu(false);
-                              if (openedMissionStepNode && onShareNode) {
-                                onShareNode(openedMissionStepNode);
-                                return;
-                              }
-                              const checkedFirst =
+                              const activeShareTarget =
+                                openedMissionStepNode ??
+                                openedRecoInfoNode ??
+                                openedRiskInfoNode ??
+                                (openedAuditPlanState?.missionId
+                                  ? findNodeById(trees, openedAuditPlanState.missionId)
+                                  : null) ??
                                 checkedNonRootNodes[0] ??
                                 (highlightedNodeId ? findNodeById(trees, highlightedNodeId) : null) ??
                                 findNodeById(trees, 'user-2026-ex-audit') ??
                                 visibleRoots[0];
-                              if (checkedFirst && onShareNode) {
-                                onShareNode(checkedFirst);
+                              if (activeShareTarget && onShareNode) {
+                                onShareNode(activeShareTarget);
                               }
                             }}
                             className="inline-flex items-center gap-1.5 rounded-md border border-emerald-600/80 bg-emerald-600/20 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-600 hover:text-white cursor-pointer"
@@ -4581,7 +4435,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     </div>
                   )}
                 </div>
-              )}
             {inspector && (
               <WorkflowNodeInspector
                 inspector={inspector}
@@ -5928,112 +5781,386 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 )}
 
                 {/* Workflow : Plan annuel d'audit */}
-                {showPlanAuditWf && (
-                  <div className="border-b border-teal-800/50 bg-teal-950/15 py-1">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      aria-expanded={showWfPlanAuditSubmenu}
-                      onClick={() => {
-                        const next = !showWfPlanAuditSubmenu;
-                        closeAllWfAccordions();
-                        setShowWfPlanAuditSubmenu(next);
-                      }}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <CalendarRange className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
-                        <span className="font-semibold text-teal-300">
-                          Plan annuel d&apos;audit
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="rounded border border-teal-800/60 bg-teal-950/60 px-1.5 py-0.5 font-mono text-[9px] text-teal-300">
-                          2026 · 08h/j
-                        </span>
-                        <ChevronRight
-                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                            showWfPlanAuditSubmenu ? 'rotate-90' : ''
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </span>
-                    </button>
+                {showPlanAuditWf &&
+                  (() => {
+                    const targetPlanMissionNode = resolveTargetPlanMissionNode(ctxNode);
+                    const targetPlanMissionLocked = targetPlanMissionNode
+                      ? isNodeLockedOrWithinLockedAncestor(trees, targetPlanMissionNode.id) ||
+                        Boolean(targetPlanMissionNode.locked)
+                      : false;
+                    const effectiveBulkPlanMissionIds =
+                      checkedPlanMissionIds.length > 0
+                        ? checkedPlanMissionIds
+                        : targetPlanMissionNode
+                        ? [targetPlanMissionNode.id]
+                        : [];
 
-                    {showWfPlanAuditSubmenu && (
-                      <div
-                        role="menu"
-                        aria-label="Actions Workflow Plan annuel d'audit"
-                        className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
-                      >
+                    return (
+                      <div className="border-b border-teal-800/50 bg-teal-950/15 py-1">
                         <button
                           type="button"
                           role="menuitem"
+                          aria-expanded={showWfPlanAuditSubmenu}
                           onClick={() => {
-                            openAuditPlanPanel('integrer', ctxNode);
-                            setContextMenu(null);
+                            const next = !showWfPlanAuditSubmenu;
+                            closeAllWfAccordions();
+                            setShowWfPlanAuditSubmenu(next);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <FileSpreadsheet className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
-                          <span>Intégrer le plan d&apos;audit (10 col. / 12 missions)</span>
+                          <span className="flex items-center gap-2.5">
+                            <CalendarRange className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                            <span className="font-semibold text-teal-300">
+                              Plan annuel d&apos;audit
+                            </span>
+                          </span>
+                          <span className="flex items-center gap-1.5">
+                            <span className="rounded border border-teal-800/60 bg-teal-950/60 px-1.5 py-0.5 font-mono text-[9px] text-teal-300">
+                              {10 + planCustomRubriques.length} col. · 08h/j
+                            </span>
+                            <ChevronRight
+                              className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                                showWfPlanAuditSubmenu ? 'rotate-90' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </span>
                         </button>
 
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            openAuditPlanPanel('integrale', ctxNode);
-                            setContextMenu(null);
-                          }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                        >
-                          <FolderKanban className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
-                          <span>Plan d&apos;audit intégrale (Détails mission)</span>
-                        </button>
+                        {showWfPlanAuditSubmenu && (
+                          <div
+                            role="menu"
+                            aria-label="Actions Workflow Plan annuel d'audit"
+                            className="mx-2 my-1 max-h-[380px] overflow-y-auto space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                          >
+                            <div className="px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                              Vues &amp; Pilotage (5)
+                            </div>
 
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            openAuditPlanPanel('planification', ctxNode);
-                            setContextMenu(null);
-                          }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                        >
-                          <ListTodo className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
-                          <span>Planification des tâches (Écarts auto)</span>
-                        </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                openAuditPlanPanel('integrer', ctxNode);
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            >
+                              <FileSpreadsheet className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                              <span>
+                                Intégrer le plan d&apos;audit ({10 + planCustomRubriques.length} col.)
+                              </span>
+                            </button>
 
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            openAuditPlanPanel('gantt-mission', ctxNode);
-                            setContextMenu(null);
-                          }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                        >
-                          <Layers className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
-                          <span>Gantt par Mission (Phase/Étape/Auditeur)</span>
-                        </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                openAuditPlanPanel('integrale', targetPlanMissionNode ?? ctxNode);
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            >
+                              <FolderKanban className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                              <span>Plan d&apos;audit intégrale (Détails mission)</span>
+                            </button>
 
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            openAuditPlanPanel('gantt-annuel', ctxNode);
-                            setContextMenu(null);
-                          }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
-                        >
-                          <GanttChart className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-                          <span>Gantt Plan annuel d&apos;audit (2026)</span>
-                        </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                openAuditPlanPanel('planification', targetPlanMissionNode ?? ctxNode);
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            >
+                              <ListTodo className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                              <span>Planification des tâches (Écarts auto)</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                openAuditPlanPanel('gantt-mission', targetPlanMissionNode ?? ctxNode);
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            >
+                              <Layers className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                              <span>Gantt par Mission (Phase/Étape/Auditeur)</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                openAuditPlanPanel('gantt-annuel', ctxNode);
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            >
+                              <GanttChart className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                              <span>Gantt Plan annuel d&apos;audit</span>
+                            </button>
+
+                            <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                              Création &amp; Intégration
+                            </div>
+
+                            {/* Action 1 */}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={!onCreatePlanMission || nodeEffectivelyLocked}
+                              onClick={() => {
+                                openAuditPlanPanel(
+                                  'add-mission',
+                                  ctxNode,
+                                  'Renseignez la fiche guidée pour générer automatiquement les 3 phases, 17 étapes CRIPP et 4 outils.'
+                                );
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                            >
+                              <Plus className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                              <span>Ajouter une mission d&apos;audit (+)</span>
+                            </button>
+
+                            {/* Action 2 */}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={!onImportPlanMissionsBatch || nodeEffectivelyLocked}
+                              onClick={() => {
+                                openAuditPlanPanel(
+                                  'import-excel',
+                                  ctxNode,
+                                  'Importez un plan d’audit Excel (.xlsx) ou CSV avec mapping automatique des colonnes.'
+                                );
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-teal-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                            >
+                              <Upload className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                              <span>Importer / Intégrer un plan (Excel / CSV)</span>
+                            </button>
+
+                            {/* Action 4 */}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={
+                                !targetPlanMissionNode ||
+                                targetPlanMissionLocked ||
+                                !onDuplicatePlanMission
+                              }
+                              onClick={() => {
+                                if (targetPlanMissionNode) {
+                                  handlePlanDuplicateAction(targetPlanMissionNode.id);
+                                }
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                            >
+                              <CopyPlus className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                              <span>Dupliquer la mission sélectionnée</span>
+                            </button>
+
+                            {/* Action 5 */}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={!onInitializePlanExercice}
+                              onClick={() => {
+                                openAuditPlanPanel(
+                                  'new-exercice',
+                                  ctxNode,
+                                  'Initialisez un nouvel exercice annuel (Plan vierge ou reconduction de missions N → N+1).'
+                                );
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                            >
+                              <CalendarPlus className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                              <span>Initialiser un nouvel exercice (ex. 2027)</span>
+                            </button>
+
+                            <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                              Modification &amp; Planification
+                            </div>
+
+                            {/* Action 6 */}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={!targetPlanMissionNode || targetPlanMissionLocked}
+                              onClick={() => {
+                                openAuditPlanPanel(
+                                  'edit-all',
+                                  targetPlanMissionNode ?? ctxNode,
+                                  'Édition globale de toutes les rubriques de la mission.'
+                                );
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                            >
+                              <SquarePen className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                              <span>Modifier les données de la mission</span>
+                            </button>
+
+                            {/* Action 7 */}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={
+                                !targetPlanMissionNode ||
+                                targetPlanMissionLocked ||
+                                !onReallocateMissionTeam
+                              }
+                              onClick={() => {
+                                openAuditPlanPanel(
+                                  'equipe',
+                                  targetPlanMissionNode ?? ctxNode,
+                                  'Affectez le Chef de mission et rééquilibrez la charge des auditeurs (base 08h/j).'
+                                );
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                            >
+                              <Users className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                              <span>Affecter / Réallouer l&apos;équipe (08h/j)</span>
+                            </button>
+
+                            {/* Action 8 */}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={
+                                !targetPlanMissionNode ||
+                                targetPlanMissionLocked ||
+                                !onRescheduleMissionCascade
+                              }
+                              onClick={() => {
+                                openAuditPlanPanel(
+                                  'replanifier',
+                                  targetPlanMissionNode ?? ctxNode,
+                                  'Décalez ou recalculez en cascade les dates des phases, 17 étapes et tâches.'
+                                );
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                            >
+                              <RefreshCw className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                              <span>Replanifier dates &amp; cascade</span>
+                            </button>
+
+                            {/* Action 9 */}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={!targetPlanMissionNode || targetPlanMissionLocked}
+                              onClick={() => {
+                                openAuditPlanPanel(
+                                  'steps-crud',
+                                  targetPlanMissionNode ?? ctxNode,
+                                  'Ajoutez, renommez, réordonnez ou supprimez les étapes de la mission.'
+                                );
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                            >
+                              <ListTodo className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                              <span>Gérer les étapes &amp; tâches (CRUD)</span>
+                            </button>
+
+                            {/* Action 10 */}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled={!onAddPlanRubrique}
+                              onClick={() => {
+                                openAuditPlanPanel(
+                                  'add-rubrique',
+                                  targetPlanMissionNode ?? ctxNode,
+                                  'Ajoutez une rubrique / colonne personnalisée à toutes les missions du Plan.'
+                                );
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                            >
+                              <Hash className="h-3.5 w-3.5 text-violet-400 shrink-0" aria-hidden="true" />
+                              <span>Ajouter une rubrique / colonne (+)</span>
+                            </button>
+
+                            <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                              Filtrage &amp; Actions groupées ({effectiveBulkPlanMissionIds.length})
+                            </div>
+
+                            {/* Action 15 */}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                openAuditPlanPanel(
+                                  'filter-sort',
+                                  ctxNode,
+                                  'Filtrez multi-critères, triez le Plan et lancez des actions groupées.'
+                                );
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            >
+                              <Filter className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                              <span>Filtrer, trier &amp; relancer Chefs</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                const allMissions = extractPlanMissionsFromTrees(trees);
+                                const idSet = new Set(effectiveBulkPlanMissionIds);
+                                const list =
+                                  idSet.size > 0
+                                    ? allMissions.filter((m) => idSet.has(m.node.id))
+                                    : allMissions;
+                                void exportAuditPlanToExcel(
+                                  list,
+                                  planCustomRubriques,
+                                  idSet.size > 0 ? 'selection' : 'complet',
+                                  `Plan annuel d'audit (${list.length} missions)`
+                                );
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            >
+                              <Mail className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                              <span>
+                                Exporter sélection Excel ({effectiveBulkPlanMissionIds.length || extractPlanMissionsFromTrees(trees).length})
+                              </span>
+                            </button>
+
+                            {onShareNode && (targetPlanMissionNode || ctxNode) && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  const target = targetPlanMissionNode ?? ctxNode;
+                                  if (target) onShareNode(target);
+                                  setContextMenu(null);
+                                }}
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-sky-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <Share2 className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                                <span>Partager par URL (sélection)</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                )}
+                    );
+                  })()}
 
                 {/* Workflow : Risk management */}
                 {showRiskMgmtWf && (
