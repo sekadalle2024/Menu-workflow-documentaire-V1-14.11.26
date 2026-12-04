@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertOctagon,
   Award,
+  BarChart3,
   BookOpen,
   CalendarClock,
   CalendarRange,
@@ -47,10 +48,13 @@ import {
   WORKDAY_HOURS,
 } from '../utils/auditTodoOps';
 import { collectAllNodesList } from '../utils/workflowTreeOps';
+import { getWorkflowTheme, WorkflowThemeId } from '../utils/workflowTheme';
 
 interface AuditPlanExecutionViewProps {
   trees: WorkflowTreeNode[];
   userSignature: string;
+  workflowThemeId?: WorkflowThemeId;
+  onSelectWorkflowTheme?: (themeId: WorkflowThemeId) => void;
   onAddTodoTask: (nodeId: string, input: NewTodoTaskInput) => void;
   onUpdateTodoTask: (
     nodeId: string,
@@ -75,7 +79,13 @@ interface AuditPlanExecutionViewProps {
   onOpenNodeInWorkflow: (nodeId: string) => void;
 }
 
-type PlanSubTab = 'plan-annuel' | 'calendrier' | 'gantt' | 'manager' | 'evaluation';
+type PlanSubTab =
+  | 'plan-annuel'
+  | 'dashboard-plan'
+  | 'calendrier'
+  | 'gantt'
+  | 'manager'
+  | 'evaluation';
 type GanttGroupMode = 'auditor' | 'stage' | 'global';
 
 const STATUS_META: Record<
@@ -179,6 +189,8 @@ function formatVarianceBadge(varianceHours?: number): {
 export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
   trees,
   userSignature,
+  workflowThemeId = 'bordeaux',
+  onSelectWorkflowTheme,
   onAddTodoTask,
   onUpdateTodoTask,
   onDeleteTodoTask,
@@ -189,6 +201,7 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
   onUpdatePlanMissionMeta,
   onOpenNodeInWorkflow,
 }) => {
+  const activeTheme = useMemo(() => getWorkflowTheme(workflowThemeId), [workflowThemeId]);
   const [subTab, setSubTab] = useState<PlanSubTab>('plan-annuel');
   const [ganttMode, setGanttMode] = useState<GanttGroupMode>('auditor');
   const [ganttHorizonDays, setGanttHorizonDays] = useState<number>(10);
@@ -328,12 +341,15 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
   }, [filteredTasks]);
 
   return (
-    <div className="space-y-6">
+    <div className="wf-themed-scope space-y-6">
       {/* En-tête KPI temps réel */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
+      <section className="wf-theme-card rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-4 lg:flex-row lg:items-center">
           <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-teal-700">
+            <div
+              className="flex items-center gap-2 text-xs font-medium"
+              style={{ color: activeTheme.isDarkSurface ? '#7DD3FC' : activeTheme.primaryBtnBg }}
+            >
               <CalendarClock className="h-4 w-4" aria-hidden="true" />
               <span>Pilotage Quotidien Temps Réel · Régime {WORKDAY_HOURS}h / Jour Ouvrable</span>
             </div>
@@ -346,6 +362,7 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
             {(
               [
                 { id: 'plan-annuel', label: 'Plan annuel 2026 (12 Missions)', icon: CalendarRange },
+                { id: 'dashboard-plan', label: 'Dashboard Plan d’audit', icon: BarChart3 },
                 { id: 'calendrier', label: 'To-do & Pointage 08h/j', icon: ListTodo },
                 { id: 'gantt', label: 'Diagramme de Gantt', icon: GanttChart },
                 { id: 'manager', label: 'Manager, CRIPP & Recrutement', icon: Compass },
@@ -359,9 +376,17 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setSubTab(tab.id)}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: activeTheme.primaryBtnBg,
+                          color: activeTheme.primaryBtnText,
+                        }
+                      : undefined
+                  }
                   className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     active
-                      ? 'bg-slate-900 text-white shadow-sm'
+                      ? 'shadow-sm'
                       : 'text-slate-600 hover:bg-white hover:text-slate-900'
                   }`}
                 >
@@ -999,6 +1024,7 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
                             ))}
 
                             <div
+                              data-semantic-cell="true"
                               style={{
                                 gridColumn: `${bar.startIndex + 1} / span ${bar.spanDays}`,
                                 gridRow: 1,
@@ -1520,11 +1546,14 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
         </div>
       )}
 
-      {subTab === 'plan-annuel' && (
+      {(subTab === 'plan-annuel' || subTab === 'dashboard-plan') && (
         <AuditPlanWorkflowPanel
           trees={trees}
           userSignature={userSignature}
-          initialMode="integrer"
+          initialMode={subTab === 'dashboard-plan' ? 'dashboard' : 'integrer'}
+          initialModeNonce={subTab === 'dashboard-plan' ? 1 : 0}
+          workflowThemeId={workflowThemeId}
+          onSelectWorkflowTheme={onSelectWorkflowTheme}
           onInjectPlanMissions={(targetNodeId, count) =>
             onInjectPlanMissions?.(targetNodeId, count)
           }

@@ -3,10 +3,12 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  BarChart3,
   Briefcase,
   Building2,
   CalendarPlus,
   CalendarRange,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -22,8 +24,10 @@ import {
   ListTodo,
   Mail,
   Menu,
+  Palette,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   Share2,
@@ -37,6 +41,18 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import {
+  Bar as RechartsBar,
+  BarChart as RechartsBarChart,
+  CartesianGrid as RechartsCartesianGrid,
+  Cell as RechartsCell,
+  Pie as RechartsPie,
+  PieChart as RechartsPieChart,
+  ResponsiveContainer as RechartsResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis as RechartsXAxis,
+  YAxis as RechartsYAxis,
+} from 'recharts';
 import {
   AUDIT_PLAN_PHASES_ORDER,
   AUDIT_PLAN_SCHEDULE_META,
@@ -81,9 +97,18 @@ import {
   parsePlanExcelFileRawRows,
   sortPlanMissions,
 } from '../utils/auditPlanOps';
+import {
+  applyWorkflowThemeToDocument,
+  getWorkflowTheme,
+  loadSavedWorkflowTheme,
+  saveWorkflowTheme,
+  WORKFLOW_THEMES,
+  WorkflowThemeId,
+} from '../utils/workflowTheme';
 
 export type AuditPlanPanelMode =
   | 'integrer'
+  | 'dashboard'
   | 'integrale'
   | 'planification'
   | 'gantt-mission'
@@ -109,6 +134,8 @@ interface AuditPlanWorkflowPanelProps {
   actionBanner?: string | null;
   checkedMissionIds?: string[];
   customRubriques?: AuditPlanCustomRubrique[];
+  workflowThemeId?: WorkflowThemeId;
+  onSelectWorkflowTheme?: (themeId: WorkflowThemeId) => void;
   onClose?: () => void;
   onInjectPlanMissions: (targetNodeId: string, count: number) => void;
   onUpdateStepDates: (
@@ -265,9 +292,11 @@ function renderScheduleStatusBadge(status: AuditPlanScheduleStatus, ecartJours?:
   const meta = AUDIT_PLAN_SCHEDULE_META[status];
   return (
     <span
+      data-semantic-cell="true"
       className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${meta.badgeBg}`}
     >
       <span
+        data-semantic-cell="true"
         className={`h-2 w-2 rounded-full ${meta.barBg}`}
         aria-hidden="true"
       />
@@ -292,6 +321,8 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
   actionBanner,
   checkedMissionIds = [],
   customRubriques = [],
+  workflowThemeId,
+  onSelectWorkflowTheme,
   onClose,
   onInjectPlanMissions,
   onUpdateStepDates,
@@ -315,7 +346,64 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
   onShareNodeById,
   compact = false,
 }) => {
+  const [localThemeId, setLocalThemeId] = useState<WorkflowThemeId>(() =>
+    loadSavedWorkflowTheme()
+  );
+  const resolvedThemeId = workflowThemeId ?? localThemeId;
+  const activeTheme = useMemo(
+    () => getWorkflowTheme(resolvedThemeId),
+    [resolvedThemeId]
+  );
+  const [themeMenuAnchor, setThemeMenuAnchor] = useState<
+    'header' | 'gantt-mission' | 'gantt-annuel' | null
+  >(null);
+  const headerThemeRef = useRef<HTMLDivElement>(null);
+  const ganttMissionThemeRef = useRef<HTMLDivElement>(null);
+  const ganttAnnuelThemeRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!themeMenuAnchor) return;
+    const handleOutside = (ev: MouseEvent) => {
+      const target = ev.target as Node;
+      if (
+        headerThemeRef.current?.contains(target) ||
+        ganttMissionThemeRef.current?.contains(target) ||
+        ganttAnnuelThemeRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setThemeMenuAnchor(null);
+    };
+    const handleEsc = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setThemeMenuAnchor(null);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [themeMenuAnchor]);
+
+  const handleSelectTheme = (id: WorkflowThemeId) => {
+    setLocalThemeId(id);
+    if (onSelectWorkflowTheme) {
+      onSelectWorkflowTheme(id);
+    } else {
+      saveWorkflowTheme(id);
+      applyWorkflowThemeToDocument(id);
+    }
+    setThemeMenuAnchor(null);
+  };
+
   const [mode, setMode] = useState<AuditPlanPanelMode>(initialMode);
+  const [dashboardRiskFilter, setDashboardRiskFilter] = useState<
+    'all' | AuditPlanMissionMeta['risque']
+  >('all');
+  const [dashboardMatrixCell, setDashboardMatrixCell] = useState<{
+    risk: AuditPlanMissionMeta['risque'];
+    status: AuditPlanScheduleStatus;
+  } | null>(null);
   const [localBanner, setLocalBanner] = useState<string | null>(actionBanner || null);
   const [showMenuRecherche, setShowMenuRecherche] = useState(false);
   const [expandedAccordionIds, setExpandedAccordionIds] = useState<Set<string>>(
@@ -816,351 +904,576 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
     sortDir,
   ]);
 
+  const dashboardMissions = useMemo(() => {
+    return filteredMissions.filter((m) => {
+      if (dashboardRiskFilter !== 'all' && m.meta.risque !== dashboardRiskFilter) {
+        return false;
+      }
+      if (dashboardMatrixCell) {
+        if (
+          m.meta.risque !== dashboardMatrixCell.risk ||
+          m.meta.statutProgression !== dashboardMatrixCell.status
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [filteredMissions, dashboardRiskFilter, dashboardMatrixCell]);
+
+  const dashMetrics = useMemo(
+    () => computeAuditPlanMetrics(dashboardMissions),
+    [dashboardMissions]
+  );
+
+  const dashStatusSlices = useMemo(
+    () => [
+      {
+        status: 'en-avance' as AuditPlanScheduleStatus,
+        label: 'En avance',
+        count: dashboardMissions.filter((m) => m.meta.statutProgression === 'en-avance').length,
+        color: '#0284C7',
+      },
+      {
+        status: 'normal' as AuditPlanScheduleStatus,
+        label: 'Normal',
+        count: dashboardMissions.filter((m) => m.meta.statutProgression === 'normal').length,
+        color: '#16A34A',
+      },
+      {
+        status: 'en-retard' as AuditPlanScheduleStatus,
+        label: 'En retard',
+        count: dashboardMissions.filter((m) => m.meta.statutProgression === 'en-retard').length,
+        color: '#DC2626',
+      },
+    ],
+    [dashboardMissions]
+  );
+
+  const dashWorkloadMatrix = useMemo(
+    () => computeAuditorWorkloadMatrix(dashboardMissions),
+    [dashboardMissions]
+  );
+
+  const dashDirectionSummary = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        direction: string;
+        count: number;
+        lateCount: number;
+        aheadCount: number;
+        totalProg: number;
+        budgetHours: number;
+        actualHours: number;
+      }
+    >();
+    dashboardMissions.forEach((m) => {
+      const key = m.meta.direction || 'Non affectée';
+      const cur = map.get(key) || {
+        direction: key,
+        count: 0,
+        lateCount: 0,
+        aheadCount: 0,
+        totalProg: 0,
+        budgetHours: 0,
+        actualHours: 0,
+      };
+      cur.count += 1;
+      if (m.meta.statutProgression === 'en-retard') cur.lateCount += 1;
+      if (m.meta.statutProgression === 'en-avance') cur.aheadCount += 1;
+      cur.totalProg += m.meta.progressionPct;
+      cur.budgetHours = round2(cur.budgetHours + m.meta.budgetHeures);
+      cur.actualHours = round2(cur.actualHours + m.actualTaskHours);
+      map.set(key, cur);
+    });
+    return Array.from(map.values())
+      .map((d) => ({
+        ...d,
+        avgProg: d.count > 0 ? Math.round(d.totalProg / d.count) : 0,
+      }))
+      .sort((a, b) => b.count - a.count || b.lateCount - a.lateCount);
+  }, [dashboardMissions]);
+
   const ganttAnnualYear = useMemo(() => {
     const yrs = new Set(filteredMissions.map((m) => m.meta.exercice).filter(Boolean));
     if (yrs.size === 1) return Array.from(yrs)[0];
     return selectedMission?.meta.exercice || '2026';
   }, [filteredMissions, selectedMission?.meta.exercice]);
 
+  const missionLinkColor = activeTheme.isDarkSurface ? '#7DD3FC' : activeTheme.primaryBtnBg;
+
+  const renderThemeDropdownMenu = (anchor: 'header' | 'gantt-mission' | 'gantt-annuel') => {
+    if (themeMenuAnchor !== anchor) return null;
+    return (
+      <div
+        role="menu"
+        aria-label="Choisir un thème Plan d'audit & Gantt"
+        className="wf-theme-popover absolute right-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
+      >
+        <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          Thèmes Plan d&apos;audit &amp; Gantt
+        </div>
+        <div className="max-h-72 overflow-y-auto space-y-0.5">
+          {WORKFLOW_THEMES.map((t) => {
+            const isSelected = t.id === activeTheme.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={isSelected}
+                onClick={() => handleSelectTheme(t.id)}
+                className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-slate-100 font-semibold text-slate-900'
+                    : 'text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <span
+                  className="h-3.5 w-3.5 shrink-0 rounded-full border"
+                  style={{
+                    backgroundColor: t.swatchHex,
+                    borderColor: t.swatchBorderHex,
+                  }}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 truncate">{t.label}</span>
+                {isSelected && (
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <section
       aria-label="Workflow Plan annuel d’audit"
-      className={`flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50 text-slate-900 ${
-        compact ? 'border-b border-slate-700 lg:border-b-0 lg:border-r lg:border-slate-800' : 'rounded-xl border border-slate-200'
+      style={{
+        backgroundColor: activeTheme.appBg,
+        color: activeTheme.textPrimary,
+        borderColor: activeTheme.surfaceBorder,
+      }}
+      className={`wf-themed-scope wf-dashboard-shell flex min-h-0 flex-1 flex-col overflow-hidden ${
+        compact
+          ? 'border-b lg:border-b-0 lg:border-r'
+          : 'rounded-xl border'
       }`}
     >
-      {/* En-tête unifié 1 ligne : Titre + Métadonnées + Menu & Recherche + Fermer */}
-      {(() => {
-        const isLightHeader = compact && mode === 'integrale';
-        return (
-          <div
-            className={`shrink-0 border-b px-4 py-2.5 ${
-              isLightHeader
-                ? 'border-slate-200 bg-white text-slate-900'
-                : 'border-slate-800 bg-slate-900 text-white'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div
-                  className={`flex flex-wrap items-center gap-1.5 text-[11px] font-medium ${
-                    isLightHeader ? 'text-slate-500' : 'text-slate-300'
-                  }`}
-                >
-                  <CalendarRange
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      isLightHeader ? 'text-blue-600' : 'text-sky-400'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Plan annuel d&apos;audit · Exercice {selectedMission?.meta.exercice || '2026'}
+      {/* En-tête unifié 1 ligne : Titre + Métadonnées + Dashboard + Thème + Menu & Recherche + Fermer */}
+      <div
+        style={{
+          backgroundColor: activeTheme.topBarBg,
+          color: activeTheme.topBarText,
+          borderBottomColor: activeTheme.topBarBorder,
+        }}
+        className="shrink-0 border-b px-4 py-2.5 transition-colors"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium opacity-90">
+              <CalendarRange
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: activeTheme.isLight ? activeTheme.primaryBtnBg : '#7DD3FC' }}
+                aria-hidden="true"
+              />
+              <span>
+                Plan annuel d&apos;audit · Exercice {selectedMission?.meta.exercice || '2026'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums">
+                {metrics.nbMissions} missions
+              </span>
+              {mode !== 'integrale' && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">
+                    {metrics.avgProgressionPct}% avancement
                   </span>
                   <span aria-hidden="true">·</span>
                   <span
+                    data-semantic-cell="true"
                     className={`font-mono tabular-nums ${
-                      isLightHeader ? 'text-slate-700' : 'text-sky-300'
+                      activeTheme.isLight
+                        ? metrics.totalVarianceHours > 0
+                          ? 'text-red-700'
+                          : 'text-emerald-700'
+                        : 'text-amber-300'
                     }`}
                   >
-                    {metrics.nbMissions} missions
+                    {metrics.totalVarianceHours > 0
+                      ? `+${metrics.totalVarianceHours}h`
+                      : `${metrics.totalVarianceHours}h`}
                   </span>
-                  {mode !== 'integrale' && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">
-                        {metrics.avgProgressionPct}% avancement
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums text-amber-300">
-                        {metrics.totalVarianceHours > 0
-                          ? `+${metrics.totalVarianceHours}h`
-                          : `${metrics.totalVarianceHours}h`}
-                      </span>
-                    </>
-                  )}
-                </div>
-                <h2
-                  className={`mt-0.5 truncate text-sm sm:text-base font-semibold ${
-                    isLightHeader ? 'text-slate-900' : 'font-display text-white'
-                  }`}
-                >
-                  {mode === 'integrale'
-                    ? `Détail du plan — ${selectedMission?.node.label || 'Mission'}`
-                    : mode === 'add-mission'
-                    ? 'Ajouter une nouvelle mission d’audit (17 étapes CRIPP auto)'
-                    : mode === 'import-excel'
-                    ? 'Importer / Intégrer un Plan annuel depuis Excel ou CSV'
-                    : mode === 'new-exercice'
-                    ? 'Initialiser un nouvel exercice du Plan annuel d’audit'
-                    : mode === 'edit-all'
-                    ? 'Modification complète des données de la mission'
-                    : mode === 'equipe'
-                    ? 'Affectation équipe d’auditeurs & Charge quotidienne 08h/j'
-                    : mode === 'replanifier'
-                    ? 'Replanification en cascade (Phases, 17 Étapes & Gantts)'
-                    : mode === 'steps-crud'
-                    ? 'Gestion CRUD des étapes & diligences de la mission'
-                    : mode === 'add-rubrique'
-                    ? 'Ajouter une rubrique / colonne personnalisée au Plan d’audit'
-                    : mode === 'filter-sort'
-                    ? 'Filtrage avancé, Tri multi-critères & Actions groupées'
-                    : 'Pilotage Plan d’Audit Annuel, Planification 08h/j & Gantt Multi-Niveau'}
-                </h2>
-              </div>
+                </>
+              )}
+            </div>
+            <h2 className="mt-0.5 truncate font-display text-sm sm:text-base font-semibold">
+              {mode === 'dashboard'
+                ? `Dashboard Pilotage — Plan annuel d’audit (${ganttAnnualYear})`
+                : mode === 'integrale'
+                ? `Détail du plan — ${selectedMission?.node.label || 'Mission'}`
+                : mode === 'gantt-annuel'
+                ? `Gantt Plan annuel d’audit — Exercice ${ganttAnnualYear}`
+                : mode === 'gantt-mission'
+                ? `Gantt par Mission — ${selectedMission?.meta.code || 'Multi-Niveau'}`
+                : mode === 'add-mission'
+                ? 'Ajouter une nouvelle mission d’audit (17 étapes CRIPP auto)'
+                : mode === 'import-excel'
+                ? 'Importer / Intégrer un Plan annuel depuis Excel ou CSV'
+                : mode === 'new-exercice'
+                ? 'Initialiser un nouvel exercice du Plan annuel d’audit'
+                : mode === 'edit-all'
+                ? 'Modification complète des données de la mission'
+                : mode === 'equipe'
+                ? 'Affectation équipe d’auditeurs & Charge quotidienne 08h/j'
+                : mode === 'replanifier'
+                ? 'Replanification en cascade (Phases, 17 Étapes & Gantts)'
+                : mode === 'steps-crud'
+                ? 'Gestion CRUD des étapes & diligences de la mission'
+                : mode === 'add-rubrique'
+                ? 'Ajouter une rubrique / colonne personnalisée au Plan d’audit'
+                : mode === 'filter-sort'
+                ? 'Filtrage avancé, Tri multi-critères & Actions groupées'
+                : 'Pilotage Plan d’Audit Annuel, Planification 08h/j & Gantt Multi-Niveau'}
+            </h2>
+          </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  aria-expanded={showMenuRecherche}
-                  onClick={() => setShowMenuRecherche((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isLightHeader
-                      ? showMenuRecherche ||
-                        searchQuery.trim().length > 0 ||
-                        scheduleFilter !== 'all'
-                        ? 'border-blue-600 bg-blue-50 text-blue-800 hover:bg-blue-100'
-                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                      : showMenuRecherche ||
-                        searchQuery.trim().length > 0 ||
-                        scheduleFilter !== 'all'
-                      ? 'border-sky-400 bg-sky-950/80 text-sky-100'
-                      : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                  }`}
-                >
-                  <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Menu &amp; Recherche</span>
-                  {(searchQuery.trim().length > 0 || scheduleFilter !== 'all') && (
-                    <span
-                      className={`rounded px-1 font-mono text-[10px] ${
-                        isLightHeader
-                          ? 'bg-blue-700/10 text-blue-800'
-                          : 'bg-sky-400/20 text-sky-200'
-                      }`}
-                    >
-                      filtre
-                    </span>
-                  )}
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform ${
-                      showMenuRecherche ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setMode((prev) => (prev === 'dashboard' ? 'gantt-annuel' : 'dashboard'));
+                setShowMenuRecherche(false);
+              }}
+              style={
+                mode === 'dashboard'
+                  ? {
+                      backgroundColor: activeTheme.primaryBtnBg,
+                      color: activeTheme.primaryBtnText,
+                      borderColor: activeTheme.primaryBtnBorder,
+                    }
+                  : {
+                      backgroundColor: activeTheme.topBarBtnBg,
+                      color: activeTheme.topBarBtnText,
+                      borderColor: activeTheme.topBarBtnBorder,
+                    }
+              }
+              title={
+                mode === 'dashboard'
+                  ? 'Passer au Gantt Plan annuel'
+                  : 'Ouvrir le Dashboard Plan d’audit'
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <BarChart3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Dashboard</span>
+            </button>
 
-                {onClose && (
+            <div className="relative" ref={headerThemeRef}>
+              <button
+                type="button"
+                aria-expanded={themeMenuAnchor === 'header'}
+                aria-haspopup="menu"
+                onClick={() =>
+                  setThemeMenuAnchor((prev) => (prev === 'header' ? null : 'header'))
+                }
+                style={{
+                  backgroundColor: activeTheme.topBarBtnBg,
+                  color: activeTheme.topBarBtnText,
+                  borderColor: activeTheme.topBarBtnBorder,
+                }}
+                title="Changer le thème du Plan d’audit et du Gantt"
+                className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full border"
+                  style={{
+                    backgroundColor: activeTheme.swatchHex,
+                    borderColor: activeTheme.swatchBorderHex,
+                  }}
+                  aria-hidden="true"
+                />
+                <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{activeTheme.label}</span>
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform ${
+                    themeMenuAnchor === 'header' ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+              {renderThemeDropdownMenu('header')}
+            </div>
+
+            <button
+              type="button"
+              aria-expanded={showMenuRecherche}
+              onClick={() => setShowMenuRecherche((v) => !v)}
+              style={
+                showMenuRecherche || searchQuery.trim().length > 0 || scheduleFilter !== 'all'
+                  ? {
+                      backgroundColor: activeTheme.primaryBtnBg,
+                      color: activeTheme.primaryBtnText,
+                      borderColor: activeTheme.primaryBtnBorder,
+                    }
+                  : {
+                      backgroundColor: activeTheme.topBarBtnBg,
+                      color: activeTheme.topBarBtnText,
+                      borderColor: activeTheme.topBarBtnBorder,
+                    }
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Menu &amp; Recherche</span>
+              {(searchQuery.trim().length > 0 || scheduleFilter !== 'all') && (
+                <span className="rounded bg-white/20 px-1 font-mono text-[10px]">
+                  filtre
+                </span>
+              )}
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  showMenuRecherche ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fermer le panneau Plan annuel d’audit"
+                style={{
+                  backgroundColor: activeTheme.topBarBtnBg,
+                  color: activeTheme.topBarBtnText,
+                  borderColor: activeTheme.topBarBtnBorder,
+                }}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border hover:opacity-85 cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Section rétractable "Menu & Recherche" : Recherche, Filtres, Vues et Actions CRUD */}
+        {showMenuRecherche && (
+          <div
+            style={{ borderTopColor: activeTheme.topBarBorder }}
+            className="mt-2.5 space-y-2.5 border-t pt-2.5"
+          >
+            {/* Ligne 1 : Recherche, Filtre avancement et Sélecteur rapide de mission */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[200px] flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 opacity-60"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Rechercher mission, code, direction, auditeur..."
+                  aria-label="Filtrer les missions du plan d’audit"
+                  style={{
+                    backgroundColor: activeTheme.isLight ? '#FFFFFF' : 'rgba(15,23,42,0.72)',
+                    color: activeTheme.isLight ? '#0F172A' : '#F8FAFC',
+                    borderColor: activeTheme.topBarBtnBorder,
+                  }}
+                  className="w-full rounded-md border py-1.5 pr-7 pl-8 text-xs focus:outline-2 focus:outline-blue-500"
+                />
+                {searchQuery && (
                   <button
                     type="button"
-                    onClick={onClose}
-                    aria-label="Fermer le panneau Plan annuel d’audit"
-                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border cursor-pointer ${
-                      isLightHeader
-                        ? 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                        : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
-                    }`}
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Effacer la recherche"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 opacity-70 hover:opacity-100 cursor-pointer"
                   >
-                    <X className="h-4 w-4" aria-hidden="true" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
+
+              <select
+                value={scheduleFilter}
+                onChange={(e) =>
+                  setScheduleFilter(e.target.value as 'all' | AuditPlanScheduleStatus)
+                }
+                aria-label="Filtrer par état de progression"
+                style={{
+                  backgroundColor: activeTheme.isLight ? '#FFFFFF' : 'rgba(15,23,42,0.72)',
+                  color: activeTheme.isLight ? '#0F172A' : '#F8FAFC',
+                  borderColor: activeTheme.topBarBtnBorder,
+                }}
+                className="rounded-md border px-2.5 py-1.5 text-xs"
+              >
+                <option value="all">Tous les états ({missions.length})</option>
+                <option value="en-avance">En avance ({metrics.countAhead})</option>
+                <option value="normal">Progression normale ({metrics.countNormal})</option>
+                <option value="en-retard">En retard ({metrics.countLate})</option>
+              </select>
+
+              {missions.length > 0 && (
+                <select
+                  aria-label="Aller à une mission"
+                  value={selectedMission?.node.id || ''}
+                  onChange={(e) => {
+                    setSelectedMissionId(e.target.value);
+                    setShowMenuRecherche(false);
+                  }}
+                  style={{
+                    backgroundColor: activeTheme.isLight ? '#FFFFFF' : 'rgba(15,23,42,0.72)',
+                    color: activeTheme.isLight ? '#0F172A' : '#F8FAFC',
+                    borderColor: activeTheme.topBarBtnBorder,
+                  }}
+                  className="min-w-[180px] max-w-xs flex-1 rounded-md border px-2.5 py-1.5 text-xs"
+                >
+                  {missions.map((m) => (
+                    <option key={m.node.id} value={m.node.id}>
+                      {m.meta.code} · {m.node.label.replace(`${m.meta.code} · `, '')}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
-            {/* Section rétractable "Menu & Recherche" : Recherche, Filtres, Vues et Actions CRUD */}
-            {showMenuRecherche && (
-              <div
-                className={`mt-2.5 space-y-2.5 border-t pt-2.5 ${
-                  isLightHeader ? 'border-slate-200' : 'border-slate-800'
-                }`}
-              >
-                {/* Ligne 1 : Recherche, Filtre avancement et Sélecteur rapide de mission */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative min-w-[200px] flex-1">
-                    <Search
-                      className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                      aria-hidden="true"
-                    />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Rechercher mission, code, direction, auditeur..."
-                      aria-label="Filtrer les missions du plan d’audit"
-                      className={`w-full rounded-md border py-1.5 pr-7 pl-8 text-xs focus:outline-2 focus:outline-blue-600 ${
-                        isLightHeader
-                          ? 'border-slate-300 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:bg-white'
-                          : 'border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500'
-                      }`}
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        aria-label="Effacer la recherche"
-                        className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-
-                  <select
-                    value={scheduleFilter}
-                    onChange={(e) =>
-                      setScheduleFilter(e.target.value as 'all' | AuditPlanScheduleStatus)
+            {/* Ligne 2 : Navigation principale (6 vues dont Dashboard Plan d'audit) */}
+            <div
+              role="tablist"
+              aria-label="Vues du Plan annuel d'audit"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {(
+                [
+                  { id: 'dashboard', label: 'Dashboard Plan d’audit', icon: BarChart3 },
+                  { id: 'integrer', label: 'Intégrer le plan d’audit', icon: FileSpreadsheet },
+                  { id: 'integrale', label: 'Plan d’audit intégrale', icon: FolderKanban },
+                  { id: 'planification', label: 'Planification des tâches', icon: ListTodo },
+                  { id: 'gantt-mission', label: 'Gantt par Mission (Niv. 1)', icon: Layers },
+                  { id: 'gantt-annuel', label: 'Gantt Plan annuel (Niv. 2)', icon: GanttChart },
+                ] as Array<{
+                  id: AuditPlanPanelMode;
+                  label: string;
+                  icon: React.ComponentType<{ className?: string }>;
+                }>
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const isActive = mode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setMode(tab.id);
+                      setShowMenuRecherche(false);
+                    }}
+                    style={
+                      isActive
+                        ? {
+                            backgroundColor: activeTheme.primaryBtnBg,
+                            color: activeTheme.primaryBtnText,
+                            borderColor: activeTheme.primaryBtnBorder,
+                          }
+                        : {
+                            backgroundColor: activeTheme.topBarBtnBg,
+                            color: activeTheme.topBarBtnText,
+                            borderColor: activeTheme.topBarBtnBorder,
+                          }
                     }
-                    aria-label="Filtrer par état de progression"
-                    className={`rounded-md border px-2.5 py-1.5 text-xs ${
-                      isLightHeader
-                        ? 'border-slate-300 bg-white text-slate-800'
-                        : 'border-slate-700 bg-slate-950 text-slate-100'
-                    }`}
+                    className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <option value="all">Tous les états ({missions.length})</option>
-                    <option value="en-avance">En avance ({metrics.countAhead})</option>
-                    <option value="normal">Progression normale ({metrics.countNormal})</option>
-                    <option value="en-retard">En retard ({metrics.countLate})</option>
-                  </select>
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-                  {missions.length > 0 && (
-                    <select
-                      aria-label="Aller à une mission"
-                      value={selectedMission?.node.id || ''}
-                      onChange={(e) => {
-                        setSelectedMissionId(e.target.value);
-                        setShowMenuRecherche(false);
-                      }}
-                      className={`min-w-[180px] max-w-xs flex-1 rounded-md border px-2.5 py-1.5 text-xs ${
-                        isLightHeader
-                          ? 'border-slate-300 bg-white text-slate-900'
-                          : 'border-slate-700 bg-slate-950 text-slate-100'
-                      }`}
-                    >
-                      {missions.map((m) => (
-                        <option key={m.node.id} value={m.node.id}>
-                          {m.meta.code} · {m.node.label.replace(`${m.meta.code} · `, '')}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
+            {/* Ligne 3 : Actions manuelles CRUD & Pilotage avancées */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'add-mission', label: '+ Mission', icon: Plus },
+                  { id: 'import-excel', label: 'Importer Excel/CSV', icon: Upload },
+                  { id: 'new-exercice', label: 'Nouvel exercice', icon: CalendarPlus },
+                  { id: 'edit-all', label: 'Édition globale', icon: SquarePen },
+                  { id: 'equipe', label: 'Équipe 08h/j', icon: Users },
+                  { id: 'replanifier', label: 'Replanifier cascade', icon: RefreshCw },
+                  { id: 'steps-crud', label: 'Étapes (CRUD)', icon: Layers },
+                  { id: 'add-rubrique', label: '+ Rubrique', icon: Hash },
+                  { id: 'filter-sort', label: 'Filtrer, Trier & Export', icon: Filter },
+                ] as Array<{
+                  id: AuditPlanPanelMode;
+                  label: string;
+                  icon: React.ComponentType<{ className?: string }>;
+                }>
+              ).map((btn) => {
+                const Icon = btn.icon;
+                const isActive = mode === btn.id;
+                return (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    onClick={() => {
+                      setMode(btn.id);
+                      setShowMenuRecherche(false);
+                    }}
+                    style={
+                      isActive
+                        ? {
+                            backgroundColor: activeTheme.primaryBtnBg,
+                            color: activeTheme.primaryBtnText,
+                            borderColor: activeTheme.primaryBtnBorder,
+                          }
+                        : {
+                            backgroundColor: activeTheme.topBarBtnBg,
+                            color: activeTheme.topBarBtnText,
+                            borderColor: activeTheme.topBarBtnBorder,
+                          }
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-opacity hover:opacity-90 whitespace-nowrap cursor-pointer"
+                  >
+                    <Icon className="h-3 w-3" aria-hidden="true" />
+                    <span>{btn.label}</span>
+                  </button>
+                );
+              })}
 
-                {/* Ligne 2 : Navigation principale (5 vues) */}
-                <div
-                  role="tablist"
-                  aria-label="Vues du Plan annuel d'audit"
-                  className="flex flex-wrap items-center gap-1"
+              {selectedMission && onDuplicatePlanMission && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dupId = onDuplicatePlanMission(selectedMission.node.id);
+                    if (dupId) {
+                      setSelectedMissionId(dupId);
+                      setMode('integrale');
+                      setLocalBanner(`Mission ${selectedMission.meta.code} dupliquée.`);
+                    }
+                    setShowMenuRecherche(false);
+                  }}
+                  style={{
+                    backgroundColor: activeTheme.topBarBtnBg,
+                    color: activeTheme.topBarBtnText,
+                    borderColor: activeTheme.topBarBtnBorder,
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap hover:opacity-90 cursor-pointer"
                 >
-                  {(
-                    [
-                      { id: 'integrer', label: 'Intégrer le plan d’audit', icon: FileSpreadsheet },
-                      { id: 'integrale', label: 'Plan d’audit intégrale', icon: FolderKanban },
-                      { id: 'planification', label: 'Planification des tâches', icon: ListTodo },
-                      { id: 'gantt-mission', label: 'Gantt par Mission (Niv. 1)', icon: Layers },
-                      { id: 'gantt-annuel', label: 'Gantt Plan annuel (Niv. 2)', icon: GanttChart },
-                    ] as Array<{
-                      id: AuditPlanPanelMode;
-                      label: string;
-                      icon: React.ComponentType<{ className?: string }>;
-                    }>
-                  ).map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = mode === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        onClick={() => {
-                          setMode(tab.id);
-                          setShowMenuRecherche(false);
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                          isActive
-                            ? 'border-blue-600 bg-blue-600 text-white'
-                            : isLightHeader
-                            ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                            : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Ligne 3 : Actions manuelles CRUD & Pilotage avancées */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      { id: 'add-mission', label: '+ Mission', icon: Plus },
-                      { id: 'import-excel', label: 'Importer Excel/CSV', icon: Upload },
-                      { id: 'new-exercice', label: 'Nouvel exercice', icon: CalendarPlus },
-                      { id: 'edit-all', label: 'Édition globale', icon: SquarePen },
-                      { id: 'equipe', label: 'Équipe 08h/j', icon: Users },
-                      { id: 'replanifier', label: 'Replanifier cascade', icon: RefreshCw },
-                      { id: 'steps-crud', label: 'Étapes (CRUD)', icon: Layers },
-                      { id: 'add-rubrique', label: '+ Rubrique', icon: Hash },
-                      { id: 'filter-sort', label: 'Filtrer, Trier & Export', icon: Filter },
-                    ] as Array<{
-                      id: AuditPlanPanelMode;
-                      label: string;
-                      icon: React.ComponentType<{ className?: string }>;
-                    }>
-                  ).map((btn) => {
-                    const Icon = btn.icon;
-                    const isActive = mode === btn.id;
-                    return (
-                      <button
-                        key={btn.id}
-                        type="button"
-                        onClick={() => {
-                          setMode(btn.id);
-                          setShowMenuRecherche(false);
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                          isActive
-                            ? 'border-teal-500 bg-teal-600 text-white'
-                            : isLightHeader
-                            ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                            : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-slate-500 hover:text-white'
-                        }`}
-                      >
-                        <Icon className="h-3 w-3" aria-hidden="true" />
-                        <span>{btn.label}</span>
-                      </button>
-                    );
-                  })}
-
-                  {selectedMission && onDuplicatePlanMission && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const dupId = onDuplicatePlanMission(selectedMission.node.id);
-                        if (dupId) {
-                          setSelectedMissionId(dupId);
-                          setMode('integrale');
-                          setLocalBanner(`Mission ${selectedMission.meta.code} dupliquée.`);
-                        }
-                        setShowMenuRecherche(false);
-                      }}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                        isLightHeader
-                          ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                          : 'border-slate-700 bg-slate-800/80 text-sky-300 hover:border-sky-500 hover:text-white'
-                      }`}
-                    >
-                      <CopyPlus className="h-3 w-3" aria-hidden="true" />
-                      <span>Dupliquer mission</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
+                  <CopyPlus className="h-3 w-3" aria-hidden="true" />
+                  <span>Dupliquer mission</span>
+                </button>
+              )}
+            </div>
           </div>
-        );
-      })()}
+        )}
+      </div>
 
       {/* Corps scrollable */}
       <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
@@ -1181,61 +1494,646 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
           </div>
         )}
         {/* Bandeau KPI synthétique 4 colonnes (masqué dans Détail du plan) */}
-        {mode !== 'integrale' && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-              <div className="text-[11px] text-slate-500">Missions &amp; Risques critiques</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-mono text-lg font-bold text-slate-900 tabular-nums">
-                  {metrics.nbMissions}
-                </span>
-                <span className="text-xs text-red-700 font-medium tabular-nums">
-                  {metrics.criticalCount} critiques
-                </span>
+        {mode !== 'integrale' && (() => {
+          const activeKpi = mode === 'dashboard' ? dashMetrics : metrics;
+          return (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="wf-theme-card rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                <div className="text-[11px] text-slate-500">Missions &amp; Risques critiques</div>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="font-mono text-lg font-bold text-slate-900 tabular-nums">
+                    {activeKpi.nbMissions}
+                  </span>
+                  <span className="text-xs text-red-700 font-medium tabular-nums">
+                    {activeKpi.criticalCount} critiques
+                  </span>
+                </div>
+              </div>
+
+              <div className="wf-theme-card rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                <div className="text-[11px] text-slate-500">Budget / Heures pointées</div>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="font-mono text-lg font-bold text-slate-900 tabular-nums">
+                    {activeKpi.totalActualHours}h
+                  </span>
+                  <span className="font-mono text-xs text-slate-500 tabular-nums">
+                    / {activeKpi.totalBudgetHours}h
+                  </span>
+                </div>
+              </div>
+
+              <div className="wf-theme-card rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                <div className="text-[11px] text-slate-500">Tâches auditeurs (08h/j)</div>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="font-mono text-lg font-bold text-slate-900 tabular-nums">
+                    {activeKpi.doneTasks}/{activeKpi.totalTasks}
+                  </span>
+                  <span className="text-xs text-slate-500">clôturées</span>
+                </div>
+              </div>
+
+              <div className="wf-theme-card rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+                <div className="text-[11px] text-slate-500">Écart moyen planning</div>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span
+                    className={`font-mono text-lg font-bold tabular-nums ${
+                      activeKpi.avgVarianceDays > 0
+                        ? 'text-red-700'
+                        : activeKpi.avgVarianceDays < 0
+                        ? 'text-sky-700'
+                        : 'text-emerald-700'
+                    }`}
+                  >
+                    {activeKpi.avgVarianceDays > 0
+                      ? `+${activeKpi.avgVarianceDays} j`
+                      : `${activeKpi.avgVarianceDays} j`}
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    ({activeKpi.countLate} en retard · {activeKpi.countAhead} en avance)
+                  </span>
+                </div>
               </div>
             </div>
+          );
+        })()}
 
-            <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-              <div className="text-[11px] text-slate-500">Budget / Heures pointées</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-mono text-lg font-bold text-slate-900 tabular-nums">
-                  {metrics.totalActualHours}h
-                </span>
-                <span className="font-mono text-xs text-slate-500 tabular-nums">
-                  / {metrics.totalBudgetHours}h
-                </span>
+        {/* ================================================================
+            VUE 0 : DASHBOARD PLAN D'AUDIT (ANALYTICS, MATRICE RISQUE & CHARGE 08h/j)
+        ================================================================ */}
+        {mode === 'dashboard' && (
+          <div className="space-y-4">
+            {/* Barre d'actions & filtrage croisé Dashboard */}
+            <div className="wf-theme-card flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 font-semibold text-slate-700">Criticité :</span>
+                {(
+                  [
+                    { id: 'all', label: `Toutes (${filteredMissions.length})` },
+                    { id: 'Critique', label: 'Critique' },
+                    { id: 'Élevé', label: 'Élevé' },
+                    { id: 'Moyen', label: 'Moyen' },
+                    { id: 'Faible', label: 'Faible' },
+                  ] as Array<{ id: 'all' | AuditPlanMissionMeta['risque']; label: string }>
+                ).map((rf) => {
+                  const isActive = dashboardRiskFilter === rf.id;
+                  return (
+                    <button
+                      key={rf.id}
+                      type="button"
+                      onClick={() => setDashboardRiskFilter(rf.id)}
+                      style={
+                        isActive
+                          ? {
+                              backgroundColor: activeTheme.primaryBtnBg,
+                              color: activeTheme.primaryBtnText,
+                              borderColor: activeTheme.primaryBtnBorder,
+                            }
+                          : undefined
+                      }
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        isActive
+                          ? ''
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {rf.label}
+                    </button>
+                  );
+                })}
+
+                {(scheduleFilter !== 'all' ||
+                  dashboardRiskFilter !== 'all' ||
+                  dashboardMatrixCell ||
+                  searchQuery.trim().length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScheduleFilter('all');
+                      setDashboardRiskFilter('all');
+                      setDashboardMatrixCell(null);
+                      setSearchQuery('');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    <span>Réinitialiser ({dashboardMissions.length})</span>
+                  </button>
+                )}
               </div>
-            </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-              <div className="text-[11px] text-slate-500">Tâches auditeurs (08h/j)</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-mono text-lg font-bold text-slate-900 tabular-nums">
-                  {metrics.doneTasks}/{metrics.totalTasks}
-                </span>
-                <span className="text-xs text-slate-500">clôturées</span>
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-              <div className="text-[11px] text-slate-500">Écart moyen planning</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span
-                  className={`font-mono text-lg font-bold tabular-nums ${
-                    metrics.avgVarianceDays > 0
-                      ? 'text-red-700'
-                      : metrics.avgVarianceDays < 0
-                      ? 'text-sky-700'
-                      : 'text-emerald-700'
-                  }`}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setMode('gantt-annuel')}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
-                  {metrics.avgVarianceDays > 0
-                    ? `+${metrics.avgVarianceDays} j`
-                    : `${metrics.avgVarianceDays} j`}
-                </span>
-                <span className="text-xs text-slate-500">
-                  ({metrics.countLate} en retard · {metrics.countAhead} en avance)
-                </span>
+                  <GanttChart className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Gantt Plan annuel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('gantt-mission')}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Gantt par Mission</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportAuditPlanToExcel(dashboardMissions, customRubriques)}
+                  style={{
+                    backgroundColor: activeTheme.primaryBtnBg,
+                    color: activeTheme.primaryBtnText,
+                    borderColor: activeTheme.primaryBtnBorder,
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium hover:opacity-90 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Exporter Excel</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Ligne 1 Dashboard : Donut Statut Planning + Matrice Criticité × Statut */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Répartition par Statut Planning
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Cliquer sur un secteur pour filtrer les missions
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-slate-500 tabular-nums">
+                    Avancement moyen : {dashMetrics.avgProgressionPct}%
+                  </span>
+                </div>
+
+                <div className="mt-3 flex flex-col items-center gap-4 sm:flex-row">
+                  <div className="relative h-44 w-44 shrink-0">
+                    <RechartsResponsiveContainer width="100%" height="100%">
+                      <RechartsPieChart>
+                        <RechartsPie
+                          data={dashStatusSlices}
+                          dataKey="count"
+                          nameKey="label"
+                          innerRadius={52}
+                          outerRadius={76}
+                          paddingAngle={2}
+                          onClick={(_data, idx) => {
+                            const slice = dashStatusSlices[idx];
+                            if (!slice) return;
+                            setScheduleFilter((prev) =>
+                              prev === slice.status ? 'all' : slice.status
+                            );
+                          }}
+                          className="cursor-pointer outline-none"
+                        >
+                          {dashStatusSlices.map((s) => (
+                            <RechartsCell
+                              key={s.status}
+                              fill={s.color}
+                              opacity={
+                                scheduleFilter === 'all' || scheduleFilter === s.status
+                                  ? 1
+                                  : 0.35
+                              }
+                            />
+                          ))}
+                        </RechartsPie>
+                        <RechartsTooltip
+                          formatter={(val, name) => [`${val ?? 0} mission(s)`, String(name ?? '')]}
+                        />
+                      </RechartsPieChart>
+                    </RechartsResponsiveContainer>
+                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="font-mono text-xl font-bold text-slate-900 tabular-nums">
+                        {dashboardMissions.length}
+                      </span>
+                      <span className="text-[10px] text-slate-500">Missions</span>
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-2 w-full">
+                    {dashStatusSlices.map((s) => {
+                      const pct =
+                        dashboardMissions.length > 0
+                          ? Math.round((s.count / dashboardMissions.length) * 100)
+                          : 0;
+                      const active = scheduleFilter === s.status;
+                      return (
+                        <button
+                          key={s.status}
+                          type="button"
+                          onClick={() =>
+                            setScheduleFilter((prev) => (prev === s.status ? 'all' : s.status))
+                          }
+                          className={`flex w-full items-center justify-between rounded-md border px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
+                            active
+                              ? 'border-blue-500 bg-blue-50/60 font-semibold'
+                              : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 rounded-sm shrink-0"
+                              style={{ backgroundColor: s.color }}
+                              aria-hidden="true"
+                            />
+                            <span className="text-slate-800">{s.label}</span>
+                          </span>
+                          <span className="font-mono text-slate-700 tabular-nums">
+                            {s.count} ({pct}%)
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Matrice Criticité × Statut Planning */}
+              <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Matrice Criticité × Statut Planning
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Cliquer sur une cellule pour filtrer le tableau et les graphes
+                  </p>
+                </div>
+
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full border-separate border-spacing-1.5 text-xs">
+                    <thead>
+                      <tr className="text-[11px] text-slate-500">
+                        <th className="text-left font-medium py-1">Criticité</th>
+                        <th className="text-center font-medium py-1">En retard</th>
+                        <th className="text-center font-medium py-1">Normal</th>
+                        <th className="text-center font-medium py-1">En avance</th>
+                        <th className="text-right font-medium py-1">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(['Critique', 'Élevé', 'Moyen', 'Faible'] as AuditPlanMissionMeta['risque'][]).map(
+                        (riskLevel) => {
+                          const rowMissions = filteredMissions.filter(
+                            (m) => m.meta.risque === riskLevel
+                          );
+                          if (rowMissions.length === 0 && (riskLevel === 'Moyen' || riskLevel === 'Faible')) {
+                            return null;
+                          }
+                          const cols: Array<{
+                            status: AuditPlanScheduleStatus;
+                            bg: string;
+                            text: string;
+                          }> = [
+                            { status: 'en-retard', bg: '#DC2626', text: '#FFFFFF' },
+                            { status: 'normal', bg: '#16A34A', text: '#FFFFFF' },
+                            { status: 'en-avance', bg: '#0284C7', text: '#FFFFFF' },
+                          ];
+                          return (
+                            <tr key={riskLevel}>
+                              <td className="font-medium text-slate-800 pr-2 py-1">
+                                {riskLevel}
+                              </td>
+                              {cols.map((col) => {
+                                const cellCount = rowMissions.filter(
+                                  (m) => m.meta.statutProgression === col.status
+                                ).length;
+                                const isSelectedCell =
+                                  dashboardMatrixCell?.risk === riskLevel &&
+                                  dashboardMatrixCell?.status === col.status;
+                                return (
+                                  <td key={col.status} className="text-center">
+                                    <button
+                                      type="button"
+                                      data-semantic-cell="true"
+                                      onClick={() =>
+                                        setDashboardMatrixCell((prev) =>
+                                          prev?.risk === riskLevel && prev?.status === col.status
+                                            ? null
+                                            : { risk: riskLevel, status: col.status }
+                                        )
+                                      }
+                                      style={
+                                        cellCount > 0
+                                          ? {
+                                              backgroundColor: col.bg,
+                                              color: col.text,
+                                              opacity:
+                                                dashboardMatrixCell && !isSelectedCell ? 0.45 : 1,
+                                            }
+                                          : {
+                                              backgroundColor: activeTheme.isDarkSurface
+                                                ? '#1F2937'
+                                                : '#F1F5F9',
+                                              color: activeTheme.isDarkSurface
+                                                ? '#94A3B8'
+                                                : '#64748B',
+                                            }
+                                      }
+                                      className={`w-full rounded-md py-2 font-mono font-semibold tabular-nums transition-all cursor-pointer ${
+                                        isSelectedCell ? 'ring-2 ring-amber-400 ring-offset-1' : ''
+                                      }`}
+                                    >
+                                      {cellCount}
+                                    </button>
+                                  </td>
+                                );
+                              })}
+                              <td className="text-right font-mono font-semibold text-slate-700 pl-2 tabular-nums">
+                                {rowMissions.length}
+                              </td>
+                            </tr>
+                          );
+                        }
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Ligne 2 Dashboard : Heures Budget vs Pointées par mission + Charge Auditeurs 08h/j */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Budget vs Heures Pointées par Mission
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Comparatif base horaire (08h/j) sur les missions filtrées
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-slate-600 tabular-nums">
+                    {dashMetrics.totalActualHours}h / {dashMetrics.totalBudgetHours}h
+                  </span>
+                </div>
+
+                <div className="mt-3 h-64 w-full">
+                  <RechartsResponsiveContainer width="100%" height="100%">
+                    <RechartsBarChart
+                      data={dashboardMissions.slice(0, 12).map((m) => ({
+                        id: m.node.id,
+                        code: m.meta.code,
+                        budget: m.meta.budgetHeures,
+                        actual: m.actualTaskHours,
+                      }))}
+                      margin={{ top: 8, right: 12, left: -10, bottom: 16 }}
+                    >
+                      <RechartsCartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <RechartsXAxis
+                        dataKey="code"
+                        tick={{ fontSize: 10 }}
+                        angle={-25}
+                        textAnchor="end"
+                        height={44}
+                      />
+                      <RechartsYAxis tick={{ fontSize: 10 }} />
+                      <RechartsTooltip />
+                      <RechartsBar
+                        dataKey="budget"
+                        name="Budget (h)"
+                        fill={activeTheme.isLight ? '#94A3B8' : '#64748B'}
+                        radius={[3, 3, 0, 0]}
+                      />
+                      <RechartsBar
+                        dataKey="actual"
+                        name="Pointées (h)"
+                        fill={activeTheme.swatchHex === '#FFFFFF' ? '#0F172A' : activeTheme.swatchHex}
+                        radius={[3, 3, 0, 0]}
+                        onClick={(_data, idx) => {
+                          const target = dashboardMissions.slice(0, 12)[idx];
+                          if (target) {
+                            setSelectedMissionId(target.node.id);
+                            setMode('gantt-mission');
+                          }
+                        }}
+                        className="cursor-pointer"
+                      />
+                    </RechartsBarChart>
+                  </RechartsResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Charge &amp; Performance Auditeurs (08h/j)
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Heures pointées vs planifiées et jours en surcharge (&gt;08h/j)
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMode('equipe')}
+                    style={{ color: missionLinkColor }}
+                    className="text-[11px] font-medium hover:underline cursor-pointer"
+                  >
+                    Gérer équipes →
+                  </button>
+                </div>
+
+                <div className="mt-3 space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                  {dashWorkloadMatrix.length === 0 ? (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-6 text-center text-xs text-slate-500">
+                      Aucune charge auditeur sur le périmètre filtré.
+                    </div>
+                  ) : (
+                    dashWorkloadMatrix.map((aud) => {
+                      const varianceHours = round2(aud.totalActualHours - aud.totalPlannedHours);
+                      const utilizationPct =
+                        aud.totalPlannedHours > 0
+                          ? Math.min(100, Math.round((aud.totalActualHours / aud.totalPlannedHours) * 100))
+                          : 0;
+                      return (
+                        <div
+                          key={aud.auditor}
+                          className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-mono font-bold text-slate-900">
+                                {aud.auditor}
+                              </span>
+                              <span className="truncate text-[11px] text-slate-500">
+                                {aud.missionsCount} mission(s)
+                                {aud.overloadedDays.length > 0
+                                  ? ` · ${aud.overloadedDays.length} j >08h`
+                                  : ''}
+                              </span>
+                            </div>
+                            <div className="font-mono text-[11px] tabular-nums shrink-0">
+                              <span className="font-semibold text-slate-900">
+                                {aud.totalActualHours}h
+                              </span>
+                              <span className="text-slate-500"> / {aud.totalPlannedHours}h</span>{' '}
+                              <span
+                                className={
+                                  varianceHours > 0
+                                    ? 'text-red-700 font-semibold'
+                                    : varianceHours < 0
+                                    ? 'text-sky-700 font-semibold'
+                                    : 'text-emerald-700 font-semibold'
+                                }
+                              >
+                                ({varianceHours > 0 ? `+${varianceHours}h` : `${varianceHours}h`})
+                              </span>
+                            </div>
+                          </div>
+                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                            <div
+                              data-semantic-cell="true"
+                              className="h-full rounded-full transition-all"
+                              style={{
+                                width: `${utilizationPct}%`,
+                                backgroundColor:
+                                  activeTheme.swatchHex === '#FFFFFF'
+                                    ? '#0F172A'
+                                    : activeTheme.swatchHex,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Ligne 3 Dashboard : Synthèse par Direction & Accès rapide Missions */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="wf-theme-card overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="border-b border-slate-200 px-4 py-3">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Avancement par Direction auditée
+                  </h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead
+                      style={{
+                        backgroundColor: activeTheme.tableHeadBg,
+                        color: activeTheme.tableHeadText,
+                      }}
+                      className="wf-table-head-row text-[11px] font-semibold"
+                    >
+                      <tr>
+                        <th className="px-3 py-2">Direction</th>
+                        <th className="px-3 py-2 text-right">Missions</th>
+                        <th className="px-3 py-2 text-right">Avanc. moy.</th>
+                        <th className="px-3 py-2 text-right">Heures (Réel/Bud.)</th>
+                        <th className="px-3 py-2 text-right">Retards</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {dashDirectionSummary.map((dir) => (
+                        <tr key={dir.direction} className="hover:bg-slate-50">
+                          <td className="px-3 py-2 font-medium text-slate-800">
+                            {dir.direction}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums">
+                            {dir.count}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">
+                            {dir.avgProg}%
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono text-[11px] text-slate-600 tabular-nums">
+                            {dir.actualHours}h / {dir.budgetHours}h
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums">
+                            <span
+                              className={
+                                dir.lateCount > 0
+                                  ? 'font-semibold text-red-700'
+                                  : 'text-emerald-700'
+                              }
+                            >
+                              {dir.lateCount}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="wf-theme-card overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Portefeuille des missions ({dashboardMissions.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setMode('integrer')}
+                    style={{ color: missionLinkColor }}
+                    className="text-[11px] font-medium hover:underline cursor-pointer"
+                  >
+                    Tableau 10 col. →
+                  </button>
+                </div>
+                <div className="max-h-72 overflow-y-auto overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead
+                      style={{
+                        backgroundColor: activeTheme.tableHeadBg,
+                        color: activeTheme.tableHeadText,
+                      }}
+                      className="wf-table-head-row sticky top-0 text-[11px] font-semibold"
+                    >
+                      <tr>
+                        <th className="px-3 py-2">Mission</th>
+                        <th className="px-3 py-2">Risque</th>
+                        <th className="px-3 py-2 text-right">Avanc.</th>
+                        <th className="px-3 py-2">Statut</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {dashboardMissions.map((m) => (
+                        <tr key={m.node.id} className="hover:bg-slate-50">
+                          <td className="px-3 py-2 max-w-[210px]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedMissionId(m.node.id);
+                                setMode('gantt-mission');
+                              }}
+                              style={{ color: missionLinkColor }}
+                              className="block w-full truncate text-left font-medium hover:underline cursor-pointer"
+                              title="Ouvrir le Gantt Niveau 1 de cette mission"
+                            >
+                              {m.meta.code} · {m.node.label.replace(`${m.meta.code} · `, '')}
+                            </button>
+                            <div className="truncate text-[10px] text-slate-500">
+                              {m.meta.chefMission} · {formatDateFr(m.meta.dateDebut)} →{' '}
+                              {formatDateFr(m.meta.dateFinPrevue)}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 font-medium text-slate-700">
+                            {m.meta.risque}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">
+                            {m.meta.progressionPct}%
+                          </td>
+                          <td className="px-3 py-2">
+                            {renderScheduleStatusBadge(
+                              m.meta.statutProgression,
+                              m.meta.ecartJours
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
@@ -1246,7 +2144,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
         ================================================================ */}
         {mode === 'integrer' && (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+            <div className="wf-theme-card flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
                   <span>Nb missions à injecter (10–15) :</span>
@@ -1272,7 +2170,12 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                     }
                   }}
                   disabled={!planNatureNode}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40 cursor-pointer"
+                  style={{
+                    backgroundColor: activeTheme.primaryBtnBg,
+                    color: activeTheme.primaryBtnText,
+                    borderColor: activeTheme.primaryBtnBorder,
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium hover:opacity-90 disabled:opacity-40 cursor-pointer"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Intégrer / Générer {injectCount} missions Industrie 2026</span>
@@ -1281,24 +2184,30 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
 
               <div className="flex items-center gap-3 text-[11px] text-slate-600">
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-xs bg-sky-500" aria-hidden="true" />
+                  <span data-semantic-cell="true" className="h-2 w-2 rounded-xs bg-sky-500" aria-hidden="true" />
                   <span>En avance</span>
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-xs bg-emerald-500" aria-hidden="true" />
+                  <span data-semantic-cell="true" className="h-2 w-2 rounded-xs bg-emerald-500" aria-hidden="true" />
                   <span>Normal</span>
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-xs bg-red-500" aria-hidden="true" />
+                  <span data-semantic-cell="true" className="h-2 w-2 rounded-xs bg-red-500" aria-hidden="true" />
                   <span>En retard</span>
                 </span>
               </div>
             </div>
 
             {/* Tableau 10+N colonnes du Plan annuel d'audit */}
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+            <div className="wf-theme-card overflow-x-auto rounded-lg border border-slate-200 bg-white">
               <table className="w-full min-w-[1040px] border-collapse text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold text-slate-700">
+                <thead
+                  style={{
+                    backgroundColor: activeTheme.tableHeadBg,
+                    color: activeTheme.tableHeadText,
+                  }}
+                  className="wf-table-head-row border-b text-[11px] font-semibold"
+                >
                   <tr>
                     <th className="px-3 py-2.5">1. Code</th>
                     <th className="px-3 py-2.5">2. Mission d&apos;audit</th>
@@ -1311,7 +2220,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                     <th className="px-3 py-2.5">9. Fin prévue</th>
                     <th className="px-3 py-2.5">10. Avancement &amp; Écart</th>
                     {customRubriques.map((rub) => (
-                      <th key={rub.id} className="px-3 py-2.5 whitespace-nowrap text-violet-800">
+                      <th key={rub.id} className="px-3 py-2.5 whitespace-nowrap">
                         {rub.label}
                       </th>
                     ))}
@@ -1321,7 +2230,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                   {filteredMissions.map((m) => (
                     <tr
                       key={m.node.id}
-                      className="transition-colors hover:bg-blue-50/40"
+                      className="transition-colors hover:bg-slate-50"
                     >
                       <td className="px-3 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap">
                         {m.meta.code}
@@ -1333,7 +2242,8 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                             setSelectedMissionId(m.node.id);
                             setMode('integrale');
                           }}
-                          className="text-left font-medium text-blue-800 hover:underline cursor-pointer"
+                          style={{ color: missionLinkColor }}
+                          className="text-left font-medium hover:underline cursor-pointer"
                         >
                           {m.node.label.replace(`${m.meta.code} · `, '')}
                         </button>
@@ -2529,7 +3439,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
         ================================================================ */}
         {mode === 'gantt-mission' && selectedMission && (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
+            <div className="wf-theme-card flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
               <div className="flex flex-wrap items-center gap-2.5">
                 <label className="font-medium text-slate-700">Mission :</label>
                 <select
@@ -2562,15 +3472,48 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                       key={u.id}
                       type="button"
                       onClick={() => setGanttUnit(u.id)}
+                      style={
+                        ganttUnit === u.id
+                          ? {
+                              backgroundColor: activeTheme.primaryBtnBg,
+                              color: activeTheme.primaryBtnText,
+                            }
+                          : undefined
+                      }
                       className={`rounded px-2 py-1 text-[11px] font-medium cursor-pointer ${
                         ganttUnit === u.id
-                          ? 'bg-white text-slate-900 shadow-xs'
+                          ? 'shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       {u.label}
                     </button>
                   ))}
+                </div>
+
+                <div className="relative" ref={ganttMissionThemeRef}>
+                  <button
+                    type="button"
+                    aria-expanded={themeMenuAnchor === 'gantt-mission'}
+                    onClick={() =>
+                      setThemeMenuAnchor((prev) =>
+                        prev === 'gantt-mission' ? null : 'gantt-mission'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border"
+                      style={{
+                        backgroundColor: activeTheme.swatchHex,
+                        borderColor: activeTheme.swatchBorderHex,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span>Thème : {activeTheme.label}</span>
+                    <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                  {renderThemeDropdownMenu('gantt-mission')}
                 </div>
 
                 <button
@@ -2619,19 +3562,33 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
               );
 
               return (
-                <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                <div className="wf-theme-card overflow-x-auto rounded-lg border border-slate-200 bg-white">
                   <div className="min-w-[880px]">
                     {/* En-tête Timeline Mission */}
-                    <div className="grid grid-cols-12 border-b border-slate-200 bg-slate-100 text-[11px] font-semibold text-slate-700">
-                      <div className="col-span-5 border-r border-slate-200 px-3 py-2">
+                    <div
+                      style={{
+                        backgroundColor: activeTheme.tableHeadBg,
+                        color: activeTheme.tableHeadText,
+                        borderBottomColor: activeTheme.tableHeadDivider,
+                      }}
+                      className="wf-table-head-row grid grid-cols-12 border-b text-[11px] font-semibold"
+                    >
+                      <div className="col-span-5 border-r px-3 py-2">
                         Hiérarchie : Mission → Phase → Étape → Auditeur (08h/j) → Tâches
                       </div>
-                      <div className="col-span-2 border-r border-slate-200 px-2 py-2 text-right font-mono">
+                      <div className="col-span-2 border-r px-2 py-2 text-right font-mono">
                         Charge / Écart
                       </div>
-                      <div className="col-span-5 grid px-2 py-2" style={{ gridTemplateColumns: `repeat(${weekLabels.length}, minmax(0, 1fr))` }}>
+                      <div
+                        className="col-span-5 grid px-2 py-2"
+                        style={{ gridTemplateColumns: `repeat(${weekLabels.length}, minmax(0, 1fr))` }}
+                      >
                         {weekLabels.map((wl) => (
-                          <div key={wl} className="border-l border-slate-200/80 pl-1 font-mono text-[10px] text-slate-600">
+                          <div
+                            key={wl}
+                            style={{ borderColor: activeTheme.tableHeadDivider }}
+                            className="border-l pl-1 font-mono text-[10px] opacity-90"
+                          >
                             {wl}
                           </div>
                         ))}
@@ -2665,6 +3622,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                       </div>
                       <div className="col-span-5 relative h-7 px-2 flex items-center">
                         <div
+                          data-semantic-cell="true"
                           className={`relative h-4 rounded-sm ${AUDIT_PLAN_SCHEDULE_META[selectedMission.meta.statutProgression].barBg} text-[10px] text-white flex items-center px-1.5 font-mono truncate`}
                           style={{
                             marginLeft: `${pctPos(selectedMission.meta.dateDebut)}%`,
@@ -2711,6 +3669,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                               </div>
                               <div className="col-span-5 relative h-6 px-2 flex items-center">
                                 <div
+                                  data-semantic-cell="true"
                                   className={`h-3 rounded-sm ${phaseMeta.barBg} opacity-90`}
                                   style={{
                                     marginLeft: `${pctPos(phase.dateDebut)}%`,
@@ -2761,6 +3720,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                                       </div>
                                       <div className="col-span-5 relative h-6 px-2 flex items-center">
                                         <div
+                                          data-semantic-cell="true"
                                           className={`h-2.5 rounded-sm ${stepMeta.barBg} opacity-80`}
                                           style={{
                                             marginLeft: `${pctPos(step.dateDebut)}%`,
@@ -2820,20 +3780,21 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                                                   {audVar > 0 ? `+${audVar}h` : `${audVar}h`}
                                                 </span>
                                               </div>
-                                              <div className="col-span-5 relative h-5 px-2 flex items-center">
-                                                <div
-                                                  className={`h-2 rounded-sm ${audMeta.barBg} opacity-75`}
-                                                  style={{
-                                                    marginLeft: `${pctPos(audTasks[0].plannedDate)}%`,
-                                                    width: `${pctWidth(
-                                                      audTasks[0].plannedDate,
-                                                      audTasks[audTasks.length - 1].plannedEndDate ||
-                                                        audTasks[audTasks.length - 1].plannedDate
-                                                    )}%`,
-                                                  }}
-                                                />
+                                                <div className="col-span-5 relative h-5 px-2 flex items-center">
+                                                  <div
+                                                    data-semantic-cell="true"
+                                                    className={`h-2 rounded-sm ${audMeta.barBg} opacity-75`}
+                                                    style={{
+                                                      marginLeft: `${pctPos(audTasks[0].plannedDate)}%`,
+                                                      width: `${pctWidth(
+                                                        audTasks[0].plannedDate,
+                                                        audTasks[audTasks.length - 1].plannedEndDate ||
+                                                          audTasks[audTasks.length - 1].plannedDate
+                                                      )}%`,
+                                                    }}
+                                                  />
+                                                </div>
                                               </div>
-                                            </div>
 
                                             {/* Tâches quotidiennes de l'auditeur */}
                                             {isAudOpen &&
@@ -2856,6 +3817,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                                                   >
                                                     <div className="col-span-5 flex items-center gap-2 border-r border-slate-200 pl-20 pr-2 py-1">
                                                       <span
+                                                        data-semantic-cell="true"
                                                         className={`h-2 w-2 shrink-0 rounded-full ${tMeta.barBg}`}
                                                         aria-hidden="true"
                                                       />
@@ -2871,6 +3833,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                                                     </div>
                                                     <div className="col-span-5 relative h-5 px-2 flex items-center">
                                                       <div
+                                                        data-semantic-cell="true"
                                                         className={`h-2.5 rounded-sm ${tMeta.barBg} text-[9px] text-white px-1 font-mono flex items-center truncate`}
                                                         style={{
                                                           marginLeft: `${pctPos(t.plannedDate)}%`,
@@ -2905,9 +3868,13 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
         ================================================================ */}
         {mode === 'gantt-annuel' && (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
+            <div className="wf-theme-card flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
               <div className="flex items-center gap-2">
-                <GanttChart className="h-4 w-4 text-blue-700" aria-hidden="true" />
+                <GanttChart
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: missionLinkColor }}
+                  aria-hidden="true"
+                />
                 <span className="font-semibold text-slate-900">
                   Gantt Plan annuel d&apos;audit — Exercice {ganttAnnualYear} ({filteredMissions.length} missions)
                 </span>
@@ -2921,38 +3888,92 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                     { id: 'normal', label: `Normal (${metrics.countNormal})` },
                     { id: 'en-retard', label: `En retard (${metrics.countLate})` },
                   ] as Array<{ id: 'all' | AuditPlanScheduleStatus; label: string }>
-                ).map((f) => (
+                ).map((f) => {
+                  const isActive = scheduleFilter === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setScheduleFilter(f.id)}
+                      style={
+                        isActive
+                          ? {
+                              backgroundColor: activeTheme.primaryBtnBg,
+                              color: activeTheme.primaryBtnText,
+                              borderColor: activeTheme.primaryBtnBorder,
+                            }
+                          : undefined
+                      }
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        isActive
+                          ? ''
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+
+                <div className="relative" ref={ganttAnnuelThemeRef}>
                   <button
-                    key={f.id}
                     type="button"
-                    onClick={() => setScheduleFilter(f.id)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                      scheduleFilter === f.id
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                    }`}
+                    aria-expanded={themeMenuAnchor === 'gantt-annuel'}
+                    onClick={() =>
+                      setThemeMenuAnchor((prev) =>
+                        prev === 'gantt-annuel' ? null : 'gantt-annuel'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
-                    {f.label}
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border"
+                      style={{
+                        backgroundColor: activeTheme.swatchHex,
+                        borderColor: activeTheme.swatchBorderHex,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span>Thème : {activeTheme.label}</span>
+                    <ChevronDown className="h-3 w-3" aria-hidden="true" />
                   </button>
-                ))}
+                  {renderThemeDropdownMenu('gantt-annuel')}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setMode('dashboard')}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Dashboard</span>
+                </button>
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+            <div className="wf-theme-card overflow-x-auto rounded-lg border border-slate-200 bg-white">
               <div className="min-w-[1000px]">
                 {/* En-tête 12 mois */}
-                <div className="grid grid-cols-12 border-b border-slate-200 bg-slate-100 text-[11px] font-semibold text-slate-700">
-                  <div className="col-span-4 border-r border-slate-200 px-3 py-2">
+                <div
+                  style={{
+                    backgroundColor: activeTheme.tableHeadBg,
+                    color: activeTheme.tableHeadText,
+                    borderBottomColor: activeTheme.tableHeadDivider,
+                  }}
+                  className="wf-table-head-row grid grid-cols-12 border-b text-[11px] font-semibold"
+                >
+                  <div className="col-span-4 border-r px-3 py-2">
                     Mission (Code · Direction · Auditeurs)
                   </div>
-                  <div className="col-span-2 border-r border-slate-200 px-2 py-2 text-right font-mono">
+                  <div className="col-span-2 border-r px-2 py-2 text-right font-mono">
                     Avanc. / Écart
                   </div>
                   <div className="col-span-6 grid grid-cols-12">
                     {MONTHS_SHORT.map((mo, idx) => (
                       <div
                         key={`${ganttAnnualYear}-${idx + 1}`}
-                        className="border-l border-slate-200 py-2 text-center font-mono text-[10px]"
+                        style={{ borderColor: activeTheme.tableHeadDivider }}
+                        className="border-l py-2 text-center font-mono text-[10px]"
                       >
                         {mo}
                       </div>
@@ -2976,7 +3997,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                     return (
                       <div
                         key={m.node.id}
-                        className="grid grid-cols-12 items-center text-xs hover:bg-blue-50/40"
+                        className="grid grid-cols-12 items-center text-xs hover:bg-slate-50"
                       >
                         <div className="col-span-4 border-r border-slate-200 px-3 py-2">
                           <button
@@ -2985,7 +4006,8 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                               setSelectedMissionId(m.node.id);
                               setMode('gantt-mission');
                             }}
-                            className="block w-full truncate text-left font-medium text-blue-800 hover:underline cursor-pointer"
+                            style={{ color: missionLinkColor }}
+                            className="block w-full truncate text-left font-medium hover:underline cursor-pointer"
                             title="Cliquer pour ouvrir le Gantt Niveau 1 de cette mission"
                           >
                             {m.node.label}
@@ -3005,9 +4027,18 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                           </div>
                         </div>
 
-                        <div className="col-span-6 relative h-10 flex items-center bg-[linear-gradient(to_right,rgba(226,232,240,0.45)_1px,transparent_1px)] bg-[length:8.3333%_100%]">
+                        <div
+                          style={{
+                            backgroundImage: activeTheme.isDarkSurface
+                              ? 'linear-gradient(to right, rgba(148,163,184,0.18) 1px, transparent 1px)'
+                              : 'linear-gradient(to right, rgba(226,232,240,0.55) 1px, transparent 1px)',
+                            backgroundSize: '8.3333% 100%',
+                          }}
+                          className="col-span-6 relative h-10 flex items-center"
+                        >
                           <button
                             type="button"
+                            data-semantic-cell="true"
                             onClick={() => {
                               setSelectedMissionId(m.node.id);
                               setMode('gantt-mission');

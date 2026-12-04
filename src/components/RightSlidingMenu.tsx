@@ -2605,31 +2605,47 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             </button>
           )}
 
-          {/* Bouton rapide Plan annuel d'audit (Tableau 10 col / Gantt 2 niveaux) */}
+          {/* Bouton rapide Plan annuel d'audit & Dashboard (Tableau 10 col / Gantt 2 niveaux / Dashboard) */}
           {!isRenaming &&
             node.natureId === 'plan-audit' &&
             (node.nodeType === 'nature' || Boolean(node.planMissionMeta)) && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openAuditPlanPanel(
-                    node.planMissionMeta ? 'gantt-mission' : 'integrer',
-                    node
-                  );
-                }}
-                title={
-                  node.planMissionMeta
-                    ? `Ouvrir le Gantt Niveau 1 & Plan intégral (${node.planMissionMeta.code})`
-                    : 'Ouvrir le Plan annuel d’audit (Tableau 10 colonnes & Gantt)'
-                }
-                className="inline-flex shrink-0 items-center gap-1 rounded border border-teal-700/80 bg-teal-950/80 px-1.5 py-0.5 text-[10px] font-semibold text-teal-300 transition-colors hover:bg-teal-800/80 hover:text-white cursor-pointer"
-              >
-                <CalendarRange className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">
-                  {node.planMissionMeta ? 'Gantt' : 'Plan 2026'}
-                </span>
-              </button>
+              <div className="inline-flex shrink-0 items-center gap-1">
+                {node.nodeType === 'nature' && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openAuditPlanPanel('dashboard', node);
+                    }}
+                    title="Ouvrir le Dashboard Plan d’audit"
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-indigo-700/80 bg-indigo-950/80 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-300 transition-colors hover:bg-indigo-800/80 hover:text-white cursor-pointer"
+                  >
+                    <BarChart3 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span className="hidden md:inline">Dashboard</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openAuditPlanPanel(
+                      node.planMissionMeta ? 'gantt-mission' : 'integrer',
+                      node
+                    );
+                  }}
+                  title={
+                    node.planMissionMeta
+                      ? `Ouvrir le Gantt Niveau 1 & Plan intégral (${node.planMissionMeta.code})`
+                      : 'Ouvrir le Plan annuel d’audit (Tableau 10 colonnes & Gantt)'
+                  }
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-teal-700/80 bg-teal-950/80 px-1.5 py-0.5 text-[10px] font-semibold text-teal-300 transition-colors hover:bg-teal-800/80 hover:text-white cursor-pointer"
+                >
+                  <CalendarRange className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">
+                    {node.planMissionMeta ? 'Gantt' : 'Plan 2026'}
+                  </span>
+                </button>
+              </div>
             )}
 
           {/* Bouton Parent -> Enfants (Indigo : aller vers références enfants) */}
@@ -4025,6 +4041,8 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 actionBanner={openedAuditPlanState.banner}
                 checkedMissionIds={checkedPlanMissionIds}
                 customRubriques={planCustomRubriques}
+                workflowThemeId={workflowThemeId}
+                onSelectWorkflowTheme={onSelectWorkflowTheme}
                 onClose={() => setOpenedAuditPlanState(null)}
                 onInjectPlanMissions={onInjectPlanMissions}
                 onUpdateStepDates={onUpdatePlanStepDates}
@@ -6142,8 +6160,21 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             className="mx-2 my-1 max-h-[380px] overflow-y-auto space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
                           >
                             <div className="px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
-                              Vues &amp; Pilotage (5)
+                              Vues &amp; Pilotage (6)
                             </div>
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                openAuditPlanPanel('dashboard', ctxNode);
+                                setContextMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            >
+                              <BarChart3 className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                              <span>Dashboard Plan d&apos;audit</span>
+                            </button>
 
                             <button
                               type="button"

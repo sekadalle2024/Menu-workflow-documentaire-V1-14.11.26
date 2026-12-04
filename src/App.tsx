@@ -3954,12 +3954,14 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen app-theme-shell wf-themed-scope">
       {!(isRightMenuOpen && workflowViewMode === 'fullscreen') && (
         <TopBar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           isPanelOpen={isRightMenuOpen}
+          workflowThemeId={workflowThemeId}
+          onSelectWorkflowTheme={handleSelectWorkflowTheme}
           onTogglePanel={() => {
             setIsRightMenuOpen((prev) => {
               const next = !prev;
@@ -3975,6 +3977,34 @@ export default function App() {
       {activeTab === 'recos' ? (
         <main className="min-h-[calc(100vh-57px)] w-full">
           <RecosDashboard className="min-h-[calc(100vh-57px)]" />
+        </main>
+      ) : activeTab === 'suivi-recos-analytics' ? (
+        <main className="min-h-[calc(100vh-57px)] w-full px-4 py-4 sm:px-6 sm:py-5">
+          <SuiviRecosAnalyticsDashboard
+            trees={workflowTrees}
+            workflowThemeId={workflowThemeId}
+            onToggleManagerReview={handleToggleSingleNodeManagerReview}
+            onSetNodeStatus={handleSetSingleNodeStatus}
+            onAddReviewNote={handleAddReviewNote}
+            onToggleReviewNote={handleToggleReviewNote}
+            onDeleteReviewNote={handleDeleteReviewNote}
+            onUpdateRecoMeta={handleUpdateRecoMeta}
+            onShareSuiviRecos={(scopeId) => void handleOpenShareForSuiviRecos(scopeId)}
+            onOpenWordDoc={(docNode) => {
+              handleJumpToNode(docNode.id);
+              handleOpenWordDoc(docNode);
+              setIsRightMenuOpen(true);
+            }}
+            onIntegrateCollection={(colNode) => {
+              handleJumpToNode(colNode.id);
+              handleIntegrateCollection(colNode);
+              setIsRightMenuOpen(true);
+            }}
+            onOpenNodeInWorkflow={(nodeId) => {
+              handleJumpToNode(nodeId);
+              setIsRightMenuOpen(true);
+            }}
+          />
         </main>
       ) : activeTab === 'workspace' ? (
         <main className="relative w-full">
@@ -4236,37 +4266,12 @@ export default function App() {
             />
 
             <div className="min-w-0 flex-1 w-full">
-              {activeTab === 'suivi-recos-analytics' && (
-              <SuiviRecosAnalyticsDashboard
-                trees={workflowTrees}
-                onToggleManagerReview={handleToggleSingleNodeManagerReview}
-                onSetNodeStatus={handleSetSingleNodeStatus}
-                onAddReviewNote={handleAddReviewNote}
-                onToggleReviewNote={handleToggleReviewNote}
-                onDeleteReviewNote={handleDeleteReviewNote}
-                onUpdateRecoMeta={handleUpdateRecoMeta}
-                onShareSuiviRecos={(scopeId) => void handleOpenShareForSuiviRecos(scopeId)}
-                onOpenWordDoc={(docNode) => {
-                  handleJumpToNode(docNode.id);
-                  handleOpenWordDoc(docNode);
-                  setIsRightMenuOpen(true);
-                }}
-                onIntegrateCollection={(colNode) => {
-                  handleJumpToNode(colNode.id);
-                  handleIntegrateCollection(colNode);
-                  setIsRightMenuOpen(true);
-                }}
-                onOpenNodeInWorkflow={(nodeId) => {
-                  handleJumpToNode(nodeId);
-                  setIsRightMenuOpen(true);
-                }}
-              />
-            )}
-
             {activeTab === 'audit-plan' && (
               <AuditPlanExecutionView
                 trees={workflowTrees}
                 userSignature={session.userSignature}
+                workflowThemeId={workflowThemeId}
+                onSelectWorkflowTheme={handleSelectWorkflowTheme}
                 onAddTodoTask={handleAddTodoTask}
                 onUpdateTodoTask={handleUpdateTodoTask}
                 onDeleteTodoTask={handleDeleteTodoTask}

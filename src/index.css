@@ -12,6 +12,12 @@
     scroll-behavior: smooth;
   }
 
+  body {
+    background-color: var(--app-bg, #F4E5E7);
+    color: var(--app-text, #2A0A0E);
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     text-wrap: balance;
@@ -20,6 +26,117 @@
   code, pre, .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+.app-theme-shell {
+  background-color: var(--app-bg, #F4E5E7);
+  color: var(--app-text, #2A0A0E);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Cartes du tableau de bord : surface dominante + bordure gauche colorée sur thèmes teintés (ex: Forêt, Océan, Marron, Rouge Bordeaux) */
+.wf-themed-scope .wf-theme-card {
+  background-color: var(--app-surface, #FFFFFF);
+  border-color: var(--app-border, #E1DFDD);
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+html[data-surface-mode="light"]:not([data-workflow-theme="blanc"]) .wf-themed-scope .wf-theme-card {
+  border-left-width: 4px;
+  border-left-color: var(--app-card-accent, #8B0000);
+}
+
+/* Adaptation complète des surfaces en mode sombre (Automatique, Sombre, Graphite) */
+html[data-surface-mode="dark"] .wf-themed-scope .wf-dashboard-shell {
+  background-color: var(--app-bg) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text) !important;
+}
+
+html[data-surface-mode="dark"] .wf-themed-scope .bg-white:not([data-semantic-cell="true"]):not(.wf-doc-paper):not(.wf-theme-popover) {
+  background-color: var(--app-surface) !important;
+}
+
+html[data-surface-mode="dark"] .wf-themed-scope .bg-\[\#F3F2F1\]:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .bg-\[\#FAF9F8\]:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .bg-\[\#EAEAEA\]:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .bg-slate-50:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .bg-slate-100:not([data-semantic-cell="true"]) {
+  background-color: var(--app-surface-muted) !important;
+}
+
+html[data-surface-mode="dark"] .wf-themed-scope .hover\:bg-\[\#FAF9F8\]:hover:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .hover\:bg-\[\#F3F2F1\]:hover:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .hover\:bg-slate-50:hover:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .hover\:bg-slate-100:hover:not([data-semantic-cell="true"]) {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+html[data-surface-mode="dark"] .wf-themed-scope .border-\[\#E1DFDD\],
+html[data-surface-mode="dark"] .wf-themed-scope .border-\[\#EDEBE9\],
+html[data-surface-mode="dark"] .wf-themed-scope .border-\[\#F3F2F1\],
+html[data-surface-mode="dark"] .wf-themed-scope .border-\[\#D2D0CE\],
+html[data-surface-mode="dark"] .wf-themed-scope .border-\[\#C8C6C4\],
+html[data-surface-mode="dark"] .wf-themed-scope .border-slate-200,
+html[data-surface-mode="dark"] .wf-themed-scope .border-slate-200\/90,
+html[data-surface-mode="dark"] .wf-themed-scope .border-slate-300,
+html[data-surface-mode="dark"] .wf-themed-scope .border-slate-300\/90 {
+  border-color: var(--app-border) !important;
+}
+
+html[data-surface-mode="dark"] .wf-themed-scope .divide-\[\#EDEBE9\] > :not(:last-child),
+html[data-surface-mode="dark"] .wf-themed-scope .divide-\[\#F3F2F1\] > :not(:last-child),
+html[data-surface-mode="dark"] .wf-themed-scope .divide-slate-200 > :not(:last-child) {
+  border-color: var(--app-border) !important;
+}
+
+html[data-surface-mode="dark"] .wf-themed-scope .text-\[\#252423\]:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .text-\[\#323130\]:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .text-slate-900:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .text-slate-800:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .text-slate-700:not([data-semantic-cell="true"]) {
+  color: var(--app-text) !important;
+}
+
+html[data-surface-mode="dark"] .wf-themed-scope .text-\[\#605E5C\]:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .text-\[\#A19F9D\]:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .text-slate-600:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .text-slate-500:not([data-semantic-cell="true"]),
+html[data-surface-mode="dark"] .wf-themed-scope .text-slate-400:not([data-semantic-cell="true"]) {
+  color: var(--app-text-muted) !important;
+}
+
+html[data-surface-mode="dark"] .wf-themed-scope input:not([type="checkbox"]):not([type="radio"]),
+html[data-surface-mode="dark"] .wf-themed-scope select,
+html[data-surface-mode="dark"] .wf-themed-scope textarea {
+  background-color: var(--app-surface-muted) !important;
+  color: var(--app-text) !important;
+  border-color: var(--app-border) !important;
+}
+
+html[data-surface-mode="dark"] .wf-themed-scope .recharts-cartesian-axis-tick-value,
+html[data-surface-mode="dark"] .wf-themed-scope .recharts-text {
+  fill: var(--app-text-muted) !important;
+}
+
+html[data-surface-mode="dark"] .wf-themed-scope .recharts-cartesian-grid line {
+  stroke: var(--app-border) !important;
+}
+
+/* Adaptation des surfaces teintées claires (Forêt, Océan, Prune, Marron, Rouge Bordeaux, Rouge, Rose) */
+html[data-surface-mode="light"]:not([data-workflow-theme="blanc"]) .wf-themed-scope .wf-dashboard-shell {
+  background-color: var(--app-bg) !important;
+  border-color: var(--app-border) !important;
+}
+
+html[data-surface-mode="light"]:not([data-workflow-theme="blanc"]) .wf-themed-scope .wf-dashboard-header {
+  background-color: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+}
+
+html[data-surface-mode="light"]:not([data-workflow-theme="blanc"]) .wf-themed-scope .wf-dashboard-footer {
+  background-color: var(--app-surface-muted) !important;
+  border-color: var(--app-border) !important;
 }
 
 @keyframes audit-highlight-pulse {
@@ -142,4 +259,3 @@ html[data-workflow-theme="blanc"] .wf-theme-chrome .border-slate-800,
 html[data-workflow-theme="blanc"] .wf-theme-chrome .border-slate-700\/70 {
   border-color: #cbd5e1;
 }
-

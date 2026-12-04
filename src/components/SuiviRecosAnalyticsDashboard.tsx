@@ -6,6 +6,7 @@ import {
   BarChart3,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -19,6 +20,7 @@ import {
   Layers,
   Mail,
   Maximize2,
+  Menu,
   MessageSquareWarning,
   Minimize2,
   RefreshCw,
@@ -43,6 +45,7 @@ import {
   isNodeLockedOrWithinLockedAncestor,
 } from '../utils/workflowTreeOps';
 import { RecoInfoManagerPanel, RecoPanelViewMode } from './RecoInfoManagerPanel';
+import { getWorkflowTheme, WorkflowThemeId } from '../utils/workflowTheme';
 import * as d3 from 'd3';
 import {
   Bar as RechartsBar,
@@ -295,6 +298,7 @@ export function extractRecoAnalyticsRows(
 
 interface SuiviRecosAnalyticsDashboardProps {
   trees: WorkflowTreeNode[];
+  workflowThemeId?: WorkflowThemeId;
   onToggleManagerReview: (nodeId: string) => void;
   onSetNodeStatus: (status: WorkflowNodeStatus, nodeId: string) => void;
   onAddReviewNote: (nodeId: string, text: string) => void;
@@ -335,13 +339,14 @@ const REPORT_PAGES: Array<{
   { id: 'executive', label: 'Vue Exécutive', subtitle: 'KPI, Donut, Matrice & Missions' },
   { id: 'trends', label: 'Délais & Preuves', subtitle: 'Tendances mensuelles, Collections & Directions' },
   { id: 'manager', label: 'Pilotage Manager', subtitle: 'Watchlist & Relances auditées' },
-  { id: 'details', label: 'Détail Recos', subtitle: 'Table Power BI & Revue Manager' },
+  { id: 'details', label: 'Détail Recos', subtitle: 'Registre analytique & Revue Manager' },
 ];
 
 export const SuiviRecosAnalyticsDashboard: React.FC<
   SuiviRecosAnalyticsDashboardProps
 > = ({
   trees,
+  workflowThemeId,
   onToggleManagerReview,
   onSetNodeStatus,
   onAddReviewNote,
@@ -353,9 +358,11 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
   onUpdateRecoMeta,
   onShareSuiviRecos,
 }) => {
-  // Navigation & Power BI side panes
+  const activeTheme = getWorkflowTheme(workflowThemeId);
+  // Navigation, barre rétractable "Menu & Recherche" et volets latéraux optionnels
   const [activePage, setActivePage] = useState<ReportPageId>('executive');
-  const [showFiltersPane, setShowFiltersPane] = useState(true);
+  const [showMenuRecherche, setShowMenuRecherche] = useState(false);
+  const [showFiltersPane, setShowFiltersPane] = useState(false);
   const [showFieldsPane, setShowFieldsPane] = useState(false);
   const [focusVisual, setFocusVisual] = useState<FocusVisualId>(null);
 
@@ -1082,7 +1089,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `powerbi_suivi_recos_${exerciceFilter}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `suivi_recos_analytics_${exerciceFilter}_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1116,7 +1123,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `powerbi_comite_audit_${exerciceFilter}.json`;
+    a.download = `comite_audit_recos_${exerciceFilter}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1135,17 +1142,17 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
   const targetMarkerX = 72 + gaugeRadius * Math.cos(targetAngleRad);
   const targetMarkerY = 74 - gaugeRadius * Math.sin(targetAngleRad);
 
-  // Visual blocks extracted cleanly so they can render inline OR in Power BI Focus Mode!
+  // Blocs visuels extraits pour rendu inline aéré ou Mode Focus agrandi
   const renderVisualHeader = (
     title: string,
     subtitle: string,
     visualId: FocusVisualId,
     drillFilterAction?: () => void
   ) => (
-    <div className="flex items-start justify-between gap-2 border-b border-[#EDEBE9] px-3.5 py-2.5">
+    <div className="flex items-start justify-between gap-2 border-b border-[#EDEBE9] px-5 py-3.5">
       <div className="min-w-0">
-        <h2 className="truncate text-[13px] font-semibold text-[#252423]">{title}</h2>
-        <p className="truncate text-[11px] text-[#605E5C]">{subtitle}</p>
+        <h2 className="truncate text-sm font-semibold text-[#252423]">{title}</h2>
+        <p className="mt-0.5 truncate text-xs text-[#605E5C]">{subtitle}</p>
       </div>
       <div className="flex items-center gap-1 shrink-0">
         {drillFilterAction && (
@@ -1153,7 +1160,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
             type="button"
             onClick={drillFilterAction}
             title="Voir les enregistrements dans Détail Recos"
-            className="rounded p-1 text-[#605E5C] transition-colors hover:bg-[#F3F2F1] hover:text-[#252423] cursor-pointer"
+            className="rounded p-1.5 text-[#605E5C] transition-colors hover:bg-[#F3F2F1] hover:text-[#252423] cursor-pointer"
           >
             <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -1161,8 +1168,8 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
         <button
           type="button"
           onClick={() => setFocusVisual(focusVisual === visualId ? null : visualId)}
-          title={focusVisual === visualId ? 'Revenir au rapport' : 'Mode Focus (Agrandir ce visuel)'}
-          className="rounded p-1 text-[#605E5C] transition-colors hover:bg-[#F3F2F1] hover:text-[#252423] cursor-pointer"
+          title={focusVisual === visualId ? 'Revenir au tableau de bord' : 'Agrandir ce visuel'}
+          className="rounded p-1.5 text-[#605E5C] transition-colors hover:bg-[#F3F2F1] hover:text-[#252423] cursor-pointer"
         >
           {focusVisual === visualId ? (
             <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1179,19 +1186,19 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
       ? donutStats.segments.find((s) => s.statut === hoveredStatutSlice)
       : null;
     const pieData = donutStats.segments.filter((s) => s.count > 0);
-    const chartSize = inFocus ? 228 : 164;
+    const chartSize = inFocus ? 236 : 188;
 
     return (
-      <div className="flex h-full flex-col bg-white border border-[#E1DFDD]">
+      <div className="wf-theme-card flex h-full flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs">
         {renderVisualHeader(
-          'Répartition par Statut (Recharts)',
-          'Clic tranche ou légende = filtrage croisé du rapport',
+          'Répartition par Statut',
+          'Clic sur une tranche ou légende = filtrage croisé',
           'donut',
           () => setActivePage('details')
         )}
         <div
-          className={`flex flex-1 flex-col items-center justify-center gap-5 p-4 ${
-            inFocus ? 'sm:flex-row sm:gap-10 py-10' : 'sm:flex-row'
+          className={`flex flex-1 flex-col items-center justify-center gap-6 p-5 sm:p-6 ${
+            inFocus ? 'sm:flex-row sm:gap-12 py-10' : 'sm:flex-row'
           }`}
         >
           <div
@@ -1206,8 +1213,8 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                   nameKey="statut"
                   cx="50%"
                   cy="50%"
-                  innerRadius={inFocus ? 64 : 46}
-                  outerRadius={inFocus ? 98 : 70}
+                  innerRadius={inFocus ? 68 : 54}
+                  outerRadius={inFocus ? 104 : 80}
                   paddingAngle={2}
                   stroke="#FFFFFF"
                   strokeWidth={2}
@@ -1322,14 +1329,14 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
     });
 
     return (
-      <div className="flex h-full flex-col bg-white border border-[#E1DFDD]">
+      <div className="wf-theme-card flex h-full flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs">
         {renderVisualHeader(
           'Matrice Risque × Statut',
           'Cliquer sur une cellule, ligne ou colonne pour filtrer',
           'matrix',
           () => setActivePage('details')
         )}
-        <div className={`flex-1 overflow-x-auto p-3.5 ${inFocus ? 'p-6' : ''}`}>
+        <div className={`flex-1 overflow-x-auto p-5 ${inFocus ? 'p-6' : ''}`}>
           <table className="w-full border-collapse text-center text-xs">
             <thead>
               <tr className="border-b border-[#E1DFDD] text-[11px] font-semibold text-[#605E5C]">
@@ -1390,6 +1397,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                         <td key={st} className="p-1">
                           <button
                             type="button"
+                            data-semantic-cell={count > 0 ? 'true' : undefined}
                             onClick={() => {
                               if (isActive) {
                                 setRiskFilter('all');
@@ -1401,8 +1409,8 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                             }}
                             title={`${rk} · ${st} : ${count} reco(s)`}
                             className={`flex ${
-                              inFocus ? 'h-14 text-base' : 'h-10 text-sm'
-                            } w-full items-center justify-center font-mono font-bold tabular-nums transition-colors cursor-pointer ${cellStyle} ${
+                              inFocus ? 'h-14 text-base' : 'h-12 text-sm'
+                            } w-full items-center justify-center rounded-xs font-mono font-bold tabular-nums transition-colors cursor-pointer ${cellStyle} ${
                               isActive ? 'ring-2 ring-[#252423] ring-offset-1' : ''
                             }`}
                           >
@@ -1436,28 +1444,28 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
   };
 
   const renderMissionsVisual = (inFocus = false) => {
-    const visibleMissions = inFocus ? missionStats : missionStats.slice(0, 8);
+    const visibleMissions = missionStats;
     const chartData = visibleMissions.map((m) => ({
       ...m,
       shortName:
-        m.mission.length > 26 ? `${m.mission.slice(0, 25)}…` : m.mission,
+        m.mission.length > 36 ? `${m.mission.slice(0, 35)}…` : m.mission,
     }));
-    const chartHeight = Math.max(220, visibleMissions.length * (inFocus ? 42 : 34));
+    const chartHeight = Math.max(260, visibleMissions.length * (inFocus ? 44 : 40));
 
     return (
-      <div className="flex h-full flex-col bg-white border border-[#E1DFDD]">
+      <div className="wf-theme-card flex h-full flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs">
         {renderVisualHeader(
-          `Avancement par Mission (${missionStats.length}) · Recharts`,
+          `Avancement par Mission (${missionStats.length})`,
           'Barres empilées triées par criticité ouverte · Cliquer pour filtrer',
           'missions',
           () => setActivePage('details')
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F3F2F1] bg-[#FAF9F8] px-3.5 py-1.5 text-[10px] font-medium text-[#605E5C]">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F3F2F1] bg-[#FAF9F8] px-5 py-2 text-[11px] font-medium text-[#605E5C]">
+          <div className="flex flex-wrap items-center gap-4">
             {(['Réalisé', 'En attente', 'Reporté', 'Non réalisé'] as RecoLiveStatut[]).map((st) => (
-              <span key={st} className="inline-flex items-center gap-1">
+              <span key={st} className="inline-flex items-center gap-1.5">
                 <span
-                  className="h-2.5 w-2.5"
+                  className="h-2.5 w-2.5 rounded-xs"
                   style={{ backgroundColor: STATUT_COLORS[st] }}
                   aria-hidden="true"
                 />
@@ -1476,7 +1484,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
           )}
         </div>
 
-        <div className={`flex-1 overflow-y-auto p-3.5 ${inFocus ? 'max-h-none' : 'max-h-[290px]'}`}>
+        <div className="flex-1 p-5">
           {missionStats.length === 0 ? (
             <div className="border border-dashed border-[#E1DFDD] p-6 text-center text-xs text-[#605E5C]">
               Aucune mission ne correspond aux filtres actifs.
@@ -1487,8 +1495,8 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                 <RechartsBarChart
                   data={chartData}
                   layout="vertical"
-                  margin={{ top: 4, right: 16, left: 6, bottom: 4 }}
-                  barCategoryGap={6}
+                  margin={{ top: 6, right: 20, left: 8, bottom: 6 }}
+                  barCategoryGap={8}
                   onClick={(state) => {
                     const idx =
                       typeof state?.activeTooltipIndex === 'number'
@@ -1510,15 +1518,15 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                   <RechartsXAxis
                     type="number"
                     allowDecimals={false}
-                    tick={{ fontSize: 10, fill: '#605E5C' }}
+                    tick={{ fontSize: 11, fill: '#605E5C' }}
                     axisLine={{ stroke: '#E1DFDD' }}
                     tickLine={false}
                   />
                   <RechartsYAxis
                     type="category"
                     dataKey="shortName"
-                    width={inFocus ? 200 : 145}
-                    tick={{ fontSize: 10, fill: '#252423', fontWeight: 500 }}
+                    width={inFocus ? 250 : 220}
+                    tick={{ fontSize: 11, fill: '#252423', fontWeight: 500 }}
                     axisLine={{ stroke: '#E1DFDD' }}
                     tickLine={false}
                   />
@@ -1701,15 +1709,15 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
     };
 
     return (
-      <div className="flex h-full flex-col bg-white border border-[#E1DFDD]">
+      <div className="wf-theme-card flex h-full flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs">
         {renderVisualHeader(
-          'Chronologie Échéances vs Reports (Chart.js)',
+          'Chronologie Échéances vs Reports',
           'Cliquer sur un mois pour croiser les recommandations échues ou reportées',
           'timeline',
           () => setActivePage('details')
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F3F2F1] bg-[#FAF9F8] px-3.5 py-1.5 text-[10px] font-medium text-[#605E5C]">
-          <div className="flex flex-wrap items-center gap-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F3F2F1] bg-[#FAF9F8] px-5 py-2 text-[11px] font-medium text-[#605E5C]">
+          <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 bg-[#118DFF]" aria-hidden="true" />
               Échéance initiale
@@ -1740,8 +1748,8 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
           )}
         </div>
 
-        <div className="flex-1 p-4">
-          <div className={inFocus ? 'h-72 w-full' : 'h-48 w-full'}>
+        <div className="flex-1 p-5">
+          <div className={inFocus ? 'h-80 w-full' : 'h-64 w-full'}>
             <ChartJsMixed
               type="bar"
               data={chartData as ChartData<'bar', number[], string>}
@@ -1764,14 +1772,14 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
     const totalCount = Math.max(1, filteredRows.length);
 
     return (
-      <div className="flex h-full flex-col bg-white border border-[#E1DFDD]">
+      <div className="wf-theme-card flex h-full flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs">
         {renderVisualHeader(
-          'Couverture des Preuves 0..4 docs (D3.js)',
-          'Échelle linéaire D3 · Cliquer 0 document pour isoler les recos sans preuve',
+          'Couverture des Preuves (0 à 4 documents)',
+          'Cliquer sur 0 document pour isoler les recos sans preuve',
           'docs',
           () => setActivePage('details')
         )}
-        <div className={`flex-1 space-y-2.5 p-4 ${inFocus ? 'p-6' : ''}`}>
+        <div className={`flex-1 space-y-3 p-5 ${inFocus ? 'p-6' : ''}`}>
           {/* Axe gradué D3 */}
           <div className="mb-1 flex items-center justify-between border-b border-[#EDEBE9] pb-1 font-mono text-[10px] text-[#605E5C] tabular-nums">
             <span>Échelle D3 (0 → {maxDocCount} recos max)</span>
@@ -1817,7 +1825,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                   className="mt-1.5 h-2.5 w-full overflow-visible"
                   aria-hidden="true"
                 >
-                  <rect x="0" y="2" width="100" height="6" rx="1.5" fill="#F3F2F1" />
+                  <rect x="0" y="2" width="100" height="6" rx="1.5" fill="var(--app-surface-muted, #F3F2F1)" />
                   <rect
                     x="0"
                     y="1.5"
@@ -1836,7 +1844,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
   };
 
   const renderDirectionsVisual = (inFocus = false) => {
-    const visibleDirs = inFocus ? directionStats : directionStats.slice(0, 8);
+    const visibleDirs = directionStats;
     const chartData: ChartData<'bar', number[], string> = {
       labels: visibleDirs.map((d) =>
         d.direction.length > 26 ? `${d.direction.slice(0, 25)}…` : d.direction
@@ -1890,14 +1898,14 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
             boxWidth: 10,
             boxHeight: 10,
             font: { size: 10 },
-            color: '#605E5C',
+            color: activeTheme.textSecondary,
           },
         },
         tooltip: {
-          backgroundColor: '#FFFFFF',
-          titleColor: '#252423',
-          bodyColor: '#323130',
-          borderColor: '#E1DFDD',
+          backgroundColor: activeTheme.surfaceBg,
+          titleColor: activeTheme.textPrimary,
+          bodyColor: activeTheme.textPrimary,
+          borderColor: activeTheme.surfaceBorder,
           borderWidth: 1,
           padding: 8,
           callbacks: {
@@ -1915,28 +1923,28 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
         x: {
           stacked: true,
           beginAtZero: true,
-          ticks: { precision: 0, color: '#605E5C', font: { size: 10 } },
-          grid: { color: '#EDEBE9' },
+          ticks: { precision: 0, color: activeTheme.textSecondary, font: { size: 10 } },
+          grid: { color: activeTheme.surfaceBorder },
         },
         y: {
           stacked: true,
           grid: { display: false },
-          ticks: { color: '#252423', font: { size: 10, weight: 600 } },
+          ticks: { color: activeTheme.textPrimary, font: { size: 10, weight: 600 } },
         },
       },
     };
 
-    const containerHeight = Math.max(220, visibleDirs.length * (inFocus ? 38 : 30));
+    const containerHeight = Math.max(260, visibleDirs.length * (inFocus ? 40 : 36));
 
     return (
-      <div className="flex h-full flex-col bg-white border border-[#E1DFDD]">
+      <div className="wf-theme-card flex h-full flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs">
         {renderVisualHeader(
-          `Exposition par Direction (${directionStats.length}) · Chart.js`,
-          'Cliquer sur une barre pour filtrer le rapport par direction',
+          `Exposition par Direction (${directionStats.length})`,
+          'Cliquer sur une barre pour filtrer le tableau de bord par direction',
           'directions',
           () => setActivePage('details')
         )}
-        <div className={`flex-1 overflow-y-auto p-4 ${inFocus ? 'max-h-none' : 'max-h-[305px]'}`}>
+        <div className="flex-1 p-5">
           {visibleDirs.length === 0 ? (
             <div className="border border-dashed border-[#E1DFDD] p-6 text-center text-xs text-[#605E5C]">
               Aucune direction ne correspond aux filtres actifs.
@@ -1953,18 +1961,18 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
 
   const renderDetailsTableSection = () => (
     <section
-      aria-label="Registre analytique Power BI des recommandations"
-      className="overflow-hidden border border-[#E1DFDD] bg-white"
+      aria-label="Registre analytique des recommandations"
+      className="wf-theme-card overflow-hidden rounded-lg border border-[#E1DFDD] bg-white shadow-2xs"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E1DFDD] bg-[#FAF9F8] px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E1DFDD] bg-[#FAF9F8] px-5 py-3.5">
         <div className="flex items-center gap-2">
           <Table2 className="h-4 w-4 text-[#005A9E]" aria-hidden="true" />
-          <h2 className="text-[13px] font-semibold text-[#252423]">
+          <h2 className="text-sm font-semibold text-[#252423]">
             Registre des Recommandations ({sortedRows.length} affichée(s))
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[11px] text-[#605E5C]">
+          <span className="text-xs text-[#605E5C]">
             Cliquer sur <strong className="text-[#005A9E]">Info recos</strong> pour l&apos;accordéon 10 colonnes.
           </span>
           {(sortedRows[0] ?? allScopeRows[0]) && (
@@ -1976,7 +1984,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                 setInspectedInitialView('source-file');
                 setInspectedNodeId(target.node.id);
               }}
-              className="inline-flex items-center gap-1.5 border border-[#005A9E] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#005A9E] hover:bg-[#F3F9FD] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#005A9E] bg-white px-3 py-1.5 text-xs font-semibold text-[#005A9E] hover:bg-[#F3F9FD] cursor-pointer"
             >
               <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
               Détail informations sources (22 col.)
@@ -1989,7 +1997,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-[#E1DFDD] bg-[#F3F2F1] text-[11px] font-semibold text-[#323130]">
-              <th className="px-3 py-2 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => handleSortClick('no')}
@@ -1999,7 +2007,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                   <ArrowDownUp className="h-3 w-3" aria-hidden="true" />
                 </button>
               </th>
-              <th className="px-3 py-2">
+              <th className="px-4 py-3">
                 <button
                   type="button"
                   onClick={() => handleSortClick('mission')}
@@ -2009,8 +2017,8 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                   <ArrowDownUp className="h-3 w-3" aria-hidden="true" />
                 </button>
               </th>
-              <th className="px-3 py-2 whitespace-nowrap">Direction</th>
-              <th className="px-3 py-2 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">Direction</th>
+              <th className="px-4 py-3 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => handleSortClick('risk')}
@@ -2020,7 +2028,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                   <ArrowDownUp className="h-3 w-3" aria-hidden="true" />
                 </button>
               </th>
-              <th className="px-3 py-2 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => handleSortClick('statut')}
@@ -2030,7 +2038,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                   <ArrowDownUp className="h-3 w-3" aria-hidden="true" />
                 </button>
               </th>
-              <th className="px-3 py-2 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => handleSortClick('delai')}
@@ -2040,7 +2048,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                   <ArrowDownUp className="h-3 w-3" aria-hidden="true" />
                 </button>
               </th>
-              <th className="px-3 py-2 whitespace-nowrap">
+              <th className="px-4 py-3 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => handleSortClick('docs')}
@@ -2050,15 +2058,15 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                   <ArrowDownUp className="h-3 w-3" aria-hidden="true" />
                 </button>
               </th>
-              <th className="px-3 py-2 whitespace-nowrap">Revue Manager</th>
-              <th className="px-3 py-2 text-right whitespace-nowrap">Actions</th>
+              <th className="px-4 py-3 whitespace-nowrap">Revue Manager</th>
+              <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EDEBE9]">
             {sortedRows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-xs text-[#605E5C]">
-                  Aucune recommandation ne correspond aux filtres Power BI sélectionnés.
+                <td colSpan={9} className="px-4 py-10 text-center text-xs text-[#605E5C]">
+                  Aucune recommandation ne correspond aux filtres sélectionnés.
                 </td>
               </tr>
             ) : (
@@ -2070,22 +2078,22 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                     key={item.node.id}
                     className="transition-colors hover:bg-[#FAF9F8]"
                   >
-                    <td className="px-3 py-2 font-mono font-semibold text-[#252423] whitespace-nowrap tabular-nums">
+                    <td className="px-4 py-3 font-mono font-semibold text-[#252423] whitespace-nowrap tabular-nums">
                       <div>{rec.refRecos}</div>
                       <div className="text-[10px] font-normal text-[#605E5C]">
                         N°{rec.no} · {item.exerciceYear}
                       </div>
                     </td>
-                    <td className="px-3 py-2 max-w-[320px]">
+                    <td className="px-4 py-3 max-w-[320px]">
                       <div className="font-medium text-[#252423]">{rec.intituleRecos}</div>
                       <div className="mt-0.5 truncate text-[11px] text-[#605E5C]">
                         {item.missionLabel} · {rec.responsable}
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-[11px] text-[#323130] whitespace-nowrap">
+                    <td className="px-4 py-3 text-[11px] text-[#323130] whitespace-nowrap">
                       {rec.direction}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <span
                         className={`text-[11px] font-semibold ${
                           item.riskLevel === 'Critique'
@@ -2098,7 +2106,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                         {item.riskLevel}
                       </span>
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <span
                         className="inline-flex items-center gap-1.5 text-[11px] font-semibold"
                         style={{ color: STATUT_COLORS[item.liveStatut] }}
@@ -2106,7 +2114,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                         {item.liveStatut}
                       </span>
                     </td>
-                    <td className="px-3 py-2 font-mono text-[11px] whitespace-nowrap tabular-nums">
+                    <td className="px-4 py-3 font-mono text-[11px] whitespace-nowrap tabular-nums">
                       <div className="text-[#252423]">{rec.delai}</div>
                       {item.hasReport && (
                         <div className="text-[10px] font-semibold text-[#CA5010]">
@@ -2114,7 +2122,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <div className="h-2 w-16 overflow-hidden bg-[#EDEBE9]">
                           <div
@@ -2137,7 +2145,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                         </span>
                       </div>
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => onToggleManagerReview(item.node.id)}
@@ -2152,7 +2160,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                         {item.managerReviewed ? 'Validée' : 'À revoir'}
                       </button>
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
@@ -2186,180 +2194,391 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
   );
 
   return (
-    <div className="flex flex-col overflow-hidden border border-[#E1DFDD] bg-[#F3F2F1] text-[#252423] shadow-xs">
-      {/* RUBAN SUPÉRIEUR POWER BI */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E1DFDD] bg-white px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="inline-flex h-7 w-7 items-center justify-center bg-[#252423] text-[#F2C811]">
+    <div className="wf-dashboard-shell flex flex-col overflow-hidden rounded-xl border border-[#E1DFDD] bg-[#F3F2F1] text-[#252423] shadow-xs">
+      {/* EN-TÊTE SOBRE 1 LIGNE : TITRE + MENU & RECHERCHE DÉPLIANT */}
+      <header className="wf-dashboard-header border-b border-[#E1DFDD] bg-white px-5 py-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg shadow-2xs transition-colors"
+              style={{
+                backgroundColor: 'var(--wf-primary, #8B0000)',
+                color: 'var(--wf-primary-text, #FFFFFF)',
+              }}
+            >
               <BarChart3 className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="font-display truncate text-sm font-bold text-[#252423]">
-                  Suivi des Recommandations d&apos;Audit
-                </h1>
-              </div>
-              <p className="text-[11px] text-[#605E5C] truncate">
-                Rapport Power BI · Modèle en direct · Actualisé à {lastRefreshLabel}
+              <h1 className="font-display truncate text-base font-bold text-[#252423]">
+                Suivi des Recommandations d&apos;Audit
+              </h1>
+              <p className="truncate text-xs text-[#605E5C]">
+                {scopeRootId === 'root-workflow'
+                  ? 'Workflow (Personnel)'
+                  : scopeRootId === 'root-team-workflow'
+                  ? 'Team Workflow'
+                  : 'Service audit & risques'}{' '}
+                · <span className="font-mono font-semibold text-[#252423] tabular-nums">{filteredRows.length}</span>/{baseExerciceRows.length} reco(s) · Actualisé à {lastRefreshLabel}
               </p>
             </div>
           </div>
 
-          <div className="h-6 w-px bg-[#E1DFDD] hidden sm:block" aria-hidden="true" />
+          <div className="flex shrink-0 items-center gap-2">
+            {exportToast && (
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-[#107C10]/30 bg-[#DFF6DD] px-2.5 py-1 text-[11px] font-medium text-[#107C10]">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {exportToast}
+              </span>
+            )}
 
-          {/* Sélecteur source Workflow vs Team Workflow */}
-          <div className="inline-flex items-center border border-[#E1DFDD] bg-[#F3F2F1] p-0.5 text-xs">
             <button
               type="button"
-              onClick={() => setScopeRootId('root-workflow')}
-              className={`px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                scopeRootId === 'root-workflow'
-                  ? 'bg-white text-[#252423] shadow-2xs border-b-2 border-[#F2C811]'
-                  : 'text-[#605E5C] hover:text-[#252423]'
+              aria-expanded={showMenuRecherche}
+              onClick={() => setShowMenuRecherche((v) => !v)}
+              style={
+                showMenuRecherche ||
+                activeFilterChips.length > 0 ||
+                showFiltersPane ||
+                showFieldsPane
+                  ? {
+                      borderColor: 'var(--wf-primary, #8B0000)',
+                      backgroundColor: 'var(--wf-badge-bg, #FFE4E6)',
+                      color: 'var(--wf-badge-text, #881337)',
+                    }
+                  : undefined
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                showMenuRecherche ||
+                activeFilterChips.length > 0 ||
+                showFiltersPane ||
+                showFieldsPane
+                  ? ''
+                  : 'border-[#C8C6C4] bg-white text-[#252423] hover:bg-[#FAF9F8]'
               }`}
             >
-              Workflow (Personnel)
-            </button>
-            <button
-              type="button"
-              onClick={() => setScopeRootId('root-team-workflow')}
-              className={`px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                scopeRootId === 'root-team-workflow'
-                  ? 'bg-white text-[#252423] shadow-2xs border-b-2 border-[#F2C811]'
-                  : 'text-[#605E5C] hover:text-[#252423]'
-              }`}
-            >
-              Team Workflow
-            </button>
-            <button
-              type="button"
-              onClick={() => setScopeRootId('root-service-audit-risques')}
-              className={`px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                scopeRootId === 'root-service-audit-risques'
-                  ? 'bg-white text-[#252423] shadow-2xs border-b-2 border-[#F2C811]'
-                  : 'text-[#605E5C] hover:text-[#252423]'
-              }`}
-            >
-              Service audit &amp; risques
+              <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Menu &amp; Recherche</span>
+              {activeFilterChips.length > 0 && (
+                <span
+                  className="rounded px-1.5 font-mono text-[10px] font-semibold tabular-nums"
+                  style={{
+                    backgroundColor: 'var(--wf-primary, #8B0000)',
+                    color: 'var(--wf-primary-text, #FFFFFF)',
+                  }}
+                >
+                  {activeFilterChips.length}
+                </span>
+              )}
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  showMenuRecherche ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
             </button>
           </div>
         </div>
 
-        {/* Boutons d'action du ruban BI */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {exportToast && (
-            <span className="inline-flex items-center gap-1 border border-[#107C10]/30 bg-[#DFF6DD] px-2.5 py-1 text-[11px] font-medium text-[#107C10]">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              {exportToast}
-            </span>
-          )}
+        {/* SECTION RÉTRACTABLE "MENU & RECHERCHE" : RECHERCHE, SOURCES, SEGMENTS & ACTIONS */}
+        {showMenuRecherche && (
+          <div className="mt-3.5 space-y-3 border-t border-[#EDEBE9] pt-3.5">
+            {/* Ligne 1 : Recherche plein texte + Source Workflow + Exercice */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative min-w-[240px] flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#605E5C]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Rechercher par référence, intitulé, constat, mission, direction, responsable..."
+                  aria-label="Rechercher dans le suivi des recommandations"
+                  className="w-full rounded-md border border-[#C8C6C4] bg-[#FAF9F8] py-1.5 pr-7 pl-8 text-xs text-[#252423] placeholder:text-[#A19F9D] focus:border-[#005A9E] focus:bg-white focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Effacer la recherche"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 text-[#605E5C] hover:text-[#252423] cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
 
-          <button
-            type="button"
-            onClick={handleRefreshModel}
-            className="inline-flex items-center gap-1.5 border border-[#E1DFDD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#323130] hover:bg-[#FAF9F8] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <RefreshCw className="h-3.5 w-3.5 text-[#005A9E]" aria-hidden="true" />
-            Actualiser
-          </button>
+              <div className="inline-flex items-center rounded-md border border-[#E1DFDD] bg-[#F3F2F1] p-0.5 text-xs shrink-0">
+                {(
+                  [
+                    { id: 'root-workflow', label: 'Workflow (Personnel)' },
+                    { id: 'root-team-workflow', label: 'Team Workflow' },
+                    { id: 'root-service-audit-risques', label: 'Service audit & risques' },
+                  ] as const
+                ).map((sc) => (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => setScopeRootId(sc.id)}
+                    className={`rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      scopeRootId === sc.id
+                        ? 'bg-white text-[#252423] shadow-2xs border-b-2 border-[#F2C811]'
+                        : 'text-[#605E5C] hover:text-[#252423]'
+                    }`}
+                  >
+                    {sc.label}
+                  </button>
+                ))}
+              </div>
 
-          {activeFilterChips.length > 0 && (
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className="inline-flex items-center gap-1.5 border border-[#F2C811] bg-[#FFF9DB] px-2.5 py-1.5 text-xs font-semibold text-[#252423] hover:bg-[#FFF2B2] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Réinitialiser ({activeFilterChips.length})
-            </button>
-          )}
+              <div className="inline-flex items-center rounded-md border border-[#E1DFDD] bg-[#F3F2F1] p-0.5 text-xs shrink-0">
+                {(
+                  [
+                    { id: '2025', label: `2025 (${stats2025.total})` },
+                    { id: '2024', label: `2024 (${stats2024.total})` },
+                    { id: 'all', label: `Tous (${allScopeRows.length})` },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setExerciceFilter(opt.id);
+                      setMissionFilter('all');
+                    }}
+                    className={`rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                      exerciceFilter === opt.id
+                        ? 'bg-[#252423] text-[#F2C811]'
+                        : 'text-[#605E5C] hover:text-[#252423]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setShowFiltersPane((v) => !v)}
-            className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-              showFiltersPane
-                ? 'border-[#252423] bg-[#252423] text-white'
-                : 'border-[#E1DFDD] bg-white text-[#323130] hover:bg-[#FAF9F8]'
-            }`}
-          >
-            <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-            Filtres
-          </button>
+            {/* Ligne 2 : Segments de filtrage */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
+                  Direction
+                </label>
+                <select
+                  aria-label="Filtrer par Direction"
+                  value={directionFilter}
+                  onChange={(e) => setDirectionFilter(e.target.value)}
+                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                >
+                  <option value="all">Toutes ({availableDirections.length})</option>
+                  {availableDirections.map((d) => (
+                    <option key={d} value={d}>
+                      {d} ({directionCounts.get(d) ?? 0})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <button
-            type="button"
-            onClick={() => setShowFieldsPane((v) => !v)}
-            className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-              showFieldsPane
-                ? 'border-[#252423] bg-[#252423] text-white'
-                : 'border-[#E1DFDD] bg-white text-[#323130] hover:bg-[#FAF9F8]'
-            }`}
-          >
-            <Database className="h-3.5 w-3.5" aria-hidden="true" />
-            Champs
-          </button>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
+                  Criticité
+                </label>
+                <select
+                  aria-label="Filtrer par Criticité"
+                  value={riskFilter}
+                  onChange={(e) => setRiskFilter(e.target.value as RecoRiskLevel | 'all')}
+                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                >
+                  <option value="all">Tous Risques</option>
+                  {RISK_ORDER.map((rk) => (
+                    <option key={rk} value={rk}>
+                      {rk} ({riskCounts[rk]})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          {(filteredRows[0] ?? allScopeRows[0]) && (
-            <button
-              type="button"
-              onClick={() => {
-                const target = filteredRows[0] ?? allScopeRows[0];
-                if (!target) return;
-                setInspectedInitialView('source-file');
-                setInspectedNodeId(target.node.id);
-              }}
-              title="Afficher le détail complet des 22 colonnes sources du fichier Suivi Recos"
-              className="inline-flex items-center gap-1.5 border border-[#005A9E] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#005A9E] hover:bg-[#F3F9FD] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Détail source
-            </button>
-          )}
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
+                  Statut
+                </label>
+                <select
+                  aria-label="Filtrer par Statut"
+                  value={statutFilter}
+                  onChange={(e) => setStatutFilter(e.target.value as RecoLiveStatut | 'all')}
+                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                >
+                  <option value="all">Tous Statuts</option>
+                  {STATUT_ORDER.map((st) => (
+                    <option key={st} value={st}>
+                      {st} ({statutBaseCounts[st]})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          {onShareSuiviRecos && (
-            <button
-              type="button"
-              onClick={() => onShareSuiviRecos(scopeRootId)}
-              title="Partager ce suivi des recommandations par URL (opérationnels / équipe sans compte)"
-              className="inline-flex items-center gap-1.5 bg-[#107C10] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5A0B] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Partager
-            </button>
-          )}
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
+                  Auditeur
+                </label>
+                <select
+                  aria-label="Filtrer par Auditeur"
+                  value={auditorFilter}
+                  onChange={(e) => setAuditorFilter(e.target.value)}
+                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                >
+                  <option value="all">Tous ({availableAuditors.length})</option>
+                  {availableAuditors.map((aud) => (
+                    <option key={aud} value={aud}>
+                      {aud}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 border border-[#E1DFDD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#323130] hover:bg-[#FAF9F8] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            CSV
-          </button>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
+                  Preuves Collection
+                </label>
+                <select
+                  aria-label="Filtrer par Preuves Collection"
+                  value={docCountFilter}
+                  onChange={(e) => setDocCountFilter(e.target.value as 'all' | '0' | '1-4')}
+                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                >
+                  <option value="all">Toutes les collections</option>
+                  <option value="0">0 document (sans preuve)</option>
+                  <option value="1-4">1 à 4 documents déposés</option>
+                </select>
+              </div>
 
-          <button
-            type="button"
-            onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 bg-[#005A9E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#004578] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            JSON Comité
-          </button>
-        </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
+                  Revue Manager
+                </label>
+                <select
+                  aria-label="Filtrer par Revue Manager"
+                  value={reviewFilter}
+                  onChange={(e) => setReviewFilter(e.target.value as 'all' | 'reviewed' | 'pending')}
+                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                >
+                  <option value="all">Toutes</option>
+                  <option value="reviewed">Validée par Manager</option>
+                  <option value="pending">À revoir</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Ligne 3 : Actions du tableau de bord */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#F3F2F1] pt-2.5">
+              <button
+                type="button"
+                onClick={handleRefreshModel}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#E1DFDD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#323130] hover:bg-[#FAF9F8] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5 text-[#005A9E]" aria-hidden="true" />
+                Actualiser
+              </button>
+
+              {activeFilterChips.length > 0 && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#F2C811] bg-[#FFF9DB] px-2.5 py-1.5 text-xs font-semibold text-[#252423] hover:bg-[#FFF2B2] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Réinitialiser ({activeFilterChips.length})
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowFiltersPane((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                  showFiltersPane
+                    ? 'border-[#252423] bg-[#252423] text-white'
+                    : 'border-[#E1DFDD] bg-white text-[#323130] hover:bg-[#FAF9F8]'
+                }`}
+              >
+                <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+                Filtres latéraux
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowFieldsPane((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                  showFieldsPane
+                    ? 'border-[#252423] bg-[#252423] text-white'
+                    : 'border-[#E1DFDD] bg-white text-[#323130] hover:bg-[#FAF9F8]'
+                }`}
+              >
+                <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                Champs
+              </button>
+
+              {(filteredRows[0] ?? allScopeRows[0]) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = filteredRows[0] ?? allScopeRows[0];
+                    if (!target) return;
+                    setInspectedInitialView('source-file');
+                    setInspectedNodeId(target.node.id);
+                  }}
+                  title="Afficher le détail complet des 22 colonnes sources du fichier Suivi Recos"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#005A9E] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#005A9E] hover:bg-[#F3F9FD] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Détail source
+                </button>
+              )}
+
+              {onShareSuiviRecos && (
+                <button
+                  type="button"
+                  onClick={() => onShareSuiviRecos(scopeRootId)}
+                  title="Partager ce suivi des recommandations par URL (opérationnels / équipe sans compte)"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#107C10] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5A0B] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Partager
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#E1DFDD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#323130] hover:bg-[#FAF9F8] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                CSV
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportJson}
+                className="wf-brand-btn inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                JSON Comité
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* BARRE DES FILTRES CROISÉS ACTIFS */}
       {activeFilterChips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#E1DFDD] bg-[#FAF9F8] px-4 py-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#E1DFDD] bg-[#FAF9F8] px-5 py-2 text-xs">
           <span className="font-semibold text-[#605E5C]">Filtres appliqués :</span>
           {activeFilterChips.map((chip) => (
             <button
               key={chip.id}
               type="button"
               onClick={chip.onClear}
-              className="inline-flex items-center gap-1 border border-[#C8C6C4] bg-white px-2 py-0.5 text-[11px] font-medium text-[#252423] hover:bg-[#F3F2F1] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded border border-[#C8C6C4] bg-white px-2 py-0.5 text-[11px] font-medium text-[#252423] hover:bg-[#F3F2F1] cursor-pointer"
             >
               <span>{chip.label}</span>
               <X className="h-3 w-3 text-[#605E5C]" aria-hidden="true" />
@@ -2375,140 +2594,27 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
         </div>
       )}
 
-      {/* CORPS PRINCIPAL : CANEVAS POWER BI + VOLETS DROITS */}
+      {/* CORPS PRINCIPAL AÉRÉ PLEINE PAGE : CANEVAS + VOLETS OPTIONNELS */}
       <div className="flex min-h-[640px] flex-col lg:flex-row">
-        {/* CANEVAS DU RAPPORT */}
-        <div className="min-w-0 flex-1 space-y-4 p-4">
-          {/* SEGMENTS / SLICERS RAPIDES SUR CANEVAS */}
-          <section
-            aria-label="Segments Power BI"
-            className="grid grid-cols-1 gap-2.5 border border-[#E1DFDD] bg-white p-3 sm:grid-cols-2 xl:grid-cols-6"
-          >
-            <div className="xl:col-span-2">
-              <div className="mb-1 text-[10px] font-semibold text-[#605E5C]">
-                Segment · Exercice
-              </div>
-              <div className="inline-flex w-full border border-[#E1DFDD] bg-[#F3F2F1] p-0.5 text-xs">
-                {(
-                  [
-                    { id: '2025', label: `2025 (${stats2025.total})` },
-                    { id: '2024', label: `2024 (${stats2024.total})` },
-                    { id: 'all', label: `Tous (${allScopeRows.length})` },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setExerciceFilter(opt.id);
-                      setMissionFilter('all');
-                    }}
-                    className={`flex-1 py-1 text-center font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                      exerciceFilter === opt.id
-                        ? 'bg-[#252423] text-[#F2C811]'
-                        : 'text-[#605E5C] hover:text-[#252423]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
-                Segment · Direction
-              </label>
-              <select
-                aria-label="Filtrer par Direction"
-                value={directionFilter}
-                onChange={(e) => setDirectionFilter(e.target.value)}
-                className="w-full border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
-              >
-                <option value="all">Toutes ({availableDirections.length})</option>
-                {availableDirections.map((d) => (
-                  <option key={d} value={d}>
-                    {d} ({directionCounts.get(d) ?? 0})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
-                Segment · Criticité
-              </label>
-              <select
-                aria-label="Filtrer par Criticité"
-                value={riskFilter}
-                onChange={(e) => setRiskFilter(e.target.value as RecoRiskLevel | 'all')}
-                className="w-full border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
-              >
-                <option value="all">Tous Risques</option>
-                {RISK_ORDER.map((rk) => (
-                  <option key={rk} value={rk}>
-                    {rk} ({riskCounts[rk]})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
-                Segment · Statut
-              </label>
-              <select
-                aria-label="Filtrer par Statut"
-                value={statutFilter}
-                onChange={(e) => setStatutFilter(e.target.value as RecoLiveStatut | 'all')}
-                className="w-full border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
-              >
-                <option value="all">Tous Statuts</option>
-                {STATUT_ORDER.map((st) => (
-                  <option key={st} value={st}>
-                    {st} ({statutBaseCounts[st]})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
-                Segment · Auditeur
-              </label>
-              <select
-                aria-label="Filtrer par Auditeur"
-                value={auditorFilter}
-                onChange={(e) => setAuditorFilter(e.target.value)}
-                className="w-full border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
-              >
-                <option value="all">Tous ({availableAuditors.length})</option>
-                {availableAuditors.map((aud) => (
-                  <option key={aud} value={aud}>
-                    {aud}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </section>
-
+        {/* CANEVAS DU TABLEAU DE BORD */}
+        <div className="min-w-0 flex-1 space-y-6 p-5 sm:p-6 lg:p-7">
           {/* MODE FOCUS D'UN VISUEL */}
           {focusVisual ? (
-            <section aria-label="Mode Focus Power BI" className="space-y-3">
-              <div className="flex items-center justify-between border border-[#E1DFDD] bg-white px-3.5 py-2 text-xs">
+            <section aria-label="Mode Focus Visuel" className="space-y-4">
+              <div className="flex items-center justify-between rounded-lg border border-[#E1DFDD] bg-white px-4 py-2.5 text-xs">
                 <span className="font-semibold text-[#252423]">
                   Mode Focus · Inspection agrandie du visuel
                 </span>
                 <button
                   type="button"
                   onClick={() => setFocusVisual(null)}
-                  className="inline-flex items-center gap-1 border border-[#C8C6C4] bg-[#F3F2F1] px-2.5 py-1 font-medium text-[#252423] hover:bg-[#EDEBE9] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#C8C6C4] bg-[#F3F2F1] px-2.5 py-1 font-medium text-[#252423] hover:bg-[#EDEBE9] cursor-pointer"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  Revenir au rapport
+                  Revenir au tableau de bord
                 </button>
               </div>
-              <div className="min-h-[420px]">
+              <div className="min-h-[460px]">
                 {focusVisual === 'donut' && renderDonutVisual(true)}
                 {focusVisual === 'matrix' && renderMatrixVisual(true)}
                 {focusVisual === 'missions' && renderMissionsVisual(true)}
@@ -2519,33 +2625,33 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
             </section>
           ) : (
             <>
-              {/* PAGE 1 : VUE EXÉCUTIVE */}
+              {/* PAGE 1 : VUE EXÉCUTIVE AÉRÉE */}
               {activePage === 'executive' && (
-                <div className="space-y-4">
-                  {/* LIGNE KPI : JAUGE POWER BI + 4 CARTES KPI */}
+                <div className="space-y-6">
+                  {/* LIGNE KPI : JAUGE + 4 CARTES KPI */}
                   <section
-                    aria-label="Cartes KPI et Jauge Power BI"
-                    className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5"
+                    aria-label="Indicateurs KPI de suivi des recommandations"
+                    className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
                   >
-                    {/* Jauge Power BI : Taux de mise en œuvre */}
-                    <div className="flex flex-col justify-between border border-[#E1DFDD] bg-white p-3.5">
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#605E5C]">
+                    {/* Jauge : Taux de mise en œuvre */}
+                    <div className="wf-theme-card flex flex-col justify-between rounded-lg border border-[#E1DFDD] bg-white p-5 shadow-2xs">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#605E5C]">
                         <span>Taux de mise en œuvre</span>
-                        <span className="font-mono text-[10px] text-[#605E5C] tabular-nums">
+                        <span className="font-mono text-[11px] text-[#605E5C] tabular-nums">
                           Cible 75 %
                         </span>
                       </div>
-                      <div className="mt-1 flex items-center justify-between gap-2">
+                      <div className="mt-3 flex items-center justify-between gap-3">
                         <svg
                           viewBox="0 0 144 82"
                           role="img"
                           aria-label={`Jauge ${kpis.implRate.toFixed(1)} pour cent`}
-                          className="h-16 w-28 shrink-0"
+                          className="h-20 w-32 shrink-0"
                         >
                           <path
                             d="M 16 74 A 56 56 0 0 1 128 74"
                             fill="none"
-                            stroke="#EDEBE9"
+                            stroke="var(--app-border, #EDEBE9)"
                             strokeWidth="12"
                           />
                           <path
@@ -2559,7 +2665,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                             cx={targetMarkerX}
                             cy={targetMarkerY}
                             r="3"
-                            fill="#252423"
+                            fill="var(--app-text, #252423)"
                           />
                           <text
                             x="72"
@@ -2567,24 +2673,24 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                             textAnchor="middle"
                             fontSize="15"
                             fontWeight="700"
-                            fill="#252423"
+                            fill="var(--app-text, #252423)"
                             fontFamily="var(--font-mono)"
                           >
                             {kpis.implRate.toFixed(1).replace('.', ',')}%
                           </text>
                         </svg>
-                        <div className="text-right text-[11px] text-[#605E5C] tabular-nums">
-                          <div className="font-mono text-sm font-bold text-[#252423]">
+                        <div className="text-right text-xs text-[#605E5C] tabular-nums">
+                          <div className="font-mono text-base font-bold text-[#252423]">
                             {kpis.realised}/{kpis.total}
                           </div>
                           <div>clôturées</div>
                         </div>
                       </div>
-                      <div className="mt-1 flex items-center gap-1 text-[11px] text-[#605E5C]">
+                      <div className="mt-3 flex items-center gap-1.5 text-xs text-[#605E5C]">
                         {deltaVs2024 >= 0 ? (
-                          <TrendingUp className="h-3 w-3 text-[#107C10]" aria-hidden="true" />
+                          <TrendingUp className="h-3.5 w-3.5 text-[#107C10]" aria-hidden="true" />
                         ) : (
-                          <TrendingDown className="h-3 w-3 text-[#CA5010]" aria-hidden="true" />
+                          <TrendingDown className="h-3.5 w-3.5 text-[#CA5010]" aria-hidden="true" />
                         )}
                         <span className="tabular-nums">
                           Réf. 2024 : <strong>{stats2024.rate.toFixed(1).replace('.', ',')} %</strong>
@@ -2598,25 +2704,25 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                       onClick={() =>
                         setRiskFilter(riskFilter === 'Critique' ? 'all' : 'Critique')
                       }
-                      className={`flex flex-col justify-between border p-3.5 text-left transition-colors cursor-pointer ${
+                      className={`wf-theme-card flex flex-col justify-between rounded-lg border p-5 text-left shadow-2xs transition-colors cursor-pointer ${
                         riskFilter === 'Critique'
                           ? 'border-[#D13438] bg-[#FDF3F4]'
                           : 'border-[#E1DFDD] bg-white hover:border-[#C8C6C4]'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#605E5C]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#605E5C]">
                         <span>Critiques ouvertes</span>
                         <ShieldAlert className="h-4 w-4 text-[#D13438]" aria-hidden="true" />
                       </div>
-                      <div className="mt-2 flex items-baseline gap-2">
-                        <span className="font-mono text-2xl font-bold text-[#A4262C] tabular-nums">
+                      <div className="mt-3 flex items-baseline gap-2">
+                        <span className="font-mono text-3xl font-bold text-[#A4262C] tabular-nums">
                           {kpis.critOpenCount}
                         </span>
                         <span className="font-mono text-xs text-[#605E5C] tabular-nums">
                           / {kpis.critTotal} ({kpis.critOpenRate.toFixed(0)} %)
                         </span>
                       </div>
-                      <div className="mt-2 text-[11px] text-[#605E5C]">
+                      <div className="mt-3 text-xs text-[#605E5C]">
                         Cliquer pour croiser sur <strong className="text-[#A4262C]">Critique</strong>
                       </div>
                     </button>
@@ -2627,25 +2733,25 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                       onClick={() =>
                         setStatutFilter(statutFilter === 'Reporté' ? 'all' : 'Reporté')
                       }
-                      className={`flex flex-col justify-between border p-3.5 text-left transition-colors cursor-pointer ${
+                      className={`wf-theme-card flex flex-col justify-between rounded-lg border p-5 text-left shadow-2xs transition-colors cursor-pointer ${
                         statutFilter === 'Reporté'
                           ? 'border-[#E66C37] bg-[#FFF8F4]'
                           : 'border-[#E1DFDD] bg-white hover:border-[#C8C6C4]'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#605E5C]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#605E5C]">
                         <span>Reports de délai</span>
                         <Clock className="h-4 w-4 text-[#E66C37]" aria-hidden="true" />
                       </div>
-                      <div className="mt-2 flex items-baseline gap-2">
-                        <span className="font-mono text-2xl font-bold text-[#252423] tabular-nums">
+                      <div className="mt-3 flex items-baseline gap-2">
+                        <span className="font-mono text-3xl font-bold text-[#252423] tabular-nums">
                           {kpis.reported}
                         </span>
                         <span className="font-mono text-xs text-[#CA5010] tabular-nums">
                           ({kpis.reportRate.toFixed(1).replace('.', ',')} %)
                         </span>
                       </div>
-                      <div className="mt-2 text-[11px] text-[#605E5C]">
+                      <div className="mt-3 text-xs text-[#605E5C]">
                         Cliquer pour isoler le statut <strong>Reporté</strong>
                       </div>
                     </button>
@@ -2656,25 +2762,25 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                       onClick={() =>
                         setDocCountFilter((prev) => (prev === '0' ? 'all' : '0'))
                       }
-                      className={`flex flex-col justify-between border p-3.5 text-left transition-colors cursor-pointer ${
+                      className={`wf-theme-card flex flex-col justify-between rounded-lg border p-5 text-left shadow-2xs transition-colors cursor-pointer ${
                         docCountFilter === '0'
                           ? 'border-[#744DA9] bg-[#F8F5FC]'
                           : 'border-[#E1DFDD] bg-white hover:border-[#C8C6C4]'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#605E5C]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#605E5C]">
                         <span>Collections justifiées</span>
                         <Layers className="h-4 w-4 text-[#744DA9]" aria-hidden="true" />
                       </div>
-                      <div className="mt-2 flex items-baseline gap-2">
-                        <span className="font-mono text-2xl font-bold text-[#252423] tabular-nums">
+                      <div className="mt-3 flex items-baseline gap-2">
+                        <span className="font-mono text-3xl font-bold text-[#252423] tabular-nums">
                           {kpis.withDocs} / {kpis.total}
                         </span>
                         <span className="font-mono text-xs text-[#744DA9] tabular-nums">
                           ({kpis.docsRate.toFixed(0)} %)
                         </span>
                       </div>
-                      <div className="mt-2 text-[11px] text-[#605E5C]">
+                      <div className="mt-3 text-xs text-[#605E5C]">
                         <strong className="text-[#A4262C]">{kpis.emptyDocs}</strong> à 0 doc (filtrer)
                       </div>
                     </button>
@@ -2685,22 +2791,22 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                       onClick={() =>
                         setReviewFilter((prev) => (prev === 'pending' ? 'all' : 'pending'))
                       }
-                      className={`flex flex-col justify-between border p-3.5 text-left transition-colors cursor-pointer ${
+                      className={`wf-theme-card flex flex-col justify-between rounded-lg border p-5 text-left shadow-2xs transition-colors cursor-pointer ${
                         reviewFilter === 'pending'
                           ? 'border-[#005A9E] bg-[#F3F9FD]'
                           : 'border-[#E1DFDD] bg-white hover:border-[#C8C6C4]'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#605E5C]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#605E5C]">
                         <span>Revue Manager</span>
                         <ClipboardCheck className="h-4 w-4 text-[#005A9E]" aria-hidden="true" />
                       </div>
-                      <div className="mt-2 flex items-baseline gap-2">
-                        <span className="font-mono text-2xl font-bold text-[#252423] tabular-nums">
+                      <div className="mt-3 flex items-baseline gap-2">
+                        <span className="font-mono text-3xl font-bold text-[#252423] tabular-nums">
                           {kpis.reviewed} / {kpis.total}
                         </span>
                       </div>
-                      <div className="mt-2 flex items-center gap-1 text-[11px] text-[#605E5C]">
+                      <div className="mt-3 flex items-center gap-1.5 text-xs text-[#605E5C]">
                         <MessageSquareWarning className="h-3.5 w-3.5 text-[#CA5010]" aria-hidden="true" />
                         <span>
                           <strong>{kpis.openNotes}</strong> note(s) ouverte(s)
@@ -2709,42 +2815,46 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                     </button>
                   </section>
 
-                  {/* GRILLE VISUELS PRINCIPALE POWER BI */}
+                  {/* GRILLE VISUELS LIGNE 1 : STATUT & MATRICE RISQUE (2 COLONNES AÉRÉES) */}
                   <section
-                    aria-label="Visuels analytiques croisés"
-                    className="grid grid-cols-1 gap-4 lg:grid-cols-12"
+                    aria-label="Répartition Statut et Matrice Risque"
+                    className="grid grid-cols-1 gap-5 lg:grid-cols-2"
                   >
-                    <div className="lg:col-span-4">{renderDonutVisual(false)}</div>
-                    <div className="lg:col-span-4">{renderMatrixVisual(false)}</div>
-                    <div className="lg:col-span-4">{renderMissionsVisual(false)}</div>
+                    <div>{renderDonutVisual(false)}</div>
+                    <div>{renderMatrixVisual(false)}</div>
                   </section>
 
-                  {/* APERÇU CHRONOLOGIE + RADAR SYNTHÉTIQUE */}
-                  <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                  {/* GRILLE VISUELS LIGNE 2 : AVANCEMENT PAR MISSION (PLEINE LARGEUR VERS LE BAS) */}
+                  <section aria-label="Avancement par Mission">
+                    {renderMissionsVisual(false)}
+                  </section>
+
+                  {/* GRILLE VISUELS LIGNE 3 : CHRONOLOGIE & WATCHLIST MANAGER */}
+                  <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                     <div className="lg:col-span-7">{renderTimelineVisual(false)}</div>
-                    <div className="flex flex-col border border-[#E1DFDD] bg-white lg:col-span-5">
-                      <div className="flex items-center justify-between border-b border-[#EDEBE9] px-3.5 py-2.5">
+                    <div className="flex flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs lg:col-span-5">
+                      <div className="flex items-center justify-between border-b border-[#EDEBE9] px-5 py-3.5">
                         <div>
-                          <h2 className="text-[13px] font-semibold text-[#252423]">
+                          <h2 className="text-sm font-semibold text-[#252423]">
                             Watchlist Manager ({watchlistAlerts.length})
                           </h2>
-                          <p className="text-[11px] text-[#605E5C]">
+                          <p className="mt-0.5 text-xs text-[#605E5C]">
                             Critiques non soldées &amp; preuves manquantes
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActivePage('manager')}
-                          className="text-[11px] font-semibold text-[#005A9E] hover:underline cursor-pointer"
+                          className="text-xs font-semibold text-[#005A9E] hover:underline cursor-pointer"
                         >
                           Ouvrir Pilotage Manager →
                         </button>
                       </div>
-                      <div className="flex-1 divide-y divide-[#F3F2F1] overflow-y-auto px-3.5 py-1 max-h-[210px]">
-                        {watchlistAlerts.slice(0, 5).map(({ item, reason, severity }) => (
+                      <div className="flex-1 divide-y divide-[#F3F2F1] px-5 py-2">
+                        {watchlistAlerts.slice(0, 7).map(({ item, reason, severity }) => (
                           <div
                             key={item.node.id}
-                            className="flex items-center justify-between gap-2 py-2 text-xs"
+                            className="flex items-center justify-between gap-3 py-3 text-xs"
                           >
                             <div className="min-w-0">
                               <div className="truncate font-semibold text-[#252423]">
@@ -2752,7 +2862,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                                 {item.record.intituleRecos}
                               </div>
                               <div
-                                className={`text-[11px] ${
+                                className={`mt-0.5 text-[11px] ${
                                   severity === 'critical' ? 'text-[#A4262C]' : 'text-[#8A5000]'
                                 }`}
                               >
@@ -2762,14 +2872,14 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                             <button
                               type="button"
                               onClick={() => setInspectedNodeId(item.node.id)}
-                              className="shrink-0 bg-[#005A9E] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#004578] cursor-pointer"
+                              className="shrink-0 rounded bg-[#005A9E] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#004578] cursor-pointer"
                             >
                               Info recos
                             </button>
                           </div>
                         ))}
                         {watchlistAlerts.length === 0 && (
-                          <div className="py-6 text-center text-xs text-[#107C10]">
+                          <div className="py-8 text-center text-xs text-[#107C10]">
                             Aucune alerte critique active sur le périmètre filtré.
                           </div>
                         )}
@@ -2783,23 +2893,23 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
 
               {/* PAGE 2 : DÉLAIS, DIRECTIONS & PREUVES */}
               {activePage === 'trends' && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                     <div className="lg:col-span-7">{renderTimelineVisual(false)}</div>
                     <div className="lg:col-span-5">{renderDocsVisual(false)}</div>
                   </div>
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                  <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                     <div className="lg:col-span-7">{renderDirectionsVisual(false)}</div>
-                    <div className="flex flex-col border border-[#E1DFDD] bg-white lg:col-span-5">
-                      <div className="border-b border-[#EDEBE9] px-3.5 py-2.5">
-                        <h2 className="text-[13px] font-semibold text-[#252423]">
+                    <div className="flex flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs lg:col-span-5">
+                      <div className="border-b border-[#EDEBE9] px-5 py-3.5">
+                        <h2 className="text-sm font-semibold text-[#252423]">
                           Performance par Auditeur
                         </h2>
-                        <p className="text-[11px] text-[#605E5C]">
+                        <p className="mt-0.5 text-xs text-[#605E5C]">
                           Portefeuille suivi, taux de clôture &amp; revue manager
                         </p>
                       </div>
-                      <div className="space-y-2 p-4">
+                      <div className="space-y-2.5 p-5">
                         {auditorStats.map((a) => {
                           const pct = Math.round((a.realised / Math.max(1, a.total)) * 100);
                           const isSelected = auditorFilter === a.auditor;
@@ -2837,9 +2947,9 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
 
               {/* PAGE 3 : PILOTAGE MANAGER & RELANCES */}
               {activePage === 'manager' && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                    <div className="border border-[#E1DFDD] bg-white p-4 lg:col-span-7">
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                    <div className="rounded-lg border border-[#E1DFDD] bg-white p-5 shadow-2xs lg:col-span-7">
                       <div className="flex items-center justify-between border-b border-[#EDEBE9] pb-2.5">
                         <div className="flex items-center gap-2">
                           <AlertOctagon className="h-4 w-4 text-[#D13438]" aria-hidden="true" />
@@ -2914,7 +3024,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                       </div>
                     </div>
 
-                    <div className="border border-[#E1DFDD] bg-white p-4 lg:col-span-5">
+                    <div className="rounded-lg border border-[#E1DFDD] bg-white p-5 shadow-2xs lg:col-span-5">
                       <div className="flex items-center gap-2 border-b border-[#EDEBE9] pb-2.5">
                         <AlertTriangle className="h-4 w-4 text-[#E66C37]" aria-hidden="true" />
                         <h2 className="text-[13px] font-semibold text-[#252423]">
@@ -3018,16 +3128,16 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                 </div>
               )}
 
-              {/* PAGE 4 : TABLE DÉTAILLÉE POWER BI */}
+              {/* PAGE 4 : TABLE DÉTAILLÉE */}
               {activePage === 'details' && renderDetailsTableSection()}
             </>
           )}
         </div>
 
-        {/* VOLET DROIT POWER BI : FILTRES */}
+        {/* VOLET DROIT OPTIONNEL : FILTRES */}
         {showFiltersPane && (
           <aside
-            aria-label="Volet Filtres Power BI"
+            aria-label="Volet Filtres avancés"
             className="w-full shrink-0 border-t border-[#E1DFDD] bg-[#FAF9F8] lg:w-64 lg:border-t-0 lg:border-l"
           >
             <div className="flex items-center justify-between border-b border-[#E1DFDD] bg-white px-3 py-2.5">
@@ -3175,10 +3285,10 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
           </aside>
         )}
 
-        {/* VOLET DROIT POWER BI : CHAMPS & MODÈLE SÉMANTIQUE */}
+        {/* VOLET DROIT OPTIONNEL : CHAMPS & MESURES */}
         {showFieldsPane && (
           <aside
-            aria-label="Volet Champs Power BI"
+            aria-label="Volet Champs et Mesures"
             className="w-full shrink-0 border-t border-[#E1DFDD] bg-[#FAF9F8] lg:w-60 lg:border-t-0 lg:border-l"
           >
             <div className="flex items-center justify-between border-b border-[#E1DFDD] bg-white px-3 py-2.5">
@@ -3268,9 +3378,9 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
         )}
       </div>
 
-      {/* BARRE D'ONGLETS DE PAGES EN BAS — STYLE POWER BI DESKTOP */}
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E1DFDD] bg-[#EAEAEA] px-3">
-        <div className="flex items-center overflow-x-auto" role="tablist" aria-label="Pages du rapport Power BI">
+      {/* BARRE D'ONGLETS DE PAGES EN BAS */}
+      <footer className="wf-dashboard-footer flex flex-wrap items-center justify-between gap-2 border-t border-[#E1DFDD] bg-[#EAEAEA] px-4">
+        <div className="flex items-center overflow-x-auto" role="tablist" aria-label="Vues du tableau de bord suivi des recos">
           {REPORT_PAGES.map((page, idx) => {
             const isActive = activePage === page.id && focusVisual === null;
             return (
@@ -3284,9 +3394,14 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                   setFocusVisual(null);
                   setActivePage(page.id);
                 }}
+                style={
+                  isActive
+                    ? { borderBottomColor: 'var(--wf-primary, #8B0000)' }
+                    : undefined
+                }
                 className={`border-r border-[#D2D0CE] px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'border-b-3 border-b-[#F2C811] bg-white font-semibold text-[#252423]'
+                    ? 'border-b-3 bg-white font-semibold text-[#252423]'
                     : 'text-[#605E5C] hover:bg-[#F3F2F1] hover:text-[#252423]'
                 }`}
               >

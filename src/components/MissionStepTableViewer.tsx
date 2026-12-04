@@ -1147,12 +1147,18 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     ? '#5C0A0A'
     : activeTheme.tableHeadDivider;
   const reportTintColBg =
-    activeTheme.id === 'orange'
-      ? '#FFF2E8'
-      : activeTheme.id === 'rose'
+    activeTheme.id === 'rose'
       ? '#FDF0F6'
       : activeTheme.id === 'marron'
       ? '#F6EFEA'
+      : activeTheme.id === 'bleu' || activeTheme.id === 'automatique'
+      ? '#EFF6FF'
+      : activeTheme.id === 'noir' || activeTheme.id === 'graphite'
+      ? '#F4F4F5'
+      : activeTheme.id === 'vert'
+      ? '#ECFDF5'
+      : activeTheme.id === 'violet'
+      ? '#F5F3FF'
       : '#F5E6EA';
 
   const resolvedDocument = useMemo(() => {
@@ -2069,7 +2075,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                 <article
                   key={page.pageNumber}
                   aria-label={`Page ${page.pageNumber} sur ${page.totalPages}`}
-                  className="relative mx-auto flex min-h-[1040px] w-full max-w-[816px] flex-col justify-between border border-[#C8D0DC] bg-white px-8 py-8 text-slate-900 shadow-[0_6px_22px_rgba(15,23,42,0.16)] sm:px-[60px] sm:py-[50px]"
+                  className="wf-doc-paper relative mx-auto flex min-h-[1040px] w-full max-w-[816px] flex-col justify-between border border-[#C8D0DC] bg-white px-8 py-8 text-slate-900 shadow-[0_6px_22px_rgba(15,23,42,0.16)] sm:px-[60px] sm:py-[50px]"
                 >
                   {/* Repères de marges Word (Print Layout crop marks) */}
                   <span aria-hidden="true" className="pointer-events-none absolute left-5 top-5 h-3.5 w-3.5 border-b border-r border-slate-300 sm:left-[44px] sm:top-[36px]" />
