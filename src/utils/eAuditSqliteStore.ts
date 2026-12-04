@@ -883,11 +883,25 @@ export function updateStepTablesInSqlite(
 
 export interface DocMissionStepImportResult {
   tables: ParsedBaseTable[];
+  sheets?: string[];
   document?: MissionStepDocumentData | null;
   parserEngine: string;
   detectedFormat: string;
   warnings: string[];
   messageRow: SqliteMessageRow;
+}
+
+export function getDistinctSheetNames(tables: ParsedBaseTable[]): string[] {
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  tables.forEach((t) => {
+    const name = t.sheetName?.trim();
+    if (name && !seen.has(name)) {
+      seen.add(name);
+      ordered.push(name);
+    }
+  });
+  return ordered;
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -1085,6 +1099,7 @@ export async function importMissionStepFromExcelFile(
   const payload = (await res.json()) as {
     error?: string;
     tables?: ParsedBaseTable[];
+    sheets?: string[];
     parserEngine?: string;
     detectedFormat?: string;
     warnings?: string[];
@@ -1098,22 +1113,28 @@ export async function importMissionStepFromExcelFile(
   }
 
   const normalizedTables = normalizeWorkflowBaseTables(payload.tables);
+  const sheets =
+    Array.isArray(payload.sheets) && payload.sheets.length > 0
+      ? payload.sheets
+      : getDistinctSheetNames(normalizedTables);
   const designSuffix =
     options?.designMode === 'with-design'
       ? ' · Avec [Modélisation design]'
       : options?.designMode === 'without-design'
       ? ' · Sans [Modélisation design]'
       : '';
+  const sheetSuffix = sheets.length > 1 ? ` · ${sheets.length} onglet(s)` : '';
   const { messageRow } = updateStepTablesInSqlite(
     node,
     normalizedTables,
     userId,
-    `Import étape Excel (${file.name} · ${normalizedTables.length} table(s)${designSuffix})`,
+    `Import étape Excel (${file.name} · ${normalizedTables.length} table(s)${sheetSuffix}${designSuffix})`,
     clientName
   );
 
   return {
     tables: normalizedTables,
+    sheets,
     parserEngine: payload.parserEngine || 'excel-parser',
     detectedFormat: payload.detectedFormat || 'xlsx',
     warnings: Array.isArray(payload.warnings) ? payload.warnings : [],

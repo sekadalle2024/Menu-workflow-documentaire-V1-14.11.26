@@ -139,7 +139,6 @@ import {
   findRiskRecordByRefOrLabel,
 } from '../data/riskManagementData';
 import {
-  computeContextualWorkflowMetrics,
   extractPlanMissionsFromTrees,
 } from '../data/auditPlanWorkflowData';
 import { IntegratedDataViewer } from './IntegratedDataViewer';
@@ -178,7 +177,10 @@ import {
 } from '../utils/eAuditSqliteStore';
 import { exportMissionStepToDoc } from '../utils/missionStepDocExporter';
 import { exportMissionStepReportToDoc } from '../utils/missionStepDocReportExporter';
-import { exportMissionStepToExcel } from '../utils/missionStepExcelExporter';
+import {
+  exportMissionStepToExcel,
+  exportMultiNodesToMultiSheetExcel,
+} from '../utils/missionStepExcelExporter';
 import {
   getWorkflowTheme,
   WORKFLOW_THEMES,
@@ -718,6 +720,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const [showNatureSubmenu, setShowNatureSubmenu] = useState(false);
   const [showStatusSubmenu, setShowStatusSubmenu] = useState(false);
   const [showExportEtatSubmenu, setShowExportEtatSubmenu] = useState(false);
+  const [showCollectionSubmenu, setShowCollectionSubmenu] = useState(false);
   const [showModeViewSubmenu, setShowModeViewSubmenu] = useState(false);
   const [showChatSectionSubmenu, setShowChatSectionSubmenu] = useState(false);
   const [showStepMenuViewModeOpen, setShowStepMenuViewModeOpen] = useState(false);
@@ -1377,14 +1380,16 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         ...targetNode,
         sqliteHasData: true,
       };
+      const sheetCount = result.sheets?.length ?? 0;
+      const sheetTag = sheetCount > 1 ? ` · ${sheetCount} onglet(s)` : '';
       const modeTag =
         importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       onSqliteSynced?.(
-        `Étape « ${targetNode.label} » importée depuis Excel « ${file.name} » (${result.tables.length} table(s)${modeTag}) et sauvegardée dans SQLite`,
+        `Étape « ${targetNode.label} » importée depuis Excel « ${file.name} » (${result.tables.length} table(s)${sheetTag}${modeTag}) et sauvegardée dans SQLite`,
         updatedNode,
         result.tables
       );
-      openMissionStepPanel(updatedNode);
+      openMissionStepPanel(updatedNode, 'tables');
     } catch (err) {
       const msg =
         err instanceof Error
@@ -1491,12 +1496,60 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     }
   };
 
+  const collectDocumentDescendants = (root: WorkflowTreeNode): WorkflowTreeNode[] => {
+    const out: WorkflowTreeNode[] = [];
+    const walk = (n: WorkflowTreeNode) => {
+      if (n.nodeType === 'document') {
+        out.push(n);
+      }
+      n.children?.forEach(walk);
+    };
+    walk(root);
+    return out;
+  };
+
   const handleExportStepExcelFromMenu = async (
     targetNode: WorkflowTreeNode,
-    designMode: 'auto' | 'with-design' | 'without-design' = 'auto'
+    designMode: 'auto' | 'with-design' | 'without-design' = 'auto',
+    multiSheetMode = false
   ) => {
     try {
       const db = loadEAuditSqliteDb(session);
+      if (multiSheetMode) {
+        const checkedStepDocs = checkedNodes.filter((n) => n.nodeType === 'document');
+        const folderDocs =
+          targetNode.nodeType !== 'document'
+            ? collectDocumentDescendants(targetNode)
+            : [];
+        const batchNodes =
+          checkedStepDocs.length >= 2
+            ? checkedStepDocs
+            : folderDocs.length >= 1
+            ? folderDocs
+            : [];
+
+        if (batchNodes.length > 0) {
+          const limited = batchNodes.slice(0, 30);
+          const entries = limited.map((docNode) => ({
+            node: docNode,
+            tables: getStepTablesFromSqlite(db, docNode, session.client).tables,
+          }));
+          const res = await exportMultiNodesToMultiSheetExcel({
+            title:
+              checkedStepDocs.length >= 2
+                ? `${targetNode.label}_${limited.length}_etapes`
+                : targetNode.label,
+            entries,
+            session,
+            designMode,
+          });
+          onSqliteSynced?.(
+            `Export Excel multi-onglets « ${targetNode.label} » terminé (${res.filename} · ${res.sheetCount} onglet(s) · ${res.tableCount} table(s))`
+          );
+          return;
+        }
+      }
+
       const { tables } = getStepTablesFromSqlite(db, targetNode, session.client);
       const res = await exportMissionStepToExcel({
         node: targetNode,
@@ -1505,7 +1558,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         designMode,
       });
       onSqliteSynced?.(
-        `Étape « ${targetNode.label} » exportée en Excel (${res.filename} · ${res.tableCount} table(s))`
+        `Étape « ${targetNode.label} » exportée en Excel (${res.filename} · ${
+          res.sheetCount > 1 ? `${res.sheetCount} onglet(s) · ` : ''
+        }${res.tableCount} table(s))`
       );
     } catch (err) {
       const msg =
@@ -2132,6 +2187,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     setShowStepExportSubmenu(false);
     setShowStepDesignSubmenu(false);
     setShowExportEtatSubmenu(false);
+    setShowCollectionSubmenu(false);
     setShowModeViewSubmenu(false);
     setShowChatSectionSubmenu(false);
     setShowWfSuiviRecosSubmenu(false);
@@ -2377,7 +2433,17 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 if (node.nodeType === 'document') {
                   if (!effectivelyLocked) {
                     const stepCls = resolveMissionStepClassification(node);
-                    if (stepCls.isStep) {
+                    const hasImportedExcelSheets = (() => {
+                      if (!node.sqliteHasData) return false;
+                      try {
+                        const db = loadEAuditSqliteDb(session);
+                        const loaded = getStepTablesFromSqlite(db, node, session.client);
+                        return loaded.tables.some((t) => Boolean(t.sheetName?.trim()));
+                      } catch {
+                        return false;
+                      }
+                    })();
+                    if (stepCls.isStep || hasImportedExcelSheets) {
                       openMissionStepPanel(node);
                     } else if (isRiskDocNode) {
                       openRiskDetailPanel(node);
@@ -4593,76 +4659,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
               : 'Arborescence des Workflows'}
           </div>
 
-          {/* Bloc Métriques liées au nœud & workflow dans le menu contextuel */}
-          {(() => {
-            const ctxMetrics = computeContextualWorkflowMetrics(contextMenu.node, trees);
-            return (
-              <div className="border-b border-slate-800 bg-slate-950/70 px-3 py-2 text-[10px]">
-                <div className="flex items-center justify-between gap-2 text-slate-400">
-                  <span className="font-semibold uppercase tracking-wider text-sky-400">
-                    Métriques liées
-                  </span>
-                  <span className="font-mono font-semibold text-white tabular-nums">
-                    {ctxMetrics.primaryPct}% avancement
-                  </span>
-                </div>
-                {ctxMetrics.mode === 'plan-audit' ? (
-                  <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono tabular-nums">
-                    <div className="rounded border border-slate-800 bg-slate-900 px-1.5 py-1">
-                      <div className="text-[9px] text-slate-400">Missions</div>
-                      <div className="text-slate-100">{ctxMetrics.missionsCount}</div>
-                    </div>
-                    <div className="rounded border border-slate-800 bg-slate-900 px-1.5 py-1">
-                      <div className="text-[9px] text-slate-400">Retard / Avance</div>
-                      <div>
-                        <span className="text-red-400">{ctxMetrics.lateCount}R</span>{' '}
-                        <span className="text-emerald-400">{ctxMetrics.normalCount}N</span>{' '}
-                        <span className="text-sky-400">{ctxMetrics.aheadCount}A</span>
-                      </div>
-                    </div>
-                    <div className="rounded border border-slate-800 bg-slate-900 px-1.5 py-1">
-                      <div className="text-[9px] text-slate-400">Écart 08h/j</div>
-                      <div
-                        className={
-                          ctxMetrics.varianceHours > 0
-                            ? 'text-red-400'
-                            : ctxMetrics.varianceHours < 0
-                            ? 'text-sky-400'
-                            : 'text-emerald-400'
-                        }
-                      >
-                        {ctxMetrics.varianceHours > 0
-                          ? `+${ctxMetrics.varianceHours}h`
-                          : `${ctxMetrics.varianceHours}h`}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono tabular-nums">
-                    <div className="rounded border border-slate-800 bg-slate-900 px-1.5 py-1">
-                      <div className="text-[9px] text-slate-400">Docs validés</div>
-                      <div className="text-slate-100">
-                        {ctxMetrics.validatedDocs}/{ctxMetrics.docsCount}
-                      </div>
-                    </div>
-                    <div className="rounded border border-slate-800 bg-slate-900 px-1.5 py-1">
-                      <div className="text-[9px] text-slate-400">Tâches 08h/j</div>
-                      <div className="text-slate-100">
-                        {ctxMetrics.tasksCount} ({ctxMetrics.plannedHours}h)
-                      </div>
-                    </div>
-                    <div className="rounded border border-slate-800 bg-slate-900 px-1.5 py-1">
-                      <div className="text-[9px] text-slate-400">Alertes / Notes</div>
-                      <div className="text-amber-300">
-                        {ctxMetrics.overdueCount} éch. · {ctxMetrics.openNotes}n
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
           <div className="py-1">
             <button
               type="button"
@@ -4845,152 +4841,179 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             };
 
             return (
-              <div className="border-y border-violet-800/60 bg-violet-950/20 py-1">
-                <div className="flex items-center justify-between gap-2 px-3 py-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-300">
-                    Collection documentaire
+              <div className="border-y border-violet-800/50 bg-violet-950/15 py-1">
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-expanded={showCollectionSubmenu}
+                  onClick={() => setShowCollectionSubmenu((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Layers className="h-3.5 w-3.5 shrink-0 text-violet-400" aria-hidden="true" />
+                    <span className="truncate font-semibold text-violet-300">
+                      Collection documentaire
+                    </span>
                   </span>
-                  <span className="truncate font-mono text-[10px] text-violet-300/80">
-                    {directTargetCol
-                      ? directTargetCol.label
-                      : hasAnyCollection
-                      ? `${allCols.length} collections`
-                      : 'aucune créée'}
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <span className="max-w-[92px] truncate rounded border border-violet-800/60 bg-violet-950/60 px-1.5 py-0.5 font-mono text-[9px] text-violet-300">
+                      {directTargetCol
+                        ? directTargetCol.label
+                        : hasAnyCollection
+                        ? `${allCols.length} coll.`
+                        : '0 coll.'}
+                    </span>
+                    <ChevronRight
+                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                        showCollectionSubmenu ? 'rotate-90' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
                   </span>
-                </div>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!createTarget || createLocked}
-                  onClick={() => {
-                    if (!createTarget) return;
-                    setAddingTarget({
-                      targetId: createTarget.id,
-                      targetLabel: createTarget.label,
-                      kind: 'collection',
-                    });
-                    setAddLabelDraft('');
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Layers className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                  <span>Créer collection</span>
                 </button>
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!hasAnyCollection || directTargetLocked}
-                  onClick={() => {
-                    const targetCol = directTargetCol ?? allCols[0];
-                    if (!targetCol) return;
-                    const preSelected = checkedNonRootNodes
-                      .filter((n) => n.id !== targetCol.id)
-                      .map((n) => n.id);
-                    if (
-                      preSelected.length === 0 &&
-                      ctxNode &&
-                      ctxNode.nodeType !== 'root' &&
-                      ctxNode.id !== targetCol.id
-                    ) {
-                      preSelected.push(ctxNode.id);
-                    }
-                    setAddToCollectionPrompt({
-                      collectionId: targetCol.id,
-                      collectionLabel: targetCol.label,
-                      selectedIds: preSelected,
-                      filterText: '',
-                    });
-                    setContextMenu(null);
-                  }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                  <span>Ajouter dans collection</span>
-                </button>
+                {showCollectionSubmenu && (
+                  <div
+                    role="menu"
+                    aria-label="Actions Collection documentaire"
+                    className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!createTarget || createLocked}
+                      onClick={() => {
+                        if (!createTarget) return;
+                        setAddingTarget({
+                          targetId: createTarget.id,
+                          targetLabel: createTarget.label,
+                          kind: 'collection',
+                        });
+                        setAddLabelDraft('');
+                        setContextMenu(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <Layers className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <span>Créer collection</span>
+                    </button>
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!hasAnyCollection || directSubtreeLocked}
-                  onClick={() => runCollectionAction('merge', 'Fusionner collection')}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Layers className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                  <span>Fusionner collection</span>
-                </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!hasAnyCollection || directTargetLocked}
+                      onClick={() => {
+                        const targetCol = directTargetCol ?? allCols[0];
+                        if (!targetCol) return;
+                        const preSelected = checkedNonRootNodes
+                          .filter((n) => n.id !== targetCol.id)
+                          .map((n) => n.id);
+                        if (
+                          preSelected.length === 0 &&
+                          ctxNode &&
+                          ctxNode.nodeType !== 'root' &&
+                          ctxNode.id !== targetCol.id
+                        ) {
+                          preSelected.push(ctxNode.id);
+                        }
+                        setAddToCollectionPrompt({
+                          collectionId: targetCol.id,
+                          collectionLabel: targetCol.label,
+                          selectedIds: preSelected,
+                          filterText: '',
+                        });
+                        setContextMenu(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <span>Ajouter dans collection</span>
+                    </button>
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!hasAnyCollection || directSubtreeLocked}
-                  onClick={() => runCollectionAction('duplicate', 'Dupliquer collection')}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <CopyPlus className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                  <span>Dupliquer collection</span>
-                </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!hasAnyCollection || directSubtreeLocked}
+                      onClick={() => runCollectionAction('merge', 'Fusionner collection')}
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <Layers className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <span>Fusionner collection</span>
+                    </button>
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!hasAnyCollection || directTargetLocked}
-                  onClick={() => runCollectionAction('integrate', 'Intégrer collection')}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Database className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                  <span>Intégrer collection</span>
-                </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!hasAnyCollection || directSubtreeLocked}
+                      onClick={() => runCollectionAction('duplicate', 'Dupliquer collection')}
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <CopyPlus className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <span>Dupliquer collection</span>
+                    </button>
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!hasAnyCollection || directSubtreeLocked}
-                  onClick={() => runCollectionAction('export', 'Exporter collection')}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Archive className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                  <span>Exporter collection</span>
-                </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!hasAnyCollection || directTargetLocked}
+                      onClick={() => runCollectionAction('integrate', 'Intégrer collection')}
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <Database className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <span>Intégrer collection</span>
+                    </button>
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!hasAnyCollection || directTargetLocked}
-                  onClick={() =>
-                    runCollectionAction('import-file', 'Importer fichier dans collection')
-                  }
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Upload className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                  <span>Importer fichier dans collection</span>
-                </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!hasAnyCollection || directSubtreeLocked}
+                      onClick={() => runCollectionAction('export', 'Exporter collection')}
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <Archive className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <span>Exporter collection</span>
+                    </button>
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!hasAnyCollection || directTargetLocked}
-                  onClick={() =>
-                    runCollectionAction('import-dir', 'Importer dossier dans collection')
-                  }
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <FolderUp className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                  <span>Importer dossier dans collection</span>
-                </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!hasAnyCollection || directTargetLocked}
+                      onClick={() =>
+                        runCollectionAction('import-file', 'Importer fichier dans collection')
+                      }
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <span>Importer fichier dans collection</span>
+                    </button>
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!hasAnyCollection || directSubtreeLocked}
-                  onClick={() => runCollectionAction('delete', 'Supprimer collection')}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-red-400 hover:bg-red-950/60 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Supprimer collection</span>
-                </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!hasAnyCollection || directTargetLocked}
+                      onClick={() =>
+                        runCollectionAction('import-dir', 'Importer dossier dans collection')
+                      }
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <FolderUp className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <span>Importer dossier dans collection</span>
+                    </button>
+
+                    <div className="my-1 border-t border-slate-800" />
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!hasAnyCollection || directSubtreeLocked}
+                      onClick={() => runCollectionAction('delete', 'Supprimer collection')}
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-red-400 hover:bg-red-950/60 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Supprimer collection</span>
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })()}
@@ -5530,10 +5553,20 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             const isMissionStepNode = ctxNode
               ? resolveMissionStepClassification(ctxNode).isStep
               : false;
+            const hasDescendantStepDocs = Boolean(
+              ctxNode &&
+                ctxNode.nodeType !== 'document' &&
+                ctxNode.nodeType !== 'root' &&
+                collectDocumentDescendants(ctxNode).some(
+                  (d) => resolveMissionStepClassification(d).isStep || Boolean(d.sqliteHasData)
+                )
+            );
             const showMissionAuditWf = Boolean(
               ctxNode &&
                 ctxNode.nodeType !== 'root' &&
-                (isMissionStepNode || ctxNode.nodeType === 'document')
+                (isMissionStepNode ||
+                  ctxNode.nodeType === 'document' ||
+                  hasDescendantStepDocs)
             );
 
             const ctxRootId = ctxNode ? findNodePath(trees, ctxNode.id)?.[0]?.id : undefined;
@@ -5580,6 +5613,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
             const closeAllWfAccordions = () => {
               setShowExportEtatSubmenu(false);
+              setShowCollectionSubmenu(false);
               setShowModeViewSubmenu(false);
               setShowChatSectionSubmenu(false);
               setShowWfSuiviRecosSubmenu(false);
@@ -6647,7 +6681,11 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       </span>
                       <span className="flex items-center gap-1.5">
                         <span className="rounded border border-amber-800/60 bg-amber-950/60 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
-                          {isMissionStepNode ? 'Étape' : 'Doc.'}
+                          {isMissionStepNode
+                            ? 'Étape'
+                            : ctxNode.nodeType === 'document'
+                            ? 'Doc.'
+                            : 'Multi-onglets'}
                         </span>
                         <ChevronRight
                           className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
@@ -6664,7 +6702,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         aria-label="Actions Workflow Mission d'audit"
                         className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
                       >
-                        {isMissionStepNode && (
+                        {(isMissionStepNode || ctxNode.nodeType === 'document') && (
                           <>
                             <button
                               type="button"
@@ -6753,6 +6791,19 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                     <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                                     <span>Excel (.xlsx / .xls)</span>
                                   </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                    onClick={() => {
+                                      triggerStepExcelImportFromMenu(ctxNode, 'without-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                                    <span>Excel · Multi-onglets (.xlsx / .xls)</span>
+                                  </button>
                                   <div className="my-0.5 border-t border-slate-800" />
                                   <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
                                     Avec [Modélisation design]
@@ -6796,43 +6847,60 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                     <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
                                     <span>Excel + Design (.xlsx)</span>
                                   </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={nodeEffectivelyLocked || isImportingStepDoc}
+                                    onClick={() => {
+                                      triggerStepExcelImportFromMenu(ctxNode, 'with-design');
+                                      setContextMenu(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                  >
+                                    <FileSpreadsheet className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
+                                    <span>Excel · Multi-onglets + Design</span>
+                                  </button>
                                 </div>
                               )}
                             </div>
+                          </>
+                        )}
 
-                            <div>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                aria-expanded={showStepExportSubmenu}
-                                onClick={() => {
-                                  setShowStepImportSubmenu(false);
-                                  setShowStepDesignSubmenu(false);
-                                  setShowStepExportSubmenu((v) => !v);
-                                }}
-                                className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-rose-300 hover:bg-slate-800 hover:text-white cursor-pointer"
-                              >
-                                <span className="flex items-center gap-2">
-                                  <FileDown className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
-                                  <span>Exporter étape mission</span>
-                                </span>
-                                <ChevronRight
-                                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                                    showStepExportSubmenu ? 'rotate-90' : ''
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                              </button>
+                        <div>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            aria-expanded={showStepExportSubmenu}
+                            onClick={() => {
+                              setShowStepImportSubmenu(false);
+                              setShowStepDesignSubmenu(false);
+                              setShowStepExportSubmenu((v) => !v);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-rose-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2">
+                              <FileDown className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                              <span>Exporter étape mission</span>
+                            </span>
+                            <ChevronRight
+                              className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                                showStepExportSubmenu ? 'rotate-90' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </button>
 
-                              {showStepExportSubmenu && (
-                                <div
-                                  role="menu"
-                                  aria-label="Sous-menu format export étape de mission"
-                                  className="mt-1 ml-2 space-y-0.5 rounded-lg border border-slate-800 bg-slate-900 p-1"
-                                >
-                                  <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
-                                    Standard
-                                  </div>
+                          {showStepExportSubmenu && (
+                            <div
+                              role="menu"
+                              aria-label="Sous-menu format export étape de mission"
+                              className="mt-1 ml-2 space-y-0.5 rounded-lg border border-slate-800 bg-slate-900 p-1"
+                            >
+                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                Standard
+                              </div>
+                              {(isMissionStepNode || ctxNode.nodeType === 'document') && (
+                                <>
                                   <button
                                     type="button"
                                     role="menuitem"
@@ -6869,10 +6937,26 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                     <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                                     <span>Excel (.xlsx)</span>
                                   </button>
-                                  <div className="my-0.5 border-t border-slate-800" />
-                                  <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
-                                    Avec [Modélisation design]
-                                  </div>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  void handleExportStepExcelFromMenu(ctxNode, 'without-design', true);
+                                  setContextMenu(null);
+                                }}
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                                <span>Excel · Multi-onglets (.xlsx)</span>
+                              </button>
+                              <div className="my-0.5 border-t border-slate-800" />
+                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                                Avec [Modélisation design]
+                              </div>
+                              {(isMissionStepNode || ctxNode.nodeType === 'document') && (
+                                <>
                                   <button
                                     type="button"
                                     role="menuitem"
@@ -6909,11 +6993,23 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                     <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
                                     <span>Excel + Design (.xlsx)</span>
                                   </button>
-                                </div>
+                                </>
                               )}
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  void handleExportStepExcelFromMenu(ctxNode, 'with-design', true);
+                                  setContextMenu(null);
+                                }}
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                <FileSpreadsheet className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
+                                <span>Excel · Multi-onglets + Design</span>
+                              </button>
                             </div>
-                          </>
-                        )}
+                          )}
+                        </div>
 
                         {(isMissionStepNode || ctxNode.nodeType === 'document') && (
                           <div>

@@ -23,6 +23,11 @@ import {
   WorkflowThemeId,
 } from './workflowTheme';
 
+export interface ExcelSheetInput {
+  sheetName: string;
+  tables: ParsedBaseTable[];
+}
+
 export interface ExportMissionStepExcelOptions {
   node: WorkflowTreeNode;
   tables: ParsedBaseTable[];
@@ -30,11 +35,16 @@ export interface ExportMissionStepExcelOptions {
   themeId?: WorkflowThemeId;
   designMode?: 'auto' | 'with-design' | 'without-design';
   designPreset?: DesignModelingPresetId;
+  /** Fournit explicitement plusieurs onglets (sinon regroupement automatique par table.sheetName) */
+  sheets?: ExcelSheetInput[];
+  /** Préfixe de nom de fichier optionnel */
+  fileBaseName?: string;
 }
 
 export interface ExportMissionStepExcelResult {
   filename: string;
   tableCount: number;
+  sheetCount: number;
   byteLength: number;
 }
 
@@ -57,56 +67,72 @@ function sanitizeWorksheetName(raw: string): string {
   return (cleaned || 'Etape Mission').slice(0, 31);
 }
 
-/**
- * Construit le classeur Excel (.xlsx) contenant uniquement les tables de l'étape,
- * séparées par une ligne vide et stylisées selon le thème workflow actif.
- * En mode [Modélisation design], crée les fusions multi-niveaux d'en-têtes,
- * les fusions verticales/horizontales du corps et les aplats de criticité (#FF0000/#FFFF00/#00B050).
- */
-export async function buildMissionStepExcelBuffer({
-  node,
-  tables,
-  themeId,
-  designMode = 'auto',
-  designPreset = 'auto',
-}: ExportMissionStepExcelOptions): Promise<{
-  buffer: Uint8Array;
-  tableCount: number;
-}> {
-  const theme = getWorkflowTheme(themeId ?? loadSavedWorkflowTheme());
-  const headBgArgb = toArgb(theme.tableHeadBg, 'FF8B0000');
-  const headTextArgb = toArgb(theme.tableHeadText, 'FFFFFFFF');
-  const headDividerArgb = toArgb(theme.tableHeadDivider, 'FF5C0A0A');
+function uniqueWorksheetName(raw: string, usedLowerNames: Set<string>): string {
+  const base = sanitizeWorksheetName(raw);
+  if (!usedLowerNames.has(base.toLowerCase())) {
+    usedLowerNames.add(base.toLowerCase());
+    return base;
+  }
+  let counter = 2;
+  while (counter < 200) {
+    const suffix = ` (${counter})`;
+    const candidate = `${base.slice(0, Math.max(1, 31 - suffix.length))}${suffix}`;
+    if (!usedLowerNames.has(candidate.toLowerCase())) {
+      usedLowerNames.add(candidate.toLowerCase());
+      return candidate;
+    }
+    counter += 1;
+  }
+  return base;
+}
 
-  const normalizedTables = resolveTablesForDesignMode(
-    normalizeWorkflowBaseTables(tables),
-    designMode,
-    designPreset
-  );
-  const maxCols = normalizedTables.reduce(
+function groupTablesIntoSheetInputs(
+  tables: ParsedBaseTable[],
+  fallbackSheetName: string
+): ExcelSheetInput[] {
+  const hasAnyNamedSheet = tables.some((t) => Boolean(t.sheetName?.trim()));
+  if (!hasAnyNamedSheet) {
+    return [{ sheetName: fallbackSheetName, tables }];
+  }
+
+  const order: string[] = [];
+  const bySheet = new Map<string, ParsedBaseTable[]>();
+  const defaultName = fallbackSheetName || 'Feuille 1';
+
+  tables.forEach((tbl) => {
+    const sName = tbl.sheetName?.trim() || defaultName;
+    if (!bySheet.has(sName)) {
+      bySheet.set(sName, []);
+      order.push(sName);
+    }
+    bySheet.get(sName)!.push(tbl);
+  });
+
+  return order.map((sheetName) => ({
+    sheetName,
+    tables: bySheet.get(sheetName) || [],
+  }));
+}
+
+function writeTablesToWorksheet(
+  worksheet: ExcelJS.Worksheet,
+  sheetTables: ParsedBaseTable[],
+  stylePalette: {
+    headBgArgb: string;
+    headTextArgb: string;
+    headDividerArgb: string;
+  }
+): void {
+  const { headBgArgb, headTextArgb, headDividerArgb } = stylePalette;
+  const maxCols = sheetTables.reduce(
     (max, tbl) => Math.max(max, tbl.headers.length),
     1
   );
 
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'E-audit Pro';
-  workbook.created = new Date();
-
-  const worksheet = workbook.addWorksheet(sanitizeWorksheetName(node.label), {
-    views: [{ showGridLines: true }],
-    pageSetup: {
-      paperSize: 9,
-      orientation: maxCols >= 5 ? 'landscape' : 'portrait',
-      fitToPage: true,
-      fitToWidth: 1,
-      fitToHeight: 0,
-    },
-  });
-
   const colWidths = Array.from({ length: maxCols }, () => 18);
   let currentRowIdx = 1;
 
-  normalizedTables.forEach((table, tIdx) => {
+  sheetTables.forEach((table, tIdx) => {
     const headers = table.headers.length > 0 ? table.headers : ['Information'];
     const useDesign = hasActiveDesignModeling(table);
     const isRubriqueDescTable =
@@ -124,7 +150,6 @@ export async function buildMissionStepExcelBuffer({
       const excelHeaderRow = worksheet.getRow(targetRowIdx);
       excelHeaderRow.height = isMultiLevelHeader ? 26 : 24;
 
-      // D'abord styliser l'ensemble des colonnes de l'en-tête pour assurer bordures & fond même dans les cellules fusionnées
       for (let c = 1; c <= headers.length; c++) {
         const bgCell = excelHeaderRow.getCell(c);
         bgCell.fill = {
@@ -293,7 +318,7 @@ export async function buildMissionStepExcelBuffer({
     currentRowIdx = bodyStartRow + bodyRows.length;
 
     // Espace explicite entre les tables (ligne vierge séparatrice)
-    if (tIdx < normalizedTables.length - 1) {
+    if (tIdx < sheetTables.length - 1) {
       const spacerRow = worksheet.getRow(currentRowIdx);
       spacerRow.height = 14;
       currentRowIdx += 1;
@@ -303,6 +328,85 @@ export async function buildMissionStepExcelBuffer({
   colWidths.forEach((width, idx) => {
     worksheet.getColumn(idx + 1).width = width;
   });
+}
+
+/**
+ * Construit le classeur Excel (.xlsx) contenant un ou plusieurs onglets (multi-onglets),
+ * chacun constitué de ses tables séparées par une ligne vide et stylisées selon le thème actif.
+ * En mode [Modélisation design], crée les fusions multi-niveaux d'en-têtes,
+ * les fusions verticales/horizontales du corps et les aplats de criticité (#FF0000/#FFFF00/#00B050).
+ */
+export async function buildMissionStepExcelBuffer({
+  node,
+  tables,
+  themeId,
+  designMode = 'auto',
+  designPreset = 'auto',
+  sheets,
+}: ExportMissionStepExcelOptions): Promise<{
+  buffer: Uint8Array;
+  tableCount: number;
+  sheetCount: number;
+}> {
+  const theme = getWorkflowTheme(themeId ?? loadSavedWorkflowTheme());
+  const stylePalette = {
+    headBgArgb: toArgb(theme.tableHeadBg, 'FF8B0000'),
+    headTextArgb: toArgb(theme.tableHeadText, 'FFFFFFFF'),
+    headDividerArgb: toArgb(theme.tableHeadDivider, 'FF5C0A0A'),
+  };
+
+  const resolvedSheets: ExcelSheetInput[] =
+    Array.isArray(sheets) && sheets.length > 0
+      ? sheets
+          .filter((s) => Array.isArray(s.tables) && s.tables.length > 0)
+          .map((s) => ({
+            sheetName: s.sheetName,
+            tables: resolveTablesForDesignMode(
+              normalizeWorkflowBaseTables(s.tables),
+              designMode,
+              designPreset
+            ),
+          }))
+      : groupTablesIntoSheetInputs(
+          resolveTablesForDesignMode(
+            normalizeWorkflowBaseTables(tables),
+            designMode,
+            designPreset
+          ),
+          node.label
+        );
+
+  const safeSheets =
+    resolvedSheets.length > 0
+      ? resolvedSheets
+      : [{ sheetName: node.label || 'Feuille 1', tables: [] }];
+
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'E-audit Workflow';
+  workbook.created = new Date();
+
+  const usedSheetNames = new Set<string>();
+  let totalTableCount = 0;
+
+  safeSheets.forEach((sheetGroup) => {
+    const maxCols = sheetGroup.tables.reduce(
+      (max, tbl) => Math.max(max, tbl.headers.length),
+      1
+    );
+    const wsName = uniqueWorksheetName(sheetGroup.sheetName, usedSheetNames);
+    const worksheet = workbook.addWorksheet(wsName, {
+      views: [{ showGridLines: true }],
+      pageSetup: {
+        paperSize: 9,
+        orientation: maxCols >= 5 ? 'landscape' : 'portrait',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+      },
+    });
+    writeTablesToWorksheet(worksheet, sheetGroup.tables, stylePalette);
+    totalTableCount += sheetGroup.tables.length;
+  });
 
   const rawBuffer = await workbook.xlsx.writeBuffer();
   const bytes =
@@ -310,7 +414,8 @@ export async function buildMissionStepExcelBuffer({
 
   return {
     buffer: bytes,
-    tableCount: normalizedTables.length,
+    tableCount: totalTableCount,
+    sheetCount: safeSheets.length,
   };
 }
 
@@ -322,18 +427,19 @@ export async function exportMissionStepToExcel(
     options.session.client,
     '2026'
   );
-  const { buffer, tableCount } = await buildMissionStepExcelBuffer(options);
+  const { buffer, tableCount, sheetCount } = await buildMissionStepExcelBuffer(options);
 
   const datePart = new Date().toISOString().slice(0, 10);
-  const labelPart = sanitizeFilenameSegment(options.node.label);
+  const labelPart = sanitizeFilenameSegment(options.fileBaseName || options.node.label);
   const refPart = sanitizeFilenameSegment(formatPayload.reference);
+  const sheetSuffix = sheetCount > 1 ? `_${sheetCount}onglets` : '';
   const designSuffix =
     options.designMode === 'with-design'
       ? '_Design'
       : options.designMode === 'without-design'
       ? '_Standard'
       : '';
-  const filename = `${labelPart}${designSuffix}_${refPart}_${datePart}.xlsx`;
+  const filename = `${labelPart}${sheetSuffix}${designSuffix}_${refPart}_${datePart}.xlsx`;
 
   const arrayBuffer = buffer.buffer.slice(
     buffer.byteOffset,
@@ -347,6 +453,85 @@ export async function exportMissionStepToExcel(
   return {
     filename,
     tableCount,
+    sheetCount,
+    byteLength: buffer.byteLength,
+  };
+}
+
+/**
+ * Exporte plusieurs étapes / documents d'audit sélectionnés (ou d'un dossier)
+ * dans un unique classeur Excel multi-onglets (.xlsx), avec les tables fusionnées ou standard.
+ */
+export async function exportMultiNodesToMultiSheetExcel(options: {
+  title: string;
+  entries: Array<{ node: WorkflowTreeNode; tables: ParsedBaseTable[] }>;
+  session: Pick<ClientSessionConfig, 'client' | 'userSignature'>;
+  themeId?: WorkflowThemeId;
+  designMode?: 'auto' | 'with-design' | 'without-design';
+  designPreset?: DesignModelingPresetId;
+}): Promise<ExportMissionStepExcelResult> {
+  const {
+    title,
+    entries,
+    session,
+    themeId,
+    designMode = 'auto',
+    designPreset = 'auto',
+  } = options;
+
+  const sheets: ExcelSheetInput[] = [];
+  entries.forEach(({ node, tables }) => {
+    const grouped = groupTablesIntoSheetInputs(tables, node.label);
+    if (grouped.length === 1 && !tables.some((t) => Boolean(t.sheetName?.trim()))) {
+      sheets.push({ sheetName: node.label, tables: grouped[0].tables });
+    } else {
+      grouped.forEach((g) => {
+        sheets.push({
+          sheetName: entries.length === 1 ? g.sheetName : `${node.label.slice(0, 14)} · ${g.sheetName}`,
+          tables: g.tables,
+        });
+      });
+    }
+  });
+
+  const anchorNode = entries[0]?.node ?? {
+    id: 'multi-sheet-export',
+    label: title,
+    nodeType: 'dossier' as const,
+  };
+  const { buffer, tableCount, sheetCount } = await buildMissionStepExcelBuffer({
+    node: anchorNode,
+    tables: [],
+    sheets,
+    session,
+    themeId,
+    designMode,
+    designPreset,
+  });
+
+  const datePart = new Date().toISOString().slice(0, 10);
+  const labelPart = sanitizeFilenameSegment(title || 'Export_Multi_Onglets');
+  const designSuffix =
+    designMode === 'with-design'
+      ? '_Design'
+      : designMode === 'without-design'
+      ? '_Standard'
+      : '';
+  const filename = `${labelPart}_MultiOnglets_${sheetCount}onglets${designSuffix}_${datePart}.xlsx`;
+
+  const arrayBuffer = buffer.buffer.slice(
+    buffer.byteOffset,
+    buffer.byteOffset + buffer.byteLength
+  ) as ArrayBuffer;
+  const blob = new Blob([arrayBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  downloadBlob(blob, filename);
+
+  return {
+    filename,
+    tableCount,
+    sheetCount,
     byteLength: buffer.byteLength,
   };
 }

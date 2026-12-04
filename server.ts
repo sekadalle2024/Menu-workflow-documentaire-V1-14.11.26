@@ -438,6 +438,7 @@ async function startServer() {
 
       res.json({
         tables: parsed.tables,
+        sheets: parsed.sheets,
         parserEngine: parsed.parserEngine,
         detectedFormat: parsed.detectedFormat,
         warnings: parsed.warnings,

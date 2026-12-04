@@ -39,6 +39,10 @@ export interface ParsedBaseTable {
   designMode?: TableDesignMode;
   /** Noms des modélisations design appliquées */
   appliedDesigns?: string[];
+  /** Nom de l'onglet Excel d'origine (ou onglet de travail multi-onglets) */
+  sheetName?: string;
+  /** Index 0-based de l'onglet Excel */
+  sheetIndex?: number;
 }
 
 export interface MissionStepFormatPayload {
@@ -116,7 +120,20 @@ function buildStepMetaRubriqueTable(
  */
 export function normalizeWorkflowBaseTables(tables: ParsedBaseTable[]): ParsedBaseTable[] {
   if (!Array.isArray(tables)) return [];
+  const sheetTableCounts = new Map<string, number>();
+
   return tables.map((tbl, idx) => {
+    const sheetKey = tbl.sheetName ? `sheet:${tbl.sheetName}` : '__single__';
+    const sheetIdxInTab = sheetTableCounts.get(sheetKey) ?? 0;
+    sheetTableCounts.set(sheetKey, sheetIdxInTab + 1);
+    const isFirstInSheet = sheetIdxInTab === 0;
+
+    const withSheetMeta = (next: ParsedBaseTable): ParsedBaseTable => ({
+      ...next,
+      ...(tbl.sheetName !== undefined ? { sheetName: tbl.sheetName } : {}),
+      ...(tbl.sheetIndex !== undefined ? { sheetIndex: tbl.sheetIndex } : {}),
+    });
+
     const headers = Array.isArray(tbl.headers) ? tbl.headers : [];
     const rows = Array.isArray(tbl.rows) ? tbl.rows : [];
     const hasMultiLevelHeaders =
@@ -148,11 +165,11 @@ export function normalizeWorkflowBaseTables(tables: ParsedBaseTable[]): ParsedBa
     if (isExplicitLaterTable && alreadyRubrique && rows.length >= 2) {
       const colNames = rows.map((r) => String(r[0] ?? '').trim());
       if (colNames.some((c) => c.toLowerCase() === 'no' || c.toLowerCase() === 'n°' || c.toLowerCase().includes('champ'))) {
-        return {
+        return withSheetMeta({
           ...tbl,
           headers: colNames,
           rows: [rows.map((r) => String(r[1] ?? ''))],
-        };
+        });
       }
     }
 
@@ -161,7 +178,7 @@ export function normalizeWorkflowBaseTables(tables: ParsedBaseTable[]): ParsedBa
     }
 
     // Harmoniser table 1 déjà au format Rubrique | Description si anciens libellés abrégés
-    if (alreadyRubrique && (isExplicitTable0Or1 || idx === 0)) {
+    if (alreadyRubrique && (isExplicitTable0Or1 || isFirstInSheet || idx === 0)) {
       const lowerKeys = rows.map((r) => String(r[0] ?? '').trim().toLowerCase());
       const hasAbbrevType1 =
         lowerKeys.includes('etape') &&
@@ -171,17 +188,19 @@ export function normalizeWorkflowBaseTables(tables: ParsedBaseTable[]): ParsedBa
         rows.forEach((r) => {
           valByKey.set(String(r[0] ?? '').trim().toLowerCase(), String(r[1] ?? ''));
         });
-        return buildStepMetaRubriqueTable(tbl.id, tbl.title, {
-          etape: valByKey.get('etape de mission') ?? valByKey.get('etape') ?? '',
-          norme: valByKey.get('norme') ?? valByKey.get('normes') ?? '',
-          methode: valByKey.get('méthode') ?? valByKey.get('methode') ?? '',
-          reference: valByKey.get('reference') ?? '',
-        });
+        return withSheetMeta(
+          buildStepMetaRubriqueTable(tbl.id, tbl.title, {
+            etape: valByKey.get('etape de mission') ?? valByKey.get('etape') ?? '',
+            norme: valByKey.get('norme') ?? valByKey.get('normes') ?? '',
+            methode: valByKey.get('méthode') ?? valByKey.get('methode') ?? '',
+            reference: valByKey.get('reference') ?? '',
+          })
+        );
       }
       return tbl;
     }
 
-    const isMetaTableCandidate = isExplicitTable0Or1 || idx === 0;
+    const isMetaTableCandidate = isExplicitTable0Or1 || isFirstInSheet || idx === 0;
     if (isMetaTableCandidate && headers.length >= 2) {
       const lowerHeaders = headers.map((h) => h.trim().toLowerCase());
       const hasLegacyType1 =
@@ -211,25 +230,27 @@ export function normalizeWorkflowBaseTables(tables: ParsedBaseTable[]): ParsedBa
         headers.forEach((h, i) => {
           valByHeader.set(h.trim().toLowerCase(), pickColValue(i));
         });
-        return buildStepMetaRubriqueTable(tbl.id, tbl.title, {
-          etape:
-            valByHeader.get('etape de mission') ??
-            valByHeader.get('etape') ??
-            '',
-          norme:
-            valByHeader.get('norme') ?? valByHeader.get('normes') ?? '',
-          methode:
-            valByHeader.get('méthode') ?? valByHeader.get('methode') ?? '',
-          reference: valByHeader.get('reference') ?? '',
-        });
+        return withSheetMeta(
+          buildStepMetaRubriqueTable(tbl.id, tbl.title, {
+            etape:
+              valByHeader.get('etape de mission') ??
+              valByHeader.get('etape') ??
+              '',
+            norme:
+              valByHeader.get('norme') ?? valByHeader.get('normes') ?? '',
+            methode:
+              valByHeader.get('méthode') ?? valByHeader.get('methode') ?? '',
+            reference: valByHeader.get('reference') ?? '',
+          })
+        );
       }
 
-      if (hasLegacyType2Signature || hasLegacyType2Step || rows.length === 1) {
-        return {
+      if (hasLegacyType2Signature || hasLegacyType2Step || (!tbl.sheetName && rows.length === 1)) {
+        return withSheetMeta({
           ...tbl,
           headers: ['Rubrique', 'Description'],
           rows: headers.map((h, i) => [h, pickColValue(i)]),
-        };
+        });
       }
     }
 

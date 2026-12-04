@@ -24,5 +24,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist", "Doc import"]
+  "exclude": ["dist", "Doc import", "Doc Migration - Composant mutli onglet excel", "Doc Migration - Composant template doc word"]
 }

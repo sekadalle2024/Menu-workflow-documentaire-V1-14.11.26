@@ -187,6 +187,9 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     useState<N8nDesignModelingMode>(initialN8nDesignMode ?? 'auto');
   const [n8nPanelNonce, setN8nPanelNonce] = useState<number>(n8nDesignNonce);
   const [n8nFocusBlockIndex, setN8nFocusBlockIndex] = useState<number | null>(null);
+  const [activeSheetName, setActiveSheetName] = useState<string>('');
+  const [renamingSheetName, setRenamingSheetName] = useState<string | null>(null);
+  const [sheetRenameDraft, setSheetRenameDraft] = useState<string>('');
 
   const prevNodeIdRef = useRef<string | null>(null);
   const editingCellRef = useRef(editingCell);
@@ -289,6 +292,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
       setShowStepMenuRecherche(false);
       setStepSearchQuery('');
       setOpenHeaderSubmenu(null);
+      setActiveSheetName('');
+      setRenamingSheetName(null);
     }
 
     if (externalTables) {
@@ -786,19 +791,27 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
       setSelectedCell(null);
       setTables(result.tables);
       setSqliteRow(result.messageRow);
+      setViewMode('tables');
+      const firstSheet =
+        result.sheets?.[0] || result.tables[0]?.sheetName?.trim() || '';
+      if (firstSheet) {
+        setActiveSheetName(firstSheet);
+      }
       const modeTag =
         importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
+      const sheetCount = result.sheets?.length ?? 0;
+      const sheetTag = sheetCount > 1 ? ` · ${sheetCount} onglets` : '';
       setLastSyncNote(
-        `Importé (Excel${modeTag}) : ${file.name} (${result.tables.length} tables · SQLite)`
+        `Importé (Excel${sheetTag}${modeTag}) : ${file.name} (${result.tables.length} tables · SQLite)`
       );
       if (onExternalTablesChange) {
         onExternalTablesChange(
           result.tables,
-          `Import Excel (${file.name} · ${result.tables.length} tables${modeTag})`
+          `Import Excel (${file.name} · ${result.tables.length} tables${sheetTag}${modeTag})`
         );
       }
       onSqliteSynced?.(
-        `Étape « ${node.label} » importée depuis Excel « ${file.name} » (${result.tables.length} table(s)${modeTag}) et enregistrée dans SQLite`,
+        `Étape « ${node.label} » importée depuis Excel « ${file.name} » (${result.tables.length} table(s)${sheetTag}${modeTag}) et enregistrée dans SQLite`,
         node,
         result.tables
       );
@@ -934,7 +947,11 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         designMode,
         designPreset,
       });
-      setLastSyncNote(`Exporté : ${result.filename}`);
+      setLastSyncNote(
+        `Exporté : ${result.filename}${
+          result.sheetCount > 1 ? ` (${result.sheetCount} onglets)` : ''
+        }`
+      );
     } catch (err) {
       setImportError(
         err instanceof Error
@@ -944,6 +961,181 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     } finally {
       setExportingExcel(false);
     }
+  };
+
+  const hasNamedSheets = useMemo(
+    () => tables.some((t) => Boolean(t.sheetName?.trim())),
+    [tables]
+  );
+
+  const sheetTabs = useMemo(() => {
+    if (!hasNamedSheets) {
+      return [
+        {
+          name: node.label || 'Feuille 1',
+          indices: tables.map((_, i) => i),
+        },
+      ];
+    }
+    const order: string[] = [];
+    const bySheet = new Map<string, number[]>();
+    const fallbackName = 'Feuille 1';
+    tables.forEach((tbl, idx) => {
+      const name = tbl.sheetName?.trim() || fallbackName;
+      if (!bySheet.has(name)) {
+        bySheet.set(name, []);
+        order.push(name);
+      }
+      bySheet.get(name)!.push(idx);
+    });
+    return order.map((name) => ({
+      name,
+      indices: bySheet.get(name) || [],
+    }));
+  }, [tables, hasNamedSheets, node.label]);
+
+  const resolvedActiveSheetName = useMemo(() => {
+    if (sheetTabs.some((tab) => tab.name === activeSheetName)) {
+      return activeSheetName;
+    }
+    return sheetTabs[0]?.name ?? '';
+  }, [sheetTabs, activeSheetName]);
+
+  const visibleTableEntries = useMemo(() => {
+    if (!hasNamedSheets || sheetTabs.length === 0) {
+      return tables.map((table, tIdx) => ({ table, tIdx }));
+    }
+    const activeTab =
+      sheetTabs.find((tab) => tab.name === resolvedActiveSheetName) ||
+      sheetTabs[0];
+    if (!activeTab) return tables.map((table, tIdx) => ({ table, tIdx }));
+    return activeTab.indices
+      .map((tIdx) => ({ table: tables[tIdx], tIdx }))
+      .filter((entry) => Boolean(entry.table));
+  }, [hasNamedSheets, sheetTabs, resolvedActiveSheetName, tables]);
+
+  const searchMatchCountByTab = useMemo(() => {
+    const q = stepSearchQuery.trim().toLowerCase();
+    const map = new Map<string, number>();
+    if (!q) return map;
+    sheetTabs.forEach((tab) => {
+      let hits = 0;
+      tab.indices.forEach((tIdx) => {
+        const tbl = tables[tIdx];
+        if (!tbl) return;
+        if (
+          tbl.title.toLowerCase().includes(q) ||
+          tbl.headers.some((h) => h.toLowerCase().includes(q))
+        ) {
+          hits++;
+        }
+        tbl.rows.forEach((r) => {
+          if (r.some((c) => (c ?? '').toLowerCase().includes(q))) hits++;
+        });
+      });
+      map.set(tab.name, hits);
+    });
+    return map;
+  }, [stepSearchQuery, sheetTabs, tables]);
+
+  const handleAddExcelSheetTab = () => {
+    if (isLocked) return;
+    const baseTables = hasNamedSheets
+      ? tables
+      : tables.map((tbl) => ({
+          ...tbl,
+          sheetName: 'Onglet 1',
+          sheetIndex: 0,
+        }));
+    const existingNames = new Set(
+      baseTables.map((t) => (t.sheetName || '').trim().toLowerCase())
+    );
+    let idx = hasNamedSheets ? sheetTabs.length + 1 : 2;
+    let candidate = `Onglet ${idx}`;
+    while (existingNames.has(candidate.toLowerCase())) {
+      idx += 1;
+      candidate = `Onglet ${idx}`;
+    }
+    const newSheetIndex = hasNamedSheets ? sheetTabs.length : 1;
+    const nowId = Date.now().toString(36);
+    const metaTable: ParsedBaseTable = {
+      id: `sheet-${nowId}-meta`,
+      title: 'table 1 · Identification',
+      sheetName: candidate,
+      sheetIndex: newSheetIndex,
+      headers: ['Rubrique', 'Description'],
+      rows: [
+        ['Etape de mission', candidate],
+        ['Client / Exercice', session.client],
+        ['Reference', formatPayload.reference],
+      ],
+    };
+    const dataTable: ParsedBaseTable = {
+      id: `sheet-${nowId}-data`,
+      title: 'table 2 · Données',
+      sheetName: candidate,
+      sheetIndex: newSheetIndex,
+      headers: ['no', 'Rubrique', 'Description', 'Observation'],
+      rows: [['1', 'Élément principal', 'À compléter', '—']],
+    };
+    const nextTables = [...baseTables, metaTable, dataTable];
+    setActiveSheetName(candidate);
+    setViewMode('tables');
+    persistTables(nextTables, `Onglet Excel « ${candidate} » ajouté`);
+  };
+
+  const handleAddTableToActiveSheet = () => {
+    if (isLocked) return;
+    const currentTabIndex = Math.max(
+      0,
+      sheetTabs.findIndex((t) => t.name === resolvedActiveSheetName)
+    );
+    const nextNum = visibleTableEntries.length + 1;
+    const newTable: ParsedBaseTable = {
+      id: `tbl-custom-${Date.now().toString(36)}`,
+      title: `table ${nextNum}`,
+      ...(hasNamedSheets
+        ? { sheetName: resolvedActiveSheetName, sheetIndex: currentTabIndex }
+        : {}),
+      headers: ['no', 'Rubrique', 'Description', 'Statut'],
+      rows: [['1', '—', '—', 'Actif']],
+    };
+    persistTables(
+      [...tables, newTable],
+      `Nouvelle table ajoutée (${resolvedActiveSheetName || node.label})`
+    );
+  };
+
+  const handleCommitRenameSheetTab = (oldName: string) => {
+    const trimmed = sheetRenameDraft.trim();
+    setRenamingSheetName(null);
+    if (!trimmed || trimmed === oldName || isLocked) return;
+    if (sheetTabs.some((t) => t.name.toLowerCase() === trimmed.toLowerCase() && t.name !== oldName)) {
+      return;
+    }
+    const nextTables = tables.map((tbl) => {
+      const sName = tbl.sheetName?.trim() || (hasNamedSheets ? 'Feuille 1' : oldName);
+      if (sName === oldName) {
+        return { ...tbl, sheetName: trimmed };
+      }
+      return tbl;
+    });
+    setActiveSheetName(trimmed);
+    persistTables(nextTables, `Onglet renommé en « ${trimmed} »`);
+  };
+
+  const handleDeleteSheetTab = (targetName: string) => {
+    if (isLocked || sheetTabs.length <= 1) return;
+    const nextTables = tables.filter(
+      (tbl) => (tbl.sheetName?.trim() || 'Feuille 1') !== targetName
+    );
+    if (nextTables.length === 0) return;
+    const remainingFirst =
+      nextTables.find((t) => t.sheetName?.trim())?.sheetName?.trim() || '';
+    if (resolvedActiveSheetName === targetName) {
+      setActiveSheetName(remainingFirst);
+    }
+    persistTables(nextTables, `Onglet « ${targetName} » supprimé`);
   };
 
   const activeTheme = useMemo(
@@ -1035,6 +1227,14 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                 }`}
               >
                 <span className="truncate font-medium">{formatPayload.phase}</span>
+                {hasNamedSheets && sheetTabs.length > 1 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums whitespace-nowrap">
+                      {sheetTabs.length} onglet(s)
+                    </span>
+                  </>
+                )}
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums whitespace-nowrap">
                   {tables.length} table(s)
@@ -1265,6 +1465,15 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                         <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
                         <span>Excel (.xlsx / .xls)</span>
                       </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => triggerExcelImportPicker('without-design')}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                        <span>Excel · Multi-onglets (.xlsx / .xls)</span>
+                      </button>
 
                       <div className="my-1 border-t border-slate-800" />
                       <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
@@ -1298,6 +1507,15 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
                         <span>Excel + Design (.xlsx / .xls)</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => triggerExcelImportPicker('with-design', selectedDesignPreset)}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-teal-300" aria-hidden="true" />
+                        <span>Excel · Multi-onglets + Design (.xlsx)</span>
                       </button>
                     </div>
                   )}
@@ -1366,6 +1584,15 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
                       <span>Excel (.xlsx)</span>
                     </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleExportStepToExcel('without-design')}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                      <span>Excel · Multi-onglets (.xlsx)</span>
+                    </button>
 
                     <div className="my-1 border-t border-slate-800" />
                     <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
@@ -1399,6 +1626,15 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                     >
                       <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
                       <span>Excel + Design (.xlsx)</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleExportStepToExcel('with-design', selectedDesignPreset)}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-teal-300" aria-hidden="true" />
+                      <span>Excel · Multi-onglets + Design (.xlsx)</span>
                     </button>
                   </div>
                 )}
@@ -1582,18 +1818,32 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
               )}
 
               {!isLocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleResetStepToDefault();
-                    setShowStepMenuRecherche(false);
-                  }}
-                  title="Restaurer le modèle initial de l'étape"
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  <span>Réinitialiser</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAddExcelSheetTab();
+                      setShowStepMenuRecherche(false);
+                    }}
+                    title="Ajouter un onglet Excel multi-tables"
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
+                  >
+                    <Plus className="h-3 w-3 text-emerald-700" aria-hidden="true" />
+                    <span>Onglet Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleResetStepToDefault();
+                      setShowStepMenuRecherche(false);
+                    }}
+                    title="Restaurer le modèle initial de l'étape"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    <span>Réinitialiser</span>
+                  </button>
+                </>
               )}
 
               {viewMode === 'document' && !isLocked && (
@@ -1647,6 +1897,128 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
             >
               Fermer
             </button>
+          </div>
+        )}
+
+        {/* Barre d'onglets Excel multi-onglets (1 tab par feuille Excel, chacune avec ses tables) */}
+        {viewMode === 'tables' && (hasNamedSheets || sheetTabs.length > 1) && (
+          <div
+            role="tablist"
+            aria-label="Onglets du classeur Excel"
+            className="flex shrink-0 items-end gap-1 overflow-x-auto border-b border-slate-300 bg-slate-100 px-3 pt-1.5 text-[11px]"
+          >
+            {sheetTabs.map((tab) => {
+              const isActive = tab.name === resolvedActiveSheetName;
+              const isRenaming = renamingSheetName === tab.name;
+              const searchHits = searchMatchCountByTab.get(tab.name) ?? 0;
+
+              return (
+                <div
+                  key={tab.name}
+                  className={`group inline-flex shrink-0 items-center gap-1.5 rounded-t-md border px-2.5 py-1.5 transition-colors ${
+                    isActive
+                      ? 'relative -mb-px border-slate-300 border-t-2 border-b-[#F5F6F8] border-t-emerald-600 bg-[#F5F6F8] font-semibold text-slate-900 shadow-xs'
+                      : 'border-transparent bg-slate-200/75 text-slate-600 hover:bg-white/80 hover:text-slate-900'
+                  }`}
+                >
+                  <FileSpreadsheet
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      isActive ? 'text-emerald-600' : 'text-slate-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {isRenaming && !isLocked ? (
+                    <input
+                      type="text"
+                      autoFocus
+                      value={sheetRenameDraft}
+                      onChange={(e) => setSheetRenameDraft(e.target.value)}
+                      onBlur={() => handleCommitRenameSheetTab(tab.name)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleCommitRenameSheetTab(tab.name);
+                        } else if (e.key === 'Escape') {
+                          setRenamingSheetName(null);
+                        }
+                      }}
+                      className="w-32 rounded border border-emerald-500 bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-900 focus:outline-none"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setActiveSheetName(tab.name)}
+                      onDoubleClick={() => {
+                        if (isLocked) return;
+                        setRenamingSheetName(tab.name);
+                        setSheetRenameDraft(tab.name);
+                      }}
+                      title={
+                        isLocked
+                          ? tab.name
+                          : `${tab.name} (${tab.indices.length} table(s)) · Double-clic pour renommer`
+                      }
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <span>{tab.name}</span>
+                      <span
+                        className={`rounded px-1 py-0.5 font-mono text-[9.5px] tabular-nums ${
+                          isActive
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-300/60 text-slate-700'
+                        }`}
+                      >
+                        {tab.indices.length}
+                      </span>
+                      {searchHits > 0 && !isActive && (
+                        <span className="rounded bg-amber-200 px-1 py-0.5 font-mono text-[9px] font-bold text-amber-900">
+                          {searchHits}
+                        </span>
+                      )}
+                    </button>
+                  )}
+                  {!isLocked && sheetTabs.length > 1 && !isRenaming && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteSheetTab(tab.name);
+                      }}
+                      title={`Supprimer l'onglet ${tab.name}`}
+                      aria-label={`Supprimer l'onglet ${tab.name}`}
+                      className="ml-0.5 rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-red-100 hover:text-red-700 group-hover:opacity-100 cursor-pointer"
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            {!isLocked && (
+              <div className="ml-1 flex shrink-0 items-center gap-1 pb-1">
+                <button
+                  type="button"
+                  onClick={handleAddExcelSheetTab}
+                  title="Ajouter un nouvel onglet Excel"
+                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[10.5px] font-medium text-emerald-700 hover:border-emerald-400 hover:bg-emerald-50 whitespace-nowrap cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" aria-hidden="true" />
+                  <span>Onglet</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddTableToActiveSheet}
+                  title={`Ajouter une table dans l'onglet « ${resolvedActiveSheetName} »`}
+                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[10.5px] font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" aria-hidden="true" />
+                  <span>Table</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -2116,7 +2488,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
             </div>
           ) : (
             <div className="space-y-5">
-            {tables.map((table, tIdx) => {
+            {visibleTableEntries.map(({ table, tIdx }) => {
               const isRubriqueDescTable =
                 table.headers.length === 2 &&
                 table.headers[0].trim().toLowerCase() === 'rubrique' &&
@@ -2731,6 +3103,15 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                         <span>Excel (.xlsx / .xls)</span>
                       </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => triggerExcelImportPicker('without-design')}
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <span>Excel · Multi-onglets (.xlsx / .xls)</span>
+                      </button>
                       <div className="my-0.5 border-t border-slate-800" />
                       <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
                         Avec [Modélisation design]
@@ -2767,6 +3148,17 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
                         <span>Excel + Design (.xlsx)</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          triggerExcelImportPicker('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
+                        <span>Excel · Multi-onglets + Design</span>
                       </button>
                     </div>
                   )}
@@ -2829,6 +3221,15 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                         <span>Excel (.xlsx)</span>
                       </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void handleExportStepToExcel('without-design')}
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <span>Excel · Multi-onglets (.xlsx)</span>
+                      </button>
                       <div className="my-0.5 border-t border-slate-800" />
                       <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
                         Avec [Modélisation design]
@@ -2865,6 +3266,17 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
                         <span>Excel + Design (.xlsx)</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          void handleExportStepToExcel('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
+                        <span>Excel · Multi-onglets + Design</span>
                       </button>
                     </div>
                   )}
@@ -2941,6 +3353,15 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                         <span>Excel (.xlsx)</span>
                       </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void handleExportStepToExcel('without-design')}
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <span>Excel · Multi-onglets (.xlsx)</span>
+                      </button>
                       <div className="my-0.5 border-t border-slate-800" />
                       <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
                         Avec [Modélisation design]
@@ -2977,6 +3398,17 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
                         <span>Excel + Design (.xlsx)</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() =>
+                          void handleExportStepToExcel('with-design', selectedDesignPreset)
+                        }
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
+                        <span>Excel · Multi-onglets + Design</span>
                       </button>
                     </div>
                   )}

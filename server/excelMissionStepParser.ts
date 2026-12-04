@@ -10,6 +10,9 @@ import type {
 import { resolveTablesForDesignMode } from '../src/utils/tableDesignModeling';
 import { normalizeHexColor } from './tableSpanExtractor';
 
+const MAX_TABLES_PER_SHEET = 15;
+const MAX_TOTAL_EXCEL_TABLES = 60;
+
 export interface ExcelParseOptions {
   designMode?: 'auto' | 'with-design' | 'without-design';
   designPreset?: DesignModelingPresetId;
@@ -17,6 +20,7 @@ export interface ExcelParseOptions {
 
 export interface ExcelParseResult {
   tables: ParsedBaseTable[];
+  sheets: string[];
   parserEngine: string;
   detectedFormat: 'xlsx' | 'xls' | 'ods' | 'csv';
   warnings: string[];
@@ -77,6 +81,7 @@ function extractArgbColor(colorObj?: Partial<ExcelJS.Color> | null): string | un
   if (!colorObj || !colorObj.argb) return undefined;
   const raw = String(colorObj.argb).trim().toUpperCase();
   if (/^[0-9A-F]{8}$/.test(raw)) {
+    if (raw.startsWith('00')) return undefined;
     // Strip alpha AA -> #RRGGBB
     return `#${raw.slice(2)}`;
   }
@@ -99,13 +104,105 @@ function isDarkHeaderBg(hex?: string): boolean {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.65;
 }
 
+/**
+ * Détecte si un bloc correspond à une table d'identification 2 colonnes (même si les colonnes sont fusionnées
+ * horizontalement, ex: A1:B1 = "Client / Exercice" et C1:M1 = "Africa Financial Bank...").
+ */
+function tryExtractMergedKeyValueMetaTable(
+  startR1: number,
+  endR1: number,
+  effectiveCols: number,
+  getCell: (r1: number, c1: number) => ExcelCellInfo,
+  merges: MergedRangeRect[],
+  tableId: string,
+  resolvedTitle: string,
+  sheetTableIdx: number
+): ParsedBaseTable | null {
+  const rowPairs: Array<[string, string]> = [];
+  let matchesKvCount = 0;
+
+  for (let r1 = startR1; r1 <= endR1; r1++) {
+    // Collecter les cellules logiques non couvertes par une fusion horizontale précédente sur cette ligne
+    const logicalVals: string[] = [];
+    let c1 = 1;
+    while (c1 <= effectiveCols) {
+      const m = merges.find(
+        (mr) => r1 >= mr.r1 && r1 <= mr.r2 && c1 >= mr.c1 && c1 <= mr.c2
+      );
+      const anchorR = m ? m.r1 : r1;
+      const anchorC = m ? m.c1 : c1;
+      const txt = getCell(anchorR, anchorC).text;
+      if (txt.length > 0) {
+        logicalVals.push(txt);
+      }
+      c1 = m ? m.c2 + 1 : c1 + 1;
+    }
+
+    if (logicalVals.length === 0) continue;
+    if (logicalVals.length > 2) return null;
+    const k = logicalVals[0] ?? '';
+    const v = logicalVals[1] ?? '';
+    const kLow = k.toLowerCase();
+    if (
+      kLow.includes('client') ||
+      kLow.includes('exercice') ||
+      kLow.includes('etape') ||
+      kLow.includes('étape') ||
+      kLow.includes('processus') ||
+      kLow.includes('norme') ||
+      kLow.includes('méthode') ||
+      kLow.includes('methode') ||
+      kLow.includes('reference') ||
+      kLow.includes('référence') ||
+      kLow.includes('preparer') ||
+      kLow.includes('préparer') ||
+      kLow.includes('reviewer') ||
+      kLow.includes('objectif') ||
+      kLow.includes('cycle') ||
+      kLow.includes('rubrique')
+    ) {
+      matchesKvCount++;
+    }
+    rowPairs.push([k, v]);
+  }
+
+  if (rowPairs.length < 2) return null;
+  if (sheetTableIdx > 0 && matchesKvCount < 2) return null;
+  if (matchesKvCount === 0 && effectiveCols > 2) return null;
+
+  const firstKeyLow = (rowPairs[0]?.[0] ?? '').toLowerCase();
+  const firstValLow = (rowPairs[0]?.[1] ?? '').toLowerCase();
+  const hasExplicitRubriqueHeader =
+    (firstKeyLow === 'rubrique' ||
+      firstKeyLow === 'champ' ||
+      firstKeyLow === 'élément' ||
+      firstKeyLow === 'element') &&
+    (firstValLow === 'description' ||
+      firstValLow === 'valeur' ||
+      firstValLow === 'détail' ||
+      firstValLow === 'detail');
+
+  const finalRows = hasExplicitRubriqueHeader ? rowPairs.slice(1) : rowPairs;
+  if (finalRows.length === 0) return null;
+
+  return {
+    id: tableId,
+    title: resolvedTitle,
+    headers: ['Rubrique', 'Description'],
+    rows: finalRows,
+  };
+}
+
 function finalizeExcelBlockWithMerges(
   blockStartRow1: number,
   blockEndRow1: number,
   maxColCount: number,
   getCell: (r1: number, c1: number) => ExcelCellInfo,
   merges: MergedRangeRect[],
-  tableIndex: number,
+  globalTableIndex: number,
+  sheetTableIdx: number,
+  sheetName: string,
+  sheetIndex: number,
   explicitTitle?: string
 ): ParsedBaseTable | null {
   // Retirer les colonnes de droite entièrement vides
@@ -121,15 +218,41 @@ function finalizeExcelBlockWithMerges(
   if (effectiveCols === 0) return null;
 
   let startR1 = blockStartRow1;
-  let resolvedTitle = explicitTitle?.trim() || `table ${tableIndex + 1}`;
+  let resolvedTitle = explicitTitle?.trim() || `table ${sheetTableIdx + 1}`;
+
+  // Vérifier d'abord si le bloc entier est une fiche d'identification 2 colonnes (éventuellement fusionnée sur A:B + C:N)
+  const id = `excel-import-s${sheetIndex + 1}-t${sheetTableIdx + 1}-${globalTableIndex + 1}-${Date.now().toString(36)}`;
+  const metaCandidate = tryExtractMergedKeyValueMetaTable(
+    startR1,
+    blockEndRow1,
+    effectiveCols,
+    getCell,
+    merges,
+    id,
+    resolvedTitle,
+    sheetTableIdx
+  );
+  if (metaCandidate) {
+    return {
+      ...metaCandidate,
+      sheetName,
+      sheetIndex,
+    };
+  }
 
   // Si la première ligne du bloc ne contient qu'un texte titre au-dessus d'un tableau >= 2 colonnes
   if (blockEndRow1 - startR1 + 1 >= 2 && effectiveCols >= 2) {
-    const r0Cells: string[] = [];
-    for (let c1 = 1; c1 <= effectiveCols; c1++) {
-      const t = getCell(startR1, c1).text;
-      if (t.length > 0) r0Cells.push(t);
+    const logicalR0: string[] = [];
+    let c1 = 1;
+    while (c1 <= effectiveCols) {
+      const m = merges.find(
+        (mr) => startR1 >= mr.r1 && startR1 <= mr.r2 && c1 >= mr.c1 && c1 <= mr.c2
+      );
+      const t = getCell(m ? m.r1 : startR1, m ? m.c1 : c1).text;
+      if (t.length > 0) logicalR0.push(t);
+      c1 = m ? m.c2 + 1 : c1 + 1;
     }
+
     const r1NonEmpty = Array.from({ length: effectiveCols }, (_, idx) =>
       getCell(startR1 + 1, idx + 1).text
     ).filter((t) => t.length > 0);
@@ -137,9 +260,9 @@ function finalizeExcelBlockWithMerges(
       (m) => m.r1 === startR1 && m.r2 === startR1 && m.c1 === 1 && m.c2 >= effectiveCols
     );
     const r0Dark = isDarkHeaderBg(getCell(startR1, 1).bgColor);
-    if ((r0Cells.length === 1 || fullRowMerge) && r1NonEmpty.length >= 2 && !r0Dark) {
-      if (!explicitTitle && r0Cells[0]) {
-        resolvedTitle = r0Cells[0];
+    if ((logicalR0.length === 1 || fullRowMerge) && r1NonEmpty.length >= 2 && !r0Dark) {
+      if (!explicitTitle && logicalR0[0]) {
+        resolvedTitle = logicalR0[0];
       }
       startR1 += 1;
     }
@@ -175,7 +298,6 @@ function finalizeExcelBlockWithMerges(
       const hasMergeInRow0 = localMerges.some((m) => m.row === 0 && (m.colSpan > 1 || m.rowSpan > 1));
       const row0Dark = isDarkHeaderBg(row0Bg);
       if (!hasMergeInRow0 && !row0Dark) break;
-      // Aussi inclure les lignes couvertes par un rowSpan démarrant en row 0
       const maxRow0Span = localMerges
         .filter((m) => m.row === 0)
         .reduce((acc, m) => Math.max(acc, m.rowSpan), 1);
@@ -201,43 +323,6 @@ function finalizeExcelBlockWithMerges(
   }
   if (headerRowCount >= totalBlockRows && totalBlockRows >= 2) {
     headerRowCount = Math.min(headerRowCount, totalBlockRows - 1);
-  }
-
-  const id = `excel-import-tbl-${tableIndex + 1}-${Date.now().toString(36)}`;
-
-  // Détection Table 0 méta 2 colonnes
-  if (tableIndex === 0 && effectiveCols === 2 && headerRowCount === 1 && totalBlockRows >= 2) {
-    const c0 = getCell(startR1, 1).text.toLowerCase();
-    const c1 = getCell(startR1, 2).text.toLowerCase();
-    const isAlreadyRubriqueHeader =
-      (c0 === 'rubrique' || c0 === 'champ' || c0 === 'élément' || c0 === 'element') &&
-      (c1 === 'description' || c1 === 'valeur' || c1 === 'détail' || c1 === 'detail');
-
-    const looksLikeKeyValueData =
-      !isAlreadyRubriqueHeader &&
-      (c0.includes('etape') ||
-        c0.includes('étape') ||
-        c0.includes('norme') ||
-        c0.includes('méthode') ||
-        c0.includes('methode') ||
-        c0.includes('reference') ||
-        c0.includes('référence') ||
-        c0.includes('client') ||
-        c0.includes('exercice') ||
-        c0.includes('objectif'));
-
-    if (looksLikeKeyValueData) {
-      const kvRows: string[][] = [];
-      for (let r1 = startR1; r1 <= blockEndRow1; r1++) {
-        kvRows.push([getCell(r1, 1).text, getCell(r1, 2).text]);
-      }
-      return {
-        id,
-        title: resolvedTitle,
-        headers: ['Rubrique', 'Description'],
-        rows: kvRows.filter((r) => r.some((c) => c.length > 0)),
-      };
-    }
   }
 
   // Construire les merges indexés
@@ -370,6 +455,8 @@ function finalizeExcelBlockWithMerges(
   return {
     id,
     title: resolvedTitle,
+    sheetName,
+    sheetIndex,
     headers: leafHeaders,
     rows: finalRows,
     ...(isDesignActive ? { headerRows } : {}),
@@ -423,14 +510,16 @@ function splitRowRangesIntoBlocks(
 async function parseWithExcelJS(
   buffer: Buffer,
   warnings: string[]
-): Promise<{ tables: ParsedBaseTable[]; sheetCount: number } | null> {
+): Promise<{ tables: ParsedBaseTable[]; sheets: string[]; sheetCount: number } | null> {
   try {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
     const tables: ParsedBaseTable[] = [];
+    const sheets: string[] = [];
 
-    for (const worksheet of workbook.worksheets) {
-      if (tables.length >= 10) break;
+    for (let wsIdx = 0; wsIdx < workbook.worksheets.length; wsIdx++) {
+      if (tables.length >= MAX_TOTAL_EXCEL_TABLES) break;
+      const worksheet = workbook.worksheets[wsIdx];
       const maxRow = Math.max(worksheet.rowCount || 0, worksheet.actualRowCount || 0);
       const maxCol = Math.max(worksheet.columnCount || 0, worksheet.actualColumnCount || 0);
       if (maxRow === 0 || maxCol === 0) continue;
@@ -461,12 +550,13 @@ async function parseWithExcelJS(
       };
 
       const blocks = splitRowRangesIntoBlocks(maxRow, maxCol, getCell, merges);
+      let sheetTableIdx = 0;
       for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
-        if (tables.length >= 10) break;
+        if (sheetTableIdx >= MAX_TABLES_PER_SHEET || tables.length >= MAX_TOTAL_EXCEL_TABLES) {
+          break;
+        }
         const defaultTitle =
-          workbook.worksheets.length > 1 && blocks.length === 1
-            ? worksheet.name
-            : undefined;
+          blocks.length === 1 ? worksheet.name : undefined;
         const tbl = finalizeExcelBlockWithMerges(
           blocks[bIdx].startR1,
           blocks[bIdx].endR1,
@@ -474,14 +564,23 @@ async function parseWithExcelJS(
           getCell,
           merges,
           tables.length,
+          sheetTableIdx,
+          worksheet.name,
+          wsIdx,
           defaultTitle
         );
-        if (tbl) tables.push(tbl);
+        if (tbl) {
+          tables.push(tbl);
+          sheetTableIdx += 1;
+        }
+      }
+      if (sheetTableIdx > 0) {
+        sheets.push(worksheet.name);
       }
     }
 
     if (tables.length > 0) {
-      return { tables, sheetCount: workbook.worksheets.length };
+      return { tables, sheets, sheetCount: workbook.worksheets.length };
     }
   } catch (err) {
     warnings.push(
@@ -513,16 +612,17 @@ export async function parseExcelFileToMissionTables(
   if (detectedFormat === 'xlsx') {
     const excelJsRes = await parseWithExcelJS(buffer, warnings);
     if (excelJsRes && excelJsRes.tables.length > 0) {
-      if (excelJsRes.tables.length >= 10) {
-        warnings.push('Nombre maximal de 10 tables atteint pour l’import.');
+      if (excelJsRes.tables.length >= MAX_TOTAL_EXCEL_TABLES) {
+        warnings.push(`Nombre maximal de ${MAX_TOTAL_EXCEL_TABLES} tables atteint pour l’import.`);
       }
       return {
         tables: resolveTablesForDesignMode(
-          excelJsRes.tables.slice(0, 10),
+          excelJsRes.tables.slice(0, MAX_TOTAL_EXCEL_TABLES),
           mode,
           preset
         ),
-        parserEngine: `exceljs (${excelJsRes.sheetCount} feuille(s) · fusions & couleurs)`,
+        sheets: excelJsRes.sheets,
+        parserEngine: `exceljs (${excelJsRes.sheets.length}/${excelJsRes.sheetCount} onglet(s) · fusions & couleurs)`,
         detectedFormat,
         warnings,
       };
@@ -542,9 +642,11 @@ export async function parseExcelFileToMissionTables(
   }
 
   const tables: ParsedBaseTable[] = [];
+  const sheets: string[] = [];
 
-  for (const sheetName of workbook.SheetNames) {
-    if (tables.length >= 10) break;
+  for (let wsIdx = 0; wsIdx < workbook.SheetNames.length; wsIdx++) {
+    if (tables.length >= MAX_TOTAL_EXCEL_TABLES) break;
+    const sheetName = workbook.SheetNames[wsIdx];
     const sheet = workbook.Sheets[sheetName];
     if (!sheet) continue;
 
@@ -577,12 +679,13 @@ export async function parseExcelFileToMissionTables(
     };
 
     const blocks = splitRowRangesIntoBlocks(maxRow, maxCol, getCell, merges);
+    let sheetTableIdx = 0;
     for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
-      if (tables.length >= 10) break;
+      if (sheetTableIdx >= MAX_TABLES_PER_SHEET || tables.length >= MAX_TOTAL_EXCEL_TABLES) {
+        break;
+      }
       const defaultTitle =
-        workbook.SheetNames.length > 1 && blocks.length === 1
-          ? sheetName
-          : undefined;
+        blocks.length === 1 ? sheetName : undefined;
       const tbl = finalizeExcelBlockWithMerges(
         blocks[bIdx].startR1,
         blocks[bIdx].endR1,
@@ -590,9 +693,18 @@ export async function parseExcelFileToMissionTables(
         getCell,
         merges,
         tables.length,
+        sheetTableIdx,
+        sheetName,
+        wsIdx,
         defaultTitle
       );
-      if (tbl) tables.push(tbl);
+      if (tbl) {
+        tables.push(tbl);
+        sheetTableIdx += 1;
+      }
+    }
+    if (sheetTableIdx > 0) {
+      sheets.push(sheetName);
     }
   }
 
@@ -602,13 +714,18 @@ export async function parseExcelFileToMissionTables(
     );
   }
 
-  if (tables.length >= 10) {
-    warnings.push('Nombre maximal de 10 tables atteint pour l’import.');
+  if (tables.length >= MAX_TOTAL_EXCEL_TABLES) {
+    warnings.push(`Nombre maximal de ${MAX_TOTAL_EXCEL_TABLES} tables atteint pour l’import.`);
   }
 
   return {
-    tables: resolveTablesForDesignMode(tables.slice(0, 10), mode, preset),
-    parserEngine: `xlsx (SheetJS · ${workbook.SheetNames.length} feuille(s) · !merges)`,
+    tables: resolveTablesForDesignMode(
+      tables.slice(0, MAX_TOTAL_EXCEL_TABLES),
+      mode,
+      preset
+    ),
+    sheets,
+    parserEngine: `xlsx (SheetJS · ${sheets.length}/${workbook.SheetNames.length} onglet(s) · !merges)`,
     detectedFormat,
     warnings,
   };
