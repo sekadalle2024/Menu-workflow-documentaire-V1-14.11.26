@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-contrôle · Contrôle Interne &amp; Matrice SoD (Séparation des Tâches) — Design System E-audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --app-bg: #F4E5E7;
+      --surface: #FFFFFF;
+      --surface-muted: #FAF1F2;
+      --border: #E2C2C7;
+      --text: #2A0A0E;
+      --muted: #6D3B42;
+      --topbar: #5F0B14;
+      --primary: #8B0000;
+      --ctx-bg: #0F172A;
+      --ctx-border: #334155;
+      --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #F1F5F9;
+      color: #0F172A;
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+    .ds-header {
+      background: #5F0B14;
+      color: #FFFFFF;
+      padding: 14px 28px;
+      border-bottom: 2px solid #FB7185;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .ds-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ds-brand-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .ds-brand-sub { font-size: 12px; color: #FECDD3; margin: 0; }
+    .ds-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .ds-tab-btn {
+      background: rgba(255,255,255,0.14);
+      color: #FFFFFF;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ds-tab-btn.active, .ds-tab-btn:hover { background: #8B0000; border-color: #FDA4AF; }
+    .ds-main { max-width: 1420px; margin: 24px auto; padding: 0 24px 48px; }
+    .ds-meta-strip {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .ds-meta-strip h1 { margin: 0 0 4px; font-size: 20px; color: #0F172A; }
+    .ds-meta-strip p { margin: 0; font-size: 13px; color: #475569; }
+    .ds-kicker { font-size: 11px; font-weight: 700; color: #8B0000; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .motion-bar { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .motion-label { font-size: 11px; font-weight: 600; color: #334155; }
+    .motion-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      color: #1E293B;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .artboard-panel {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.06);
+    }
+    .artboard-bar {
+      background: #F8FAFC;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #475569;
+    }
+    .artboard-canvas { padding: 24px; background: #F4E5E7; overflow-x: auto; }
+    .svg-canvas { padding: 20px; background: #E2E8F0; overflow-x: auto; display: none; text-align: center; }
+    .svg-canvas svg { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); background: #FFFFFF; }
+    /* Shared E-audit HTML UI Styles */
+    .ea-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 12px; padding: 16px; }
+    .ea-btn { display: inline-flex; align-items: center; gap: 7px; font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+    .ea-btn-primary { background: #8B0000; color: #FFFFFF; border-color: #F87171; }
+    .ea-btn-secondary { background: #FFFFFF; color: #2A0A0E; border-color: #E2C2C7; }
+    .ea-btn-dark { background: #0F172A; color: #F8FAFC; border-color: #334155; }
+    .ea-step-block { background: #FFFFFF; border: 1.5px solid #8B0000; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(95,11,20,0.08); }
+    .ea-step-topbar { background: #5F0B14; color: #FFFFFF; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid #FB7185; }
+    .ea-step-topbar-title { font-size: 15px; font-weight: 700; }
+    .ea-step-topbar-sub { font-size: 12px; color: #FECDD3; margin-top: 2px; }
+    .ea-step-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; background: #FAF1F2; }
+    .ea-table-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 10px; overflow: hidden; }
+    .ea-table-titlebar { background: #FAF1F2; border-bottom: 1px solid #E2C2C7; padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .ea-table-title { font-size: 12.5px; font-weight: 700; color: #5F0B14; }
+    .ea-table-meta { font-family: var(--font-mono); font-size: 11px; color: #6D3B42; }
+    .ea-table-scroll { overflow-x: auto; }
+    .ea-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .ea-table th { background: var(--ea-thead, #8B0000); color: #FFFFFF; text-align: left; padding: 8px 11px; font-weight: 600; font-size: 11.5px; border-right: 1px solid rgba(255,255,255,0.16); white-space: nowrap; }
+    .ea-table td { padding: 8px 11px; border-top: 1px solid #E2C2C7; border-right: 1px solid #F1DCE0; vertical-align: top; color: #1E293B; }
+    .ea-table tr:nth-child(even) td { background: #FCF7F8; }
+    .ea-table td.cell-key { background: #FAF1F2; font-weight: 700; color: #5F0B14; width: 210px; }
+    .ea-table td.cell-alert { color: #B91C1C; font-weight: 600; }
+    .ea-table td.cell-ok { color: #047857; font-weight: 600; }
+    .ctx-menu-box { width: 310px; background: #0F172A; color: #E2E8F0; border: 1px solid #334155; border-radius: 12px; padding: 6px 0; box-shadow: 0 18px 40px rgba(2,6,23,0.45); font-size: 12px; }
+    .ctx-header { padding: 7px 14px; border-bottom: 1px solid #1E293B; color: #94A3B8; font-size: 11px; font-weight: 600; }
+    .ctx-item { padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .ctx-item:hover { background: #1E293B; color: #FFFFFF; }
+    .ctx-subbox { margin: 4px 8px 6px; background: #020617; border: 1px solid #1E293B; border-radius: 8px; padding: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    
+  </style>
+</head>
+<body>
+  <header class="ds-header">
+    <div class="ds-brand">
+      <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="16" fill="#FACC15" stroke="#B91C1C" stroke-width="1.5"/>
+        <circle cx="18" cy="18" r="10" fill="none" stroke="#B91C1C" stroke-width="3.5" stroke-dasharray="18 8"/>
+        <circle cx="18" cy="8" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="27" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="9" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+      </svg>
+      <div>
+        <p class="ds-brand-title">E-audit Design System · 04 · E-contrôle</p>
+        <p class="ds-brand-sub">E-contrôle · Contrôle Interne &amp; Matrice SoD (Séparation des Tâches) · Figma-ready HTML + SVG Motion Layers</p>
+      </div>
+    </div>
+    <div class="ds-actions">
+      <button type="button" class="ds-tab-btn active" id="btn-mode-html" onclick="switchMode('html')">Vue HTML Interactive</button>
+      <button type="button" class="ds-tab-btn" id="btn-mode-svg" onclick="switchMode('svg')">Vue Vectorielle SVG</button>
+      <a class="ds-tab-btn" href="controle_interne_sod_matrice.svg" download>Télécharger .svg</a>
+    </div>
+  </header>
+  <main class="ds-main">
+    <section class="ds-meta-strip">
+      <div>
+        <div class="ds-kicker">04 · E-contrôle</div>
+        <h1>E-contrôle · Contrôle Interne &amp; Matrice SoD (Séparation des Tâches)</h1>
+        <p>Bloc unifié regroupant 4 tables liées pour E-contrôle (Bloc E-contrôle · 4 tables).</p>
+        <div class="motion-bar"><span class="motion-label">Calques Motion (Remotion / Three.js / Paper.js / GSAP) :</span><code class="motion-chip">step-block-controle-interne-sod-matrice</code><code class="motion-chip">controle-interne-sod-matrice-t0-table-1-metadonnees-controle-interne</code><code class="motion-chip">controle-interne-sod-matrice-t1-table-2-matrice-des-conflits-sod-maker-checker</code><code class="motion-chip">controle-interne-sod-matrice-t2-table-3-controles-cles-n1-n2-n3</code><code class="motion-chip">controle-interne-sod-matrice-t3-table-4-plan-de-test-de-permanence</code></div>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:11.5px;color:#475569;text-align:right;">
+        <div>Viewport : <strong>1128 × 718px</strong></div>
+        <div>Thème signature : <strong>Rouge Bordeaux (#8B0000)</strong></div>
+      </div>
+    </section>
+
+    <section class="artboard-panel">
+      <div class="artboard-bar">
+        <span>Artboard · E-contrôle · Contrôle Interne &amp; Matrice SoD (Séparation des Tâches)</span>
+        <span style="font-family:var(--font-mono);">XML / CSS Tokens · Tabular Numerals</span>
+      </div>
+      <div id="view-html" class="artboard-canvas">
+        <article class="ea-step-block" style="border-color:#1B663E;" data-table-count="4">
+    <header class="ea-step-topbar" style="background:#153B24;">
+      <div>
+        <div class="ea-step-topbar-title">Contrôle Interne &amp; Matrice SoD (Séparation des Tâches)</div>
+        <div class="ea-step-topbar-sub">Référentiel CI · Conflits Core Banking · Contrôles N1/N2/N3 · Plan de test · 4 tables unifiées (Bloc E-contrôle · 4 tables)</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="ea-btn" style="background:rgba(255,255,255,0.16);color:#FFF;border-color:rgba(255,255,255,0.3);">Word (.docx)</button>
+        <button class="ea-btn" style="background:#059669;color:#FFF;border-color:#34D399;">Excel (.xlsx)</button>
+      </div>
+    </header>
+    <div class="ea-step-body">
+      <section class="ea-table-card" data-motion-node="table-1-metadonnees-controle-interne">
+    <header class="ea-table-titlebar">
+      <span class="ea-table-title">table 1 · Métadonnées Contrôle Interne</span>
+      <span class="ea-table-meta">3 ligne(s) · 2 col.</span>
+    </header>
+    <div class="ea-table-scroll">
+      <table class="ea-table" style="--ea-thead:#1B663E;">
+        <thead><tr><th>Rubrique</th><th>Description</th></tr></thead>
+        <tbody><tr><td class="cell-key">Dispositif</td><td class="">Matrice Séparation des Tâches (SoD) Trésorerie</td></tr><tr><td class="cell-key">Référentiel</td><td class="">COSO 2013 &amp; Règlement COBAC/UMOA</td></tr><tr><td class="cell-key">Responsable</td><td class="">Direction Contrôle Permanent</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+<section class="ea-table-card" data-motion-node="table-2-matrice-des-conflits-sod-maker-checker">
+    <header class="ea-table-titlebar">
+      <span class="ea-table-title">table 2 · Matrice des Conflits SoD (Maker / Checker)</span>
+      <span class="ea-table-meta">2 ligne(s) · 5 col.</span>
+    </header>
+    <div class="ea-table-scroll">
+      <table class="ea-table" style="--ea-thead:#1B663E;">
+        <thead><tr><th>Profil SI</th><th>Saisie Caisse</th><th>Comptabilisation</th><th>Validation BCEAO</th><th>Verdict SoD</th></tr></thead>
+        <tbody><tr><td class="">Caissier Agence</td><td class="">Autorisé</td><td class="">Conflit détecté</td><td class="">Bloqué</td><td class="cell-alert">Non-satisfaisant</td></tr><tr><td class="">Superviseur</td><td class="">Lecture seule</td><td class="">Autorisé</td><td class="">Autorisé</td><td class="cell-ok">Satisfaisant</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+<section class="ea-table-card" data-motion-node="table-3-controles-cles-n1-n2-n3">
+    <header class="ea-table-titlebar">
+      <span class="ea-table-title">table 3 · Contrôles clés N1 / N2 / N3</span>
+      <span class="ea-table-meta">3 ligne(s) · 4 col.</span>
+    </header>
+    <div class="ea-table-scroll">
+      <table class="ea-table" style="--ea-thead:#1B663E;">
+        <thead><tr><th>Code</th><th>Niveau</th><th>Description du contrôle</th><th>Fréquence</th></tr></thead>
+        <tbody><tr><td class="">CTR-101</td><td class="">Niveau 1</td><td class="">Double visa arrêté caisse quotidien</td><td class="">Quotidienne</td></tr><tr><td class="">CTR-204</td><td class="">Niveau 2</td><td class="">Extraction droits Core Banking vs RH</td><td class="">Mensuelle</td></tr><tr><td class="">CTR-301</td><td class="">Niveau 3</td><td class="">Audit inopiné &amp; revue matrice SoD</td><td class="">Annuelle</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+<section class="ea-table-card" data-motion-node="table-4-plan-de-test-de-permanence">
+    <header class="ea-table-titlebar">
+      <span class="ea-table-title">table 4 · Plan de test de permanence</span>
+      <span class="ea-table-meta">1 ligne(s) · 4 col.</span>
+    </header>
+    <div class="ea-table-scroll">
+      <table class="ea-table" style="--ea-thead:#1B663E;">
+        <thead><tr><th>Test</th><th>Échantillon</th><th>Anomalies</th><th>Conclusion</th></tr></thead>
+        <tbody><tr><td class="">TST-SOD-01</td><td class="">45 utilisateurs agences</td><td class="">2 cumuls relevés</td><td class="">Action immédiate</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+    </div>
+  </article>
+      </div>
+      <div id="view-svg" class="svg-canvas">
+        <?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1128 718" width="1128" height="718" data-design-system="E-audit" data-category="04 · E-contrôle" data-motion-engine="remotion-three-paper-gsap">
+  <title>E-contrôle · Contrôle Interne &amp; Matrice SoD (Séparation des Tâches)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1128" height="718" fill="#F4E5E7"/>
+  <g id="step-block-controle-interne-sod-matrice" data-motion-node="step-block-controle-interne-sod-matrice" data-motion-role="mission-step-block" data-table-count="4">
+    <rect x="24" y="20" width="1080" height="674" rx="14" fill="#FAF1F2" stroke="#1B663E" stroke-width="1.6" filter="url(#ea-shadow-sm)"/>
+    <path d="M38 20 H1090 Q1104 20 1104 34 V92 H24 V34 Q24 20 38 20 Z" fill="#153B24"/>
+    <text x="46" y="50" font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Contrôle Interne &amp; Matrice SoD (Séparation des Tâches)</text>
+    <text x="46" y="72" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">Référentiel CI · Conflits Core Banking · Contrôles N1/N2/N3 · Plan de test · 4 tables groupées en 1 bloc</text>
+    <g id="step-block-controle-interne-sod-matrice-word" data-motion-node="step-block-controle-interne-sod-matrice-word" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="810" y="38" width="120" height="32" rx="8" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.32)" stroke-width="1"/>
+      <g transform="translate(821, 47) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></g>
+      <text x="838" y="58" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Word (.docx)</text>
+    </g>
+    <g id="step-block-controle-interne-sod-matrice-xlsx" data-motion-node="step-block-controle-interne-sod-matrice-xlsx" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="940" y="38" width="136" height="32" rx="8" fill="#059669" stroke="#34D399" stroke-width="1"/>
+      <g transform="translate(951, 47) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></g>
+      <text x="968" y="58" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Excel (.xlsx)</text>
+    </g>
+    <g id="controle-interne-sod-matrice-t0-table-1-metadonnees-controle-interne" data-motion-node="controle-interne-sod-matrice-t0-table-1-metadonnees-controle-interne" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="114" width="1016" height="142" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 114 H1060 Q1068 114 1068 122 V144 H52 V122 Q52 114 60 114 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="133" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 1 · Métadonnées Contrôle Interne</text>
+    <text x="1056" y="133" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">3 lignes · 2 col.</text>
+    <rect x="52" y="144" width="329.1267605633803" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="162" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Rubrique</text><rect x="381.1267605633803" y="144" width="686.8732394366197" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="389.1267605633803" y="162" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Description</text>
+    <g id="controle-interne-sod-matrice-t0-table-1-metadonnees-controle-interne-row-0" data-motion-node="controle-interne-sod-matrice-t0-table-1-metadonnees-controle-interne-row-0" data-motion-hint="stagger-row"><rect x="52" y="172" width="329.1267605633803" height="28" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="188" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#5F0B14" text-anchor="start"><tspan x="60" dy="0">Dispositif</tspan></text><rect x="381.1267605633803" y="172" width="686.8732394366197" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="389.1267605633803" y="188" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="389.1267605633803" dy="0">Matrice Séparation des Tâches (SoD) Trésorerie</tspan></text></g><g id="controle-interne-sod-matrice-t0-table-1-metadonnees-controle-interne-row-1" data-motion-node="controle-interne-sod-matrice-t0-table-1-metadonnees-controle-interne-row-1" data-motion-hint="stagger-row"><rect x="52" y="200" width="329.1267605633803" height="28" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="216" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#5F0B14" text-anchor="start"><tspan x="60" dy="0">Référentiel</tspan></text><rect x="381.1267605633803" y="200" width="686.8732394366197" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="389.1267605633803" y="216" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="389.1267605633803" dy="0">COSO 2013 &amp; Règlement COBAC/UMOA</tspan></text></g><g id="controle-interne-sod-matrice-t0-table-1-metadonnees-controle-interne-row-2" data-motion-node="controle-interne-sod-matrice-t0-table-1-metadonnees-controle-interne-row-2" data-motion-hint="stagger-row"><rect x="52" y="228" width="329.1267605633803" height="28" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="244" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#5F0B14" text-anchor="start"><tspan x="60" dy="0">Responsable</tspan></text><rect x="381.1267605633803" y="228" width="686.8732394366197" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="389.1267605633803" y="244" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="389.1267605633803" dy="0">Direction Contrôle Permanent</tspan></text></g>
+  </g>
+<g id="controle-interne-sod-matrice-t1-table-2-matrice-des-conflits-sod-maker-checker" data-motion-node="controle-interne-sod-matrice-t1-table-2-matrice-des-conflits-sod-maker-checker" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="272" width="1016" height="114" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 272 H1060 Q1068 272 1068 280 V302 H52 V280 Q52 272 60 272 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="291" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 2 · Matrice des Conflits SoD (Maker / Checker)</text>
+    <text x="1056" y="291" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">2 lignes · 5 col.</text>
+    <rect x="52" y="302" width="203.20000000000002" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Profil SI</text><rect x="255.20000000000002" y="302" width="203.20000000000002" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="263.20000000000005" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Saisie Caisse</text><rect x="458.40000000000003" y="302" width="203.20000000000002" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="466.40000000000003" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Comptabilisation</text><rect x="661.6" y="302" width="203.20000000000002" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="669.6" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Validation BCEAO</text><rect x="864.8000000000001" y="302" width="203.20000000000002" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="872.8000000000001" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Verdict SoD</text>
+    <g id="controle-interne-sod-matrice-t1-table-2-matrice-des-conflits-sod-maker-checker-row-0" data-motion-node="controle-interne-sod-matrice-t1-table-2-matrice-des-conflits-sod-maker-checker-row-0" data-motion-hint="stagger-row"><rect x="52" y="330" width="203.20000000000002" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Caissier Agence</tspan></text><rect x="255.20000000000002" y="330" width="203.20000000000002" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="263.20000000000005" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="263.20000000000005" dy="0">Autorisé</tspan></text><rect x="458.40000000000003" y="330" width="203.20000000000002" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="466.40000000000003" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="466.40000000000003" dy="0">Conflit détecté</tspan></text><rect x="661.6" y="330" width="203.20000000000002" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="669.6" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="669.6" dy="0">Bloqué</tspan></text><rect x="864.8000000000001" y="330" width="203.20000000000002" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="872.8000000000001" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#B91C1C" text-anchor="start"><tspan x="872.8000000000001" dy="0">Non-satisfaisant</tspan></text></g><g id="controle-interne-sod-matrice-t1-table-2-matrice-des-conflits-sod-maker-checker-row-1" data-motion-node="controle-interne-sod-matrice-t1-table-2-matrice-des-conflits-sod-maker-checker-row-1" data-motion-hint="stagger-row"><rect x="52" y="358" width="203.20000000000002" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="374" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Superviseur</tspan></text><rect x="255.20000000000002" y="358" width="203.20000000000002" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="263.20000000000005" y="374" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="263.20000000000005" dy="0">Lecture seule</tspan></text><rect x="458.40000000000003" y="358" width="203.20000000000002" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="466.40000000000003" y="374" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="466.40000000000003" dy="0">Autorisé</tspan></text><rect x="661.6" y="358" width="203.20000000000002" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="669.6" y="374" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="669.6" dy="0">Autorisé</tspan></text><rect x="864.8000000000001" y="358" width="203.20000000000002" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="872.8000000000001" y="374" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#047857" text-anchor="start"><tspan x="872.8000000000001" dy="0">Satisfaisant</tspan></text></g>
+  </g>
+<g id="controle-interne-sod-matrice-t2-table-3-controles-cles-n1-n2-n3" data-motion-node="controle-interne-sod-matrice-t2-table-3-controles-cles-n1-n2-n3" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="402" width="1016" height="142" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 402 H1060 Q1068 402 1068 410 V432 H52 V410 Q52 402 60 402 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="421" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 3 · Contrôles clés N1 / N2 / N3</text>
+    <text x="1056" y="421" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">3 lignes · 4 col.</text>
+    <rect x="52" y="432" width="102.53211009174312" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="450" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Code</text><rect x="154.5321100917431" y="432" width="233.0275229357798" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="162.5321100917431" y="450" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Niveau</text><rect x="387.5596330275229" y="432" width="447.4128440366972" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="395.5596330275229" y="450" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Description du contrôle</text><rect x="834.9724770642201" y="432" width="233.0275229357798" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="842.9724770642201" y="450" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Fréquence</text>
+    <g id="controle-interne-sod-matrice-t2-table-3-controles-cles-n1-n2-n3-row-0" data-motion-node="controle-interne-sod-matrice-t2-table-3-controles-cles-n1-n2-n3-row-0" data-motion-hint="stagger-row"><rect x="52" y="460" width="102.53211009174312" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="476" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">CTR-101</tspan></text><rect x="154.5321100917431" y="460" width="233.0275229357798" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="162.5321100917431" y="476" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="162.5321100917431" dy="0">Niveau 1</tspan></text><rect x="387.5596330275229" y="460" width="447.4128440366972" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="395.5596330275229" y="476" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="395.5596330275229" dy="0">Double visa arrêté caisse quotidien</tspan></text><rect x="834.9724770642201" y="460" width="233.0275229357798" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="842.9724770642201" y="476" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="842.9724770642201" dy="0">Quotidienne</tspan></text></g><g id="controle-interne-sod-matrice-t2-table-3-controles-cles-n1-n2-n3-row-1" data-motion-node="controle-interne-sod-matrice-t2-table-3-controles-cles-n1-n2-n3-row-1" data-motion-hint="stagger-row"><rect x="52" y="488" width="102.53211009174312" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="504" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">CTR-204</tspan></text><rect x="154.5321100917431" y="488" width="233.0275229357798" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="162.5321100917431" y="504" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="162.5321100917431" dy="0">Niveau 2</tspan></text><rect x="387.5596330275229" y="488" width="447.4128440366972" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="395.5596330275229" y="504" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="395.5596330275229" dy="0">Extraction droits Core Banking vs RH</tspan></text><rect x="834.9724770642201" y="488" width="233.0275229357798" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="842.9724770642201" y="504" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="842.9724770642201" dy="0">Mensuelle</tspan></text></g><g id="controle-interne-sod-matrice-t2-table-3-controles-cles-n1-n2-n3-row-2" data-motion-node="controle-interne-sod-matrice-t2-table-3-controles-cles-n1-n2-n3-row-2" data-motion-hint="stagger-row"><rect x="52" y="516" width="102.53211009174312" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="532" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">CTR-301</tspan></text><rect x="154.5321100917431" y="516" width="233.0275229357798" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="162.5321100917431" y="532" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="162.5321100917431" dy="0">Niveau 3</tspan></text><rect x="387.5596330275229" y="516" width="447.4128440366972" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="395.5596330275229" y="532" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="395.5596330275229" dy="0">Audit inopiné &amp; revue matrice SoD</tspan></text><rect x="834.9724770642201" y="516" width="233.0275229357798" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="842.9724770642201" y="532" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="842.9724770642201" dy="0">Annuelle</tspan></text></g>
+  </g>
+<g id="controle-interne-sod-matrice-t3-table-4-plan-de-test-de-permanence" data-motion-node="controle-interne-sod-matrice-t3-table-4-plan-de-test-de-permanence" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="560" width="1016" height="86" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 560 H1060 Q1068 560 1068 568 V590 H52 V568 Q52 560 60 560 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="579" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 4 · Plan de test de permanence</text>
+    <text x="1056" y="579" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">1 ligne · 4 col.</text>
+    <rect x="52" y="590" width="259.18367346938777" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="608" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Test</text><rect x="311.18367346938777" y="590" width="259.18367346938777" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="319.18367346938777" y="608" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Échantillon</text><rect x="570.3673469387755" y="590" width="259.18367346938777" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="578.3673469387755" y="608" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Anomalies</text><rect x="829.5510204081634" y="590" width="238.4489795918367" height="28" fill="#1B663E" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="837.5510204081634" y="608" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Conclusion</text>
+    <g id="controle-interne-sod-matrice-t3-table-4-plan-de-test-de-permanence-row-0" data-motion-node="controle-interne-sod-matrice-t3-table-4-plan-de-test-de-permanence-row-0" data-motion-hint="stagger-row"><rect x="52" y="618" width="259.18367346938777" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="634" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">TST-SOD-01</tspan></text><rect x="311.18367346938777" y="618" width="259.18367346938777" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="319.18367346938777" y="634" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="319.18367346938777" dy="0">45 utilisateurs agences</tspan></text><rect x="570.3673469387755" y="618" width="259.18367346938777" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="578.3673469387755" y="634" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="578.3673469387755" dy="0">2 cumuls relevés</tspan></text><rect x="829.5510204081634" y="618" width="238.4489795918367" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="837.5510204081634" y="634" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="837.5510204081634" dy="0">Action immédiate</tspan></text></g>
+  </g>
+  </g>
+</svg>
+
+      </div>
+    </section>
+  </main>
+  <script>
+    function switchMode(mode) {
+      var h = document.getElementById('view-html');
+      var s = document.getElementById('view-svg');
+      var bh = document.getElementById('btn-mode-html');
+      var bs = document.getElementById('btn-mode-svg');
+      if (mode === 'svg') {
+        h.style.display = 'none'; s.style.display = 'block';
+        bh.classList.remove('active'); bs.classList.add('active');
+      } else {
+        s.style.display = 'none'; h.style.display = 'block';
+        bs.classList.remove('active'); bh.classList.add('active');
+      }
+    }
+    
+  </script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 324 620" width="324" height="620" data-design-system="E-audit" data-category="03 · Composants Principaux" data-motion-engine="remotion-three-paper-gsap">
+  <title>Barre Latérale E-audit</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="324" height="620" fill="#F4E5E7"/>
+  <g id="sidebar-eaudit" data-motion-node="sidebar-eaudit" data-motion-hint="slide-right">
+      <rect x="24" y="20" width="276" height="580" rx="14" fill="#19070B" stroke="#5C111E"/>
+      <g id="sidebar-logo" data-motion-node="sidebar-logo" data-motion-role="brand-emblem" data-motion-hint="rotate-orbit">
+    <circle cx="56" cy="54" r="15" fill="#FACC15" stroke="#B91C1C" stroke-width="1.5"/>
+    <circle cx="56" cy="54" r="9" fill="none" stroke="#B91C1C" stroke-width="3" stroke-dasharray="17 8"/>
+    <circle cx="56" cy="45" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+    <circle cx="64" cy="59" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+    <circle cx="48" cy="59" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+  </g>
+      <text x="82" y="59" font-family="Plus Jakarta Sans, sans-serif" font-size="16" font-weight="700" fill="#FFF1F2">E-audit</text><rect x="38" y="88" width="248" height="34" rx="8" fill="#8B0000"/>
+      <text x="54" y="109" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#FFFFFF">Nouvelle mission</text><rect x="38" y="128" width="248" height="34" rx="8" fill="transparent"/>
+      <text x="54" y="149" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="500" fill="#FECDD3">Profil</text><rect x="38" y="168" width="248" height="34" rx="8" fill="transparent"/>
+      <text x="54" y="189" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="500" fill="#FECDD3">Accueil client</text><rect x="38" y="208" width="248" height="34" rx="8" fill="transparent"/>
+      <text x="54" y="229" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="500" fill="#FECDD3">Abonnement</text><rect x="38" y="248" width="248" height="34" rx="8" fill="transparent"/>
+      <text x="54" y="269" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="500" fill="#FECDD3">E-learning CIA</text><rect x="38" y="288" width="248" height="34" rx="8" fill="transparent"/>
+      <text x="54" y="309" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="500" fill="#FECDD3">Workflow E-audit</text><rect x="38" y="328" width="248" height="34" rx="8" fill="transparent"/>
+      <text x="54" y="349" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="500" fill="#FECDD3">Demo E-Audit</text><rect x="38" y="368" width="248" height="34" rx="8" fill="transparent"/>
+      <text x="54" y="389" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="500" fill="#FECDD3">Thèmes</text><line x1="38" y1="422" x2="286" y2="422" stroke="#5C111E"/>
+      <text x="42" y="446" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="600" fill="#FDA4AF">Conversations récentes</text>
+      <text x="42" y="474" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">Audit Trésorerie 2026 · AA200</text>
+      <text x="42" y="500" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#FECDD3">Synthèse FRAP &amp; Recos 571</text>
+      <rect x="38" y="544" width="248" height="40" rx="9" fill="#320A12" stroke="#5C111E"/>
+      <text x="52" y="568" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#FFF1F2">OHA · Admin · OHADA</text>
+    </g>
+</svg>

@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 470" width="1020" height="470" data-design-system="E-audit" data-category="01 · Boutons" data-motion-engine="remotion-three-paper-gsap">
+  <title>Sélecteurs de Thèmes (21 Palettes)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1020" height="470" fill="#F4E5E7"/>
+  <text x="36" y="42" font-family="Plus Jakarta Sans, sans-serif" font-size="16" font-weight="700" fill="#2A0A0E">21 Thèmes de Marque E-audit (Pastilles &amp; Tokens)</text><g id="theme-swatch-bordeaux" data-motion-node="theme-swatch-bordeaux" data-motion-hint="swatch-pop">
+        <rect x="36" y="64" width="300" height="44" rx="8" fill="#5F0B14" stroke="#8B0000" stroke-width="1.8"/>
+        <circle cx="58" cy="86" r="10" fill="#8B0000" stroke="#5F0B14" stroke-width="1.5"/>
+        <text x="78" y="90" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Rouge Bordeaux</text>
+        <text x="322" y="90" font-family="JetBrains Mono, monospace" font-size="10" fill="#FECDD3" text-anchor="end">#8B0000</text>
+      </g><g id="theme-swatch-automatique" data-motion-node="theme-swatch-automatique" data-motion-hint="swatch-pop">
+        <rect x="356" y="64" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="378" cy="86" r="10" fill="#1D4ED8" stroke="#1E3A8A" stroke-width="1.5"/>
+        <text x="398" y="90" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Automatique</text>
+        <text x="642" y="90" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#1D4ED8</text>
+      </g><g id="theme-swatch-blanc" data-motion-node="theme-swatch-blanc" data-motion-hint="swatch-pop">
+        <rect x="676" y="64" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="698" cy="86" r="10" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
+        <text x="718" y="90" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Blanc</text>
+        <text x="962" y="90" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#FFFFFF</text>
+      </g><g id="theme-swatch-noir" data-motion-node="theme-swatch-noir" data-motion-hint="swatch-pop">
+        <rect x="36" y="118" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="58" cy="140" r="10" fill="#111827" stroke="#374151" stroke-width="1.5"/>
+        <text x="78" y="144" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Noir Carbone</text>
+        <text x="322" y="144" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#111827</text>
+      </g><g id="theme-swatch-bleu" data-motion-node="theme-swatch-bleu" data-motion-hint="swatch-pop">
+        <rect x="356" y="118" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="378" cy="140" r="10" fill="#1D4ED8" stroke="#1E3A8A" stroke-width="1.5"/>
+        <text x="398" y="144" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Océan</text>
+        <text x="642" y="144" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#1D4ED8</text>
+      </g><g id="theme-swatch-vert" data-motion-node="theme-swatch-vert" data-motion-hint="swatch-pop">
+        <rect x="676" y="118" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="698" cy="140" r="10" fill="#1B663E" stroke="#153B24" stroke-width="1.5"/>
+        <text x="718" y="144" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Forêt</text>
+        <text x="962" y="144" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#1B663E</text>
+      </g><g id="theme-swatch-violet" data-motion-node="theme-swatch-violet" data-motion-hint="swatch-pop">
+        <rect x="36" y="172" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="58" cy="194" r="10" fill="#6D28D9" stroke="#4C1D95" stroke-width="1.5"/>
+        <text x="78" y="198" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Prune</text>
+        <text x="322" y="198" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#6D28D9</text>
+      </g><g id="theme-swatch-graphite" data-motion-node="theme-swatch-graphite" data-motion-hint="swatch-pop">
+        <rect x="356" y="172" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="378" cy="194" r="10" fill="#475569" stroke="#334155" stroke-width="1.5"/>
+        <text x="398" y="198" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Graphite</text>
+        <text x="642" y="198" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#475569</text>
+      </g><g id="theme-swatch-marron" data-motion-node="theme-swatch-marron" data-motion-hint="swatch-pop">
+        <rect x="676" y="172" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="698" cy="194" r="10" fill="#6F3B1B" stroke="#4A2511" stroke-width="1.5"/>
+        <text x="718" y="198" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Marron Chocolat</text>
+        <text x="962" y="198" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#6F3B1B</text>
+      </g><g id="theme-swatch-rouge" data-motion-node="theme-swatch-rouge" data-motion-hint="swatch-pop">
+        <rect x="36" y="226" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="58" cy="248" r="10" fill="#DC2626" stroke="#991B1B" stroke-width="1.5"/>
+        <text x="78" y="252" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Rouge</text>
+        <text x="322" y="252" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#DC2626</text>
+      </g><g id="theme-swatch-rose" data-motion-node="theme-swatch-rose" data-motion-hint="swatch-pop">
+        <rect x="356" y="226" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="378" cy="248" r="10" fill="#DB2777" stroke="#831843" stroke-width="1.5"/>
+        <text x="398" y="252" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Rose</text>
+        <text x="642" y="252" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#DB2777</text>
+      </g><g id="theme-swatch-sombre" data-motion-node="theme-swatch-sombre" data-motion-hint="swatch-pop">
+        <rect x="676" y="226" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="698" cy="248" r="10" fill="#DB2777" stroke="#9D174D" stroke-width="1.5"/>
+        <text x="718" y="252" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Sombre</text>
+        <text x="962" y="252" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#DB2777</text>
+      </g><g id="theme-swatch-bordeaux-doux" data-motion-node="theme-swatch-bordeaux-doux" data-motion-hint="swatch-pop">
+        <rect x="36" y="280" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="58" cy="302" r="10" fill="#6B1102" stroke="#4A0B01" stroke-width="1.5"/>
+        <text x="78" y="306" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Bordeaux Doux</text>
+        <text x="322" y="306" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#6B1102</text>
+      </g><g id="theme-swatch-clair" data-motion-node="theme-swatch-clair" data-motion-hint="swatch-pop">
+        <rect x="356" y="280" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="378" cy="302" r="10" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5"/>
+        <text x="398" y="306" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Clair</text>
+        <text x="642" y="306" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#F8FAFC</text>
+      </g><g id="theme-swatch-gris-fonce" data-motion-node="theme-swatch-gris-fonce" data-motion-hint="swatch-pop">
+        <rect x="676" y="280" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="698" cy="302" r="10" fill="#52525B" stroke="#71717A" stroke-width="1.5"/>
+        <text x="718" y="306" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Gris foncé</text>
+        <text x="962" y="306" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#52525B</text>
+      </g><g id="theme-swatch-claire" data-motion-node="theme-swatch-claire" data-motion-hint="swatch-pop">
+        <rect x="36" y="334" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="58" cy="356" r="10" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.5"/>
+        <text x="78" y="360" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Claire</text>
+        <text x="322" y="360" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#FFFFFF</text>
+      </g><g id="theme-swatch-marron-sable" data-motion-node="theme-swatch-marron-sable" data-motion-hint="swatch-pop">
+        <rect x="356" y="334" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="378" cy="356" r="10" fill="#6F3B1B" stroke="#4A2511" stroke-width="1.5"/>
+        <text x="398" y="360" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Marron Sable</text>
+        <text x="642" y="360" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#6F3B1B</text>
+      </g><g id="theme-swatch-gris-clair" data-motion-node="theme-swatch-gris-clair" data-motion-hint="swatch-pop">
+        <rect x="676" y="334" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="698" cy="356" r="10" fill="#E4E1DC" stroke="#B8B4AE" stroke-width="1.5"/>
+        <text x="718" y="360" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Gris clair</text>
+        <text x="962" y="360" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#E4E1DC</text>
+      </g><g id="theme-swatch-noir-mat" data-motion-node="theme-swatch-noir-mat" data-motion-hint="swatch-pop">
+        <rect x="36" y="388" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="58" cy="410" r="10" fill="#202020" stroke="#525252" stroke-width="1.5"/>
+        <text x="78" y="414" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Noir Mat</text>
+        <text x="322" y="414" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#202020</text>
+      </g><g id="theme-swatch-gris-moyen" data-motion-node="theme-swatch-gris-moyen" data-motion-hint="swatch-pop">
+        <rect x="356" y="388" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="378" cy="410" r="10" fill="#D6D3CD" stroke="#A8A49E" stroke-width="1.5"/>
+        <text x="398" y="414" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Gris moyen</text>
+        <text x="642" y="414" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#D6D3CD</text>
+      </g><g id="theme-swatch-noir-fonce" data-motion-node="theme-swatch-noir-fonce" data-motion-hint="swatch-pop">
+        <rect x="676" y="388" width="300" height="44" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+        <circle cx="698" cy="410" r="10" fill="#191919" stroke="#525252" stroke-width="1.5"/>
+        <text x="718" y="414" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#1E293B">Noir foncé</text>
+        <text x="962" y="414" font-family="JetBrains Mono, monospace" font-size="10" fill="#64748B" text-anchor="end">#191919</text>
+      </g>
+</svg>

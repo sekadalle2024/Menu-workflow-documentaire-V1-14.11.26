@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownToLine,
+  Check,
+  ChevronRight,
   FileSpreadsheet,
   FileText,
   Folder,
@@ -11,6 +13,7 @@ import {
   Menu,
   Monitor,
   Moon,
+  Palette,
   Paperclip,
   Play,
   Plus,
@@ -54,6 +57,11 @@ import {
   ChatLateralDocViewer,
   resolveNavigableDocumentsForItems,
 } from './ChatLateralDocViewer';
+import {
+  getWorkflowTheme,
+  WORKFLOW_THEMES,
+  WorkflowThemeId,
+} from '../utils/workflowTheme';
 
 export interface EauditMissionHistoryEntry {
   id: string;
@@ -89,8 +97,14 @@ interface EauditChatWorkspaceProps {
   session: ClientSessionConfig;
   totalTablesCount: number;
   workflowViewMode: WorkflowViewMode;
+  workflowThemeId?: WorkflowThemeId;
+  onSelectWorkflowTheme?: (themeId: WorkflowThemeId) => void;
   onOpenWorkflows: (openApi?: boolean) => void;
   onOpenDomClassifier: () => void;
+  externalEngineMode?: {
+    mode: 'standard-n8n' | 'multi-workflow';
+    nonce: number;
+  };
 }
 
 const EauditEmblem: React.FC<{ size?: 'sm' | 'lg' }> = ({ size = 'sm' }) => {
@@ -150,13 +164,27 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
   session,
   totalTablesCount,
   workflowViewMode,
+  workflowThemeId,
+  onSelectWorkflowTheme,
   onOpenWorkflows,
   onOpenDomClassifier,
+  externalEngineMode,
 }) => {
+  const activeTheme = useMemo(
+    () => getWorkflowTheme(workflowThemeId),
+    [workflowThemeId]
+  );
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [showSidebarThemes, setShowSidebarThemes] = useState(false);
   const [engineMode, setEngineMode] = useState<'standard-n8n' | 'multi-workflow'>(
     'standard-n8n'
   );
+
+  useEffect(() => {
+    if (externalEngineMode && externalEngineMode.nonce > 0) {
+      setEngineMode(externalEngineMode.mode);
+    }
+  }, [externalEngineMode]);
   const [historyQuery, setHistoryQuery] = useState('');
   const [savedMissions, setSavedMissions] = useState<EauditMissionHistoryEntry[]>([]);
   const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
@@ -329,27 +357,56 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
 
   const isSplitOpen = lateralViewer !== null && !isLateralFullscreen;
 
+  const sidebarSurfaceBg = activeTheme.isLight
+    ? activeTheme.appBg
+    : activeTheme.panelBg;
+  const sidebarBorderColor = activeTheme.isLight
+    ? activeTheme.surfaceBorder
+    : activeTheme.panelBorder;
+  const sidebarTextColor = activeTheme.isLight
+    ? activeTheme.textPrimary
+    : activeTheme.panelText;
+  const sidebarMutedColor = activeTheme.isLight
+    ? activeTheme.textSecondary
+    : activeTheme.panelMutedText;
+
   return (
     <section
       id="mission-workspace"
       aria-label="Interface E-audit et chat documentaire"
-      className="flex h-[calc(100vh-57px)] w-full overflow-hidden bg-white text-slate-900"
+      className="flex h-[calc(100vh-57px)] w-full overflow-hidden transition-colors duration-200"
+      style={{
+        backgroundColor: activeTheme.appBg,
+        color: activeTheme.textPrimary,
+      }}
     >
       {/* Barre latérale gauche E-audit (historique & nouvelle mission) */}
       {sidebarOpen && (
         <aside
+          data-demo-id="eaudit-sidebar"
           aria-label="Barre latérale E-audit"
-          className="flex w-[256px] shrink-0 flex-col border-r border-slate-200/80 bg-[#FAF8F7]"
+          className="flex w-[256px] shrink-0 flex-col border-r transition-colors duration-200"
+          style={{
+            backgroundColor: sidebarSurfaceBg,
+            color: sidebarTextColor,
+            borderColor: sidebarBorderColor,
+          }}
         >
           {/* En-tête logo E-audit */}
           <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <EauditEmblem size="sm" />
               <div className="min-w-0 leading-tight">
-                <div className="font-display truncate text-[14px] font-bold text-slate-900">
+                <div
+                  className="font-display truncate text-[14px] font-bold"
+                  style={{ color: sidebarTextColor }}
+                >
                   E-audit Workflow
                 </div>
-                <div className="truncate text-[9px] font-semibold tracking-wider text-slate-500 uppercase">
+                <div
+                  className="truncate text-[9px] font-semibold tracking-wider uppercase"
+                  style={{ color: sidebarMutedColor }}
+                >
                   Audit &amp; Contrôle
                 </div>
               </div>
@@ -359,7 +416,8 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
               onClick={() => setSidebarOpen(false)}
               title="Masquer la barre latérale"
               aria-label="Masquer la barre latérale E-audit"
-              className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900 cursor-pointer"
+              className="rounded-md p-1.5 transition-colors hover:opacity-80 cursor-pointer"
+              style={{ color: sidebarMutedColor }}
             >
               <Menu className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -369,8 +427,13 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
           <div className="px-3 pb-2.5">
             <button
               type="button"
+              data-demo-id="btn-new-mission"
               onClick={handleStartNewMission}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#7A1C1C] px-3.5 py-2.5 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-[#641515] cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-lg px-3.5 py-2.5 text-[13px] font-semibold shadow-xs transition-colors hover:opacity-95 cursor-pointer"
+              style={{
+                backgroundColor: activeTheme.primaryBtnBg,
+                color: activeTheme.primaryBtnText,
+              }}
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Nouvelle mission</span>
@@ -381,8 +444,14 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
           <div className="px-3 pb-2.5">
             <div
               role="tablist"
+              data-demo-id="engine-mode-tabs"
               aria-label="Mode d'exécution E-audit"
-              className="grid grid-cols-2 rounded-lg bg-slate-200/80 p-0.5 text-[11px]"
+              className="grid grid-cols-2 rounded-lg p-0.5 text-[11px]"
+              style={{
+                backgroundColor: activeTheme.isDarkSurface
+                  ? activeTheme.surfaceBg
+                  : activeTheme.surfaceMutedBg,
+              }}
             >
               <button
                 type="button"
@@ -390,10 +459,18 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                 aria-selected={engineMode === 'standard-n8n'}
                 onClick={() => setEngineMode('standard-n8n')}
                 className={`rounded-md px-2 py-1.5 font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  engineMode === 'standard-n8n'
-                    ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                    : 'text-slate-600 hover:text-slate-900'
+                  engineMode === 'standard-n8n' ? 'shadow-xs font-semibold' : ''
                 }`}
+                style={
+                  engineMode === 'standard-n8n'
+                    ? {
+                        backgroundColor: activeTheme.isDarkSurface
+                          ? activeTheme.sidebarActiveBg
+                          : activeTheme.surfaceBg,
+                        color: activeTheme.textPrimary,
+                      }
+                    : { color: sidebarMutedColor }
+                }
               >
                 Standard n8n
               </button>
@@ -403,21 +480,127 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                 aria-selected={engineMode === 'multi-workflow'}
                 onClick={() => setEngineMode('multi-workflow')}
                 className={`rounded-md px-2 py-1.5 font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  engineMode === 'multi-workflow'
-                    ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                    : 'text-slate-600 hover:text-slate-900'
+                  engineMode === 'multi-workflow' ? 'shadow-xs font-semibold' : ''
                 }`}
+                style={
+                  engineMode === 'multi-workflow'
+                    ? {
+                        backgroundColor: activeTheme.isDarkSurface
+                          ? activeTheme.sidebarActiveBg
+                          : activeTheme.surfaceBg,
+                        color: activeTheme.textPrimary,
+                      }
+                    : { color: sidebarMutedColor }
+                }
               >
                 Multi-Workflow
               </button>
             </div>
           </div>
 
+          {/* Sélecteur Thèmes dans la barre latérale */}
+          <div className="px-3 pb-2.5">
+            <button
+              type="button"
+              aria-expanded={showSidebarThemes}
+              onClick={() => setShowSidebarThemes((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer"
+              style={{
+                backgroundColor: showSidebarThemes
+                  ? activeTheme.sidebarActiveBg
+                  : activeTheme.isDarkSurface
+                  ? activeTheme.surfaceBg
+                  : activeTheme.surfaceBg,
+                borderColor: sidebarBorderColor,
+                color: sidebarTextColor,
+              }}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Thèmes</span>
+              </span>
+              <span className="flex items-center gap-1.5 text-[11px]" style={{ color: sidebarMutedColor }}>
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full border"
+                  style={{
+                    backgroundColor: activeTheme.swatchHex,
+                    borderColor: activeTheme.swatchBorderHex,
+                  }}
+                  aria-hidden="true"
+                />
+                <span className="max-w-[78px] truncate">{activeTheme.label}</span>
+                <ChevronRight
+                  className={`h-3 w-3 transition-transform ${
+                    showSidebarThemes ? 'rotate-90' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+
+            {showSidebarThemes && (
+              <div
+                role="menu"
+                aria-label="Choisir un thème dans la barre latérale"
+                className="mt-1.5 max-h-52 space-y-0.5 overflow-y-auto rounded-lg border p-1 shadow-sm"
+                style={{
+                  backgroundColor: activeTheme.surfaceBg,
+                  borderColor: sidebarBorderColor,
+                }}
+              >
+                {WORKFLOW_THEMES.map((theme) => {
+                  const isSelected = theme.id === activeTheme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isSelected}
+                      onClick={() => {
+                        onSelectWorkflowTheme?.(theme.id);
+                        setShowSidebarThemes(false);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
+                        isSelected ? 'font-semibold' : 'hover:opacity-85'
+                      }`}
+                      style={
+                        isSelected
+                          ? {
+                              backgroundColor: activeTheme.sidebarActiveBg,
+                              color: activeTheme.isDarkSurface
+                                ? activeTheme.textPrimary
+                                : activeTheme.sidebarActiveText,
+                            }
+                          : { color: activeTheme.textPrimary }
+                      }
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full border"
+                          style={{
+                            backgroundColor: theme.swatchHex,
+                            borderColor: theme.swatchBorderHex,
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{theme.label}</span>
+                      </span>
+                      {isSelected && (
+                        <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Champ de recherche historique */}
           <div className="px-3 pb-3">
             <div className="relative">
               <Search
-                className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2"
+                style={{ color: sidebarMutedColor }}
                 aria-hidden="true"
               />
               <input
@@ -426,19 +609,30 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                 onChange={(e) => setHistoryQuery(e.target.value)}
                 placeholder="Rechercher..."
                 aria-label="Rechercher dans l'historique des missions"
-                className="w-full rounded-lg border border-slate-200/90 bg-white py-1.5 pr-2.5 pl-8 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#7A1C1C]/40 focus:outline-none"
+                className="w-full rounded-lg border py-1.5 pr-2.5 pl-8 text-xs focus:outline-none"
+                style={{
+                  backgroundColor: activeTheme.surfaceBg,
+                  borderColor: sidebarBorderColor,
+                  color: activeTheme.textPrimary,
+                }}
               />
             </div>
           </div>
 
           {/* Historique des missions */}
           <div className="flex-1 overflow-y-auto px-3 py-1">
-            <div className="mb-2 px-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase tabular-nums">
+            <div
+              className="mb-2 px-1 text-[10px] font-semibold tracking-wider uppercase tabular-nums"
+              style={{ color: sidebarMutedColor }}
+            >
               Historique ({filteredHistory.length})
             </div>
 
             {filteredHistory.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-400">
+              <div
+                className="py-6 text-center text-xs"
+                style={{ color: sidebarMutedColor }}
+              >
                 Aucune mission enregistrée
               </div>
             ) : (
@@ -451,13 +645,24 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                       type="button"
                       onClick={() => handleSelectMissionFromHistory(item)}
                       className={`w-full rounded-lg px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-[#EFE7E4] font-semibold text-[#5B211F]'
-                          : 'text-slate-700 hover:bg-slate-200/60'
+                        isActive ? 'font-semibold' : 'hover:opacity-85'
                       }`}
+                      style={
+                        isActive
+                          ? {
+                              backgroundColor: activeTheme.sidebarActiveBg,
+                              color: activeTheme.isDarkSurface
+                                ? activeTheme.textPrimary
+                                : activeTheme.sidebarActiveText,
+                            }
+                          : { color: sidebarTextColor }
+                      }
                     >
                       <div className="truncate">{item.title}</div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400 font-mono tabular-nums">
+                      <div
+                        className="mt-0.5 flex items-center gap-1.5 text-[10px] font-mono tabular-nums"
+                        style={{ color: sidebarMutedColor }}
+                      >
                         <span>{item.createdAt}</span>
                         <span aria-hidden="true">·</span>
                         <span>{item.messages.length} msg</span>
@@ -470,17 +675,32 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
           </div>
 
           {/* Pied utilisateur & Administration */}
-          <div className="space-y-1.5 border-t border-slate-200/80 p-3">
+          <div
+            className="space-y-1.5 border-t p-3"
+            style={{ borderColor: sidebarBorderColor }}
+          >
             <div className="flex items-center justify-between gap-2 px-1 py-1">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EFE3E0] text-[#7A1C1C]">
+                <div
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: activeTheme.badgeBg,
+                    color: activeTheme.badgeText,
+                  }}
+                >
                   <User className="h-3.5 w-3.5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 leading-tight">
-                  <div className="truncate text-xs font-semibold text-slate-900">
+                  <div
+                    className="truncate text-xs font-semibold"
+                    style={{ color: sidebarTextColor }}
+                  >
                     {session.client || 'OHADA'}
                   </div>
-                  <div className="truncate text-[11px] text-slate-500">
+                  <div
+                    className="truncate text-[11px]"
+                    style={{ color: sidebarMutedColor }}
+                  >
                     Administrateur · {session.userSignature}
                   </div>
                 </div>
@@ -489,7 +709,8 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                 title={`Mode moteur : ${
                   engineMode === 'standard-n8n' ? 'Standard n8n' : 'Multi-Workflow'
                 }`}
-                className="rounded p-1 text-slate-400"
+                className="rounded p-1"
+                style={{ color: sidebarMutedColor }}
               >
                 <Moon className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
@@ -498,7 +719,11 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => onOpenWorkflows(false)}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#EFE7E4] px-3 py-2 text-xs font-medium text-[#5B211F] transition-colors hover:bg-[#E7DCD8] cursor-pointer"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors hover:opacity-90 cursor-pointer"
+              style={{
+                backgroundColor: activeTheme.badgeBg,
+                color: activeTheme.badgeText,
+              }}
             >
               <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Admin</span>
@@ -507,7 +732,12 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
             <button
               type="button"
               onClick={handleStartNewMission}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors hover:opacity-90 cursor-pointer"
+              style={{
+                backgroundColor: activeTheme.surfaceBg,
+                borderColor: sidebarBorderColor,
+                color: activeTheme.textPrimary,
+              }}
             >
               <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Se déconnecter</span>
@@ -519,7 +749,8 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
       {/* Fenêtre principale du Chat E-audit (référence 80% pour View transposable) */}
       <div
         id="eaudit-chat-window"
-        className="relative flex min-w-0 flex-1 flex-col bg-white overflow-hidden"
+        className="relative flex min-w-0 flex-1 flex-col overflow-hidden transition-colors duration-200"
+        style={{ backgroundColor: activeTheme.appBg }}
       >
         {lateralViewer && isLateralFullscreen ? (
           <ChatLateralDocViewer
@@ -555,14 +786,21 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row overflow-hidden">
             {/* Colonne gauche : Chat (plein largeur par défaut, ~42% quand panneau latéral ouvert) */}
             <div
-              className={`flex min-h-0 flex-col bg-white ${
+              className={`flex min-h-0 flex-col transition-colors duration-200 ${
                 isSplitOpen
                   ? 'h-[46%] lg:h-full lg:w-[42%] xl:w-[40%] shrink-0'
                   : 'flex-1 min-w-0'
               }`}
+              style={{ backgroundColor: activeTheme.appBg }}
             >
               {/* Barre supérieure du chat E-audit */}
-              <div className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-slate-200/90 bg-white px-4 lg:px-5">
+              <div
+                className="flex h-13 shrink-0 items-center justify-between gap-3 border-b px-4 lg:px-5"
+                style={{
+                  backgroundColor: activeTheme.appBg,
+                  borderColor: activeTheme.surfaceBorder,
+                }}
+              >
                 <div className="flex min-w-0 items-center gap-2.5">
                   {!sidebarOpen && (
                     <button
@@ -570,17 +808,32 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                       onClick={() => setSidebarOpen(true)}
                       title="Afficher la barre latérale E-audit"
                       aria-label="Afficher la barre latérale E-audit"
-                      className="rounded-md border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                      className="rounded-md border p-1.5 transition-colors hover:opacity-85 cursor-pointer"
+                      style={{
+                        backgroundColor: activeTheme.surfaceBg,
+                        borderColor: activeTheme.surfaceBorder,
+                        color: activeTheme.textPrimary,
+                      }}
                     >
                       <Menu className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
                   <EauditEmblem size="sm" />
-                  <span className="font-display text-sm font-bold text-slate-900 whitespace-nowrap">
+                  <span
+                    className="font-display text-sm font-bold whitespace-nowrap"
+                    style={{ color: activeTheme.textPrimary }}
+                  >
                     E-audit Workflow
                   </span>
                   {engineMode === 'multi-workflow' && (
-                    <span className="rounded border border-[#7A1C1C]/20 bg-[#FAF1F0] px-1.5 py-0.5 text-[10px] font-semibold text-[#7A1C1C] whitespace-nowrap">
+                    <span
+                      className="rounded border px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap"
+                      style={{
+                        backgroundColor: activeTheme.badgeBg,
+                        color: activeTheme.badgeText,
+                        borderColor: activeTheme.surfaceBorder,
+                      }}
+                    >
                       Multi-Workflow
                     </span>
                   )}
@@ -588,18 +841,31 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
 
                 <div className="flex items-center gap-2">
                   {!isSplitOpen && (
-                    <span className="hidden text-xs text-slate-400 xl:inline">
+                    <span
+                      className="hidden text-xs xl:inline"
+                      style={{ color: activeTheme.textSecondary }}
+                    >
                       Automatisez vos activités, d&apos;audit, risque et contrôle
                     </span>
                   )}
 
                   <button
                     type="button"
+                    data-demo-id="btn-dom-classifier"
                     onClick={onOpenDomClassifier}
                     title="Ouvrir l'indexation DOM des tables classées"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+                    style={{
+                      backgroundColor: activeTheme.surfaceBg,
+                      borderColor: activeTheme.surfaceBorder,
+                      color: activeTheme.textPrimary,
+                    }}
                   >
-                    <FolderTree className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                    <FolderTree
+                      className="h-3.5 w-3.5"
+                      style={{ color: activeTheme.textSecondary }}
+                      aria-hidden="true"
+                    />
                     <span className="font-mono tabular-nums">DOM ({totalTablesCount})</span>
                   </button>
 
@@ -608,7 +874,12 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                     onClick={() => onOpenWorkflows(false)}
                     title={`Ouvrir les Workflows documentaires (Mode actif : ${viewModeLabel})`}
                     aria-label="Ouvrir les Workflows documentaires"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors hover:opacity-90 cursor-pointer"
+                    style={{
+                      backgroundColor: activeTheme.surfaceBg,
+                      borderColor: activeTheme.surfaceBorder,
+                      color: activeTheme.textPrimary,
+                    }}
                   >
                     <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -616,9 +887,18 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenWorkflows(false)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+                    style={{
+                      backgroundColor: activeTheme.surfaceBg,
+                      borderColor: activeTheme.surfaceBorder,
+                      color: activeTheme.textPrimary,
+                    }}
                   >
-                    <Shield className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                    <Shield
+                      className="h-3.5 w-3.5"
+                      style={{ color: activeTheme.textSecondary }}
+                      aria-hidden="true"
+                    />
                     <span>Admin</span>
                   </button>
                 </div>
@@ -632,11 +912,23 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                 {messages.length === 0 ? (
                   <div className="flex h-full min-h-[220px] flex-col items-center justify-center px-4 text-center">
                     <EauditEmblem size="lg" />
-                    <h1 className="mt-5 font-display text-xl font-bold tracking-tight text-slate-900">
+                    <h1
+                      className="mt-5 font-display text-xl font-bold tracking-tight"
+                      style={{ color: activeTheme.textPrimary }}
+                    >
                       Bienvenue sur E-audit Workflow
                     </h1>
-                    <p className="mt-2 max-w-md text-[13px] leading-relaxed text-slate-500">
-                      Utilisez le menu <strong className="font-semibold text-slate-700">Démarrer</strong>{' '}
+                    <p
+                      className="mt-2 max-w-md text-[13px] leading-relaxed"
+                      style={{ color: activeTheme.textSecondary }}
+                    >
+                      Utilisez le menu{' '}
+                      <strong
+                        className="font-semibold"
+                        style={{ color: activeTheme.textPrimary }}
+                      >
+                        Démarrer
+                      </strong>{' '}
                       ci-dessous ou intégrez un document, une collection documentaire ou un dossier depuis les Workflows.
                     </p>
                   </div>
@@ -651,14 +943,25 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                           key={msg.id}
                           data-role={msg.role}
                           data-message-id={msg.id}
-                          className={`rounded-xl border p-4 ${
-                            isAssistant
-                              ? 'border-slate-200 bg-white shadow-xs'
-                              : 'border-[#E6D6D3] bg-[#FAF6F5]'
-                          }`}
+                          className="rounded-xl border p-4 shadow-xs"
+                          style={{
+                            backgroundColor: isAssistant
+                              ? activeTheme.surfaceBg
+                              : activeTheme.surfaceMutedBg,
+                            borderColor: activeTheme.surfaceBorder,
+                            color: activeTheme.textPrimary,
+                          }}
                         >
-                          <div className="flex items-center gap-2 text-xs text-slate-500">
-                            <span className="font-semibold text-slate-900">{msg.author}</span>
+                          <div
+                            className="flex items-center gap-2 text-xs"
+                            style={{ color: activeTheme.textSecondary }}
+                          >
+                            <span
+                              className="font-semibold"
+                              style={{ color: activeTheme.textPrimary }}
+                            >
+                              {msg.author}
+                            </span>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono tabular-nums">{msg.timestamp}</span>
                           </div>
@@ -684,16 +987,30 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                                       }
                                     }}
                                     title="Cliquer pour afficher ce document / ses tables sur le côté droit"
-                                    className={`group flex items-center justify-between gap-3 rounded-xl border bg-white p-2.5 text-left transition-all cursor-pointer ${
-                                      isActiveCard
-                                        ? 'border-[#7A1C1C] ring-1 ring-[#7A1C1C] shadow-xs'
-                                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/70'
-                                    }`}
+                                    className="group flex items-center justify-between gap-3 rounded-xl border p-2.5 text-left transition-all cursor-pointer"
+                                    style={{
+                                      backgroundColor: activeTheme.surfaceBg,
+                                      borderColor: isActiveCard
+                                        ? activeTheme.primaryBtnBg
+                                        : activeTheme.surfaceBorder,
+                                      boxShadow: isActiveCard
+                                        ? `0 0 0 1px ${activeTheme.primaryBtnBg}`
+                                        : undefined,
+                                    }}
                                   >
                                     <div className="flex min-w-0 items-center gap-3">
-                                      <div className="flex h-11 w-10 shrink-0 flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
+                                      <div
+                                        className="flex h-11 w-10 shrink-0 flex-col items-center justify-center rounded-lg border"
+                                        style={{
+                                          backgroundColor: activeTheme.surfaceMutedBg,
+                                          borderColor: activeTheme.surfaceBorder,
+                                        }}
+                                      >
                                         {renderAttachmentIcon(att, 'h-4 w-4')}
-                                        <span className="mt-0.5 font-mono text-[8px] font-semibold uppercase text-slate-400">
+                                        <span
+                                          className="mt-0.5 font-mono text-[8px] font-semibold uppercase"
+                                          style={{ color: activeTheme.textSecondary }}
+                                        >
                                           {att.kind === 'collection'
                                             ? 'COL'
                                             : att.kind === 'dossier'
@@ -703,10 +1020,16 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                                       </div>
 
                                       <div className="min-w-0">
-                                        <div className="truncate text-xs font-semibold text-slate-900">
+                                        <div
+                                          className="truncate text-xs font-semibold"
+                                          style={{ color: activeTheme.textPrimary }}
+                                        >
                                           {att.label}
                                         </div>
-                                        <div className="mt-0.5 text-[11px] text-slate-500">
+                                        <div
+                                          className="mt-0.5 text-[11px]"
+                                          style={{ color: activeTheme.textSecondary }}
+                                        >
                                           {formatAttachmentMeta(att)}
                                         </div>
                                       </div>
@@ -721,7 +1044,12 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                                         }}
                                         title="Réintégrer dans la zone de saisie"
                                         aria-label={`Réintégrer ${att.label} dans la zone de saisie`}
-                                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:border-[#7A1C1C]/40 hover:bg-[#FAF1F0] hover:text-[#7A1C1C] cursor-pointer"
+                                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors hover:opacity-85 cursor-pointer"
+                                        style={{
+                                          backgroundColor: activeTheme.surfaceMutedBg,
+                                          borderColor: activeTheme.surfaceBorder,
+                                          color: activeTheme.textPrimary,
+                                        }}
                                       >
                                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                                       </button>
@@ -733,7 +1061,12 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                                         }}
                                         title="Télécharger"
                                         aria-label={`Télécharger ${att.label}`}
-                                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors hover:opacity-85 cursor-pointer"
+                                        style={{
+                                          backgroundColor: activeTheme.surfaceMutedBg,
+                                          borderColor: activeTheme.surfaceBorder,
+                                          color: activeTheme.textPrimary,
+                                        }}
                                       >
                                         <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
                                       </button>
@@ -744,7 +1077,12 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                             </div>
                           )}
 
-                          <p className="mt-2 text-sm leading-relaxed text-slate-700">{msg.content}</p>
+                          <p
+                            className="mt-2 text-sm leading-relaxed"
+                            style={{ color: activeTheme.textPrimary }}
+                          >
+                            {msg.content}
+                          </p>
 
                           {msg.table && (
                             <div className="mt-3 overflow-hidden rounded-lg border border-slate-300/90 bg-white shadow-[0_6px_18px_-3px_rgba(15,23,42,0.18),0_3px_8px_-2px_rgba(15,23,42,0.12)]">
@@ -789,27 +1127,47 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
               </div>
 
               {/* Zone de saisie inférieure du chat E-audit */}
-              <div className="shrink-0 bg-white px-4 pt-2 pb-4 lg:px-6 lg:pb-5">
+              <div
+                className="shrink-0 px-4 pt-2 pb-4 lg:px-6 lg:pb-5"
+                style={{ backgroundColor: activeTheme.appBg }}
+              >
                 <form
+                  data-demo-id="eaudit-composer"
                   onSubmit={handleFormSubmit}
-                  className="relative mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white px-4 pt-3 pb-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)] focus-within:border-[#7A1C1C]/40 focus-within:ring-2 focus-within:ring-[#7A1C1C]/10"
+                  className="relative mx-auto max-w-3xl rounded-2xl border px-4 pt-3 pb-2.5 shadow-[0_2px_14px_rgba(15,23,42,0.08)]"
+                  style={{
+                    backgroundColor: activeTheme.surfaceBg,
+                    borderColor: activeTheme.surfaceBorder,
+                  }}
                 >
                   {/* Menu Démarrer dépliant */}
                   {showStartMenu && (
                     <div
                       role="menu"
                       aria-label="Menu Démarrer E-audit"
-                      className="absolute bottom-full left-0 z-20 mb-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
+                      className="absolute bottom-full left-0 z-20 mb-2 w-80 rounded-xl border p-2 shadow-xl"
+                      style={{
+                        backgroundColor: activeTheme.surfaceBg,
+                        borderColor: activeTheme.surfaceBorder,
+                        color: activeTheme.textPrimary,
+                      }}
                     >
-                      <div className="mb-1.5 flex items-center justify-between border-b border-slate-100 px-2 pb-1.5">
-                        <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                      <div
+                        className="mb-1.5 flex items-center justify-between border-b px-2 pb-1.5"
+                        style={{ borderColor: activeTheme.surfaceBorder }}
+                      >
+                        <span
+                          className="text-[11px] font-semibold tracking-wider uppercase"
+                          style={{ color: activeTheme.textSecondary }}
+                        >
                           Générateurs d&apos;étapes &amp; workflows
                         </span>
                         <button
                           type="button"
                           onClick={() => setShowStartMenu(false)}
                           aria-label="Fermer Démarrer"
-                          className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                          className="rounded p-0.5 hover:opacity-80 cursor-pointer"
+                          style={{ color: activeTheme.textSecondary }}
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -824,13 +1182,21 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                               onAppendTemplate(tpl.id);
                               setShowStartMenu(false);
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-[#FAF1F0] hover:text-[#7A1C1C] cursor-pointer"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors hover:opacity-85 cursor-pointer"
+                            style={{ color: activeTheme.textPrimary }}
                           >
-                            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#7A1C1C]" aria-hidden="true" />
+                            <Sparkles
+                              className="h-3.5 w-3.5 shrink-0"
+                              style={{ color: activeTheme.primaryBtnBg }}
+                              aria-hidden="true"
+                            />
                             <span className="truncate">{tpl.label}</span>
                           </button>
                         ))}
-                        <div className="border-t border-slate-100 pt-1">
+                        <div
+                          className="border-t pt-1"
+                          style={{ borderColor: activeTheme.surfaceBorder }}
+                        >
                           <button
                             type="button"
                             role="menuitem"
@@ -838,9 +1204,14 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                               onLoadDemoConversation();
                               setShowStartMenu(false);
                             }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors hover:opacity-85 cursor-pointer"
+                            style={{ color: activeTheme.textPrimary }}
                           >
-                            <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                            <FileText
+                              className="h-3.5 w-3.5 shrink-0"
+                              style={{ color: activeTheme.textSecondary }}
+                              aria-hidden="true"
+                            />
                             <span>Charger session démo complète (3 étapes)</span>
                           </button>
                         </div>
@@ -872,17 +1243,35 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                               }
                             }}
                             title="Cliquer sur l'icône ou l'élément pour l'afficher sur le côté droit"
-                            className={`inline-flex max-w-[270px] items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
+                            className="inline-flex max-w-[270px] items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs transition-colors cursor-pointer"
+                            style={
                               isOpenInSide
-                                ? 'border-[#7A1C1C] bg-[#FAF1F0] text-[#5B211F] ring-1 ring-[#7A1C1C]/40'
-                                : 'border-slate-200 bg-slate-100/80 text-slate-800 hover:border-slate-300 hover:bg-slate-100'
-                            }`}
+                                ? {
+                                    borderColor: activeTheme.primaryBtnBg,
+                                    backgroundColor: activeTheme.badgeBg,
+                                    color: activeTheme.badgeText,
+                                  }
+                                : {
+                                    borderColor: activeTheme.surfaceBorder,
+                                    backgroundColor: activeTheme.surfaceMutedBg,
+                                    color: activeTheme.textPrimary,
+                                  }
+                            }
                           >
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200/80 bg-white">
+                            <span
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border"
+                              style={{
+                                backgroundColor: activeTheme.surfaceBg,
+                                borderColor: activeTheme.surfaceBorder,
+                              }}
+                            >
                               {renderAttachmentIcon(item, 'h-3.5 w-3.5')}
                             </span>
                             <span className="min-w-0 truncate font-medium">{item.label}</span>
-                            <span className="shrink-0 text-[10px] text-slate-500 whitespace-nowrap">
+                            <span
+                              className="shrink-0 text-[10px] whitespace-nowrap"
+                              style={{ color: activeTheme.textSecondary }}
+                            >
                               {item.kind === 'document'
                                 ? (item.sourceDocFormat || 'DOCX').toUpperCase()
                                 : `${item.docCount} doc`}
@@ -894,7 +1283,8 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                                 onRemoveAttachedItem(item.id);
                               }}
                               aria-label={`Retirer ${item.label}`}
-                              className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-200/80 hover:text-slate-700 cursor-pointer"
+                              className="shrink-0 rounded p-0.5 hover:opacity-80 cursor-pointer"
+                              style={{ color: activeTheme.textSecondary }}
                             >
                               <X className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -916,20 +1306,31 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                     }}
                     placeholder="Saisissez votre commande d'audit ou sélectionnez via Démarrer... (Entrée pour envoyer)"
                     aria-label="Zone de commande E-audit"
-                    className="w-full resize-none border-0 bg-transparent text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                    className="w-full resize-none border-0 bg-transparent text-[13px] placeholder:opacity-60 focus:outline-none"
+                    style={{ color: activeTheme.textPrimary }}
                   />
 
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
+                        data-demo-id="btn-start-menu"
                         aria-expanded={showStartMenu}
                         onClick={() => setShowStartMenu((v) => !v)}
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+                        style={
                           showStartMenu
-                            ? 'border-[#7A1C1C]/40 bg-[#FAF1F0] text-[#7A1C1C]'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                        }`}
+                            ? {
+                                borderColor: activeTheme.primaryBtnBg,
+                                backgroundColor: activeTheme.badgeBg,
+                                color: activeTheme.badgeText,
+                              }
+                            : {
+                                borderColor: activeTheme.surfaceBorder,
+                                backgroundColor: activeTheme.surfaceMutedBg,
+                                color: activeTheme.textPrimary,
+                              }
+                        }
                       >
                         <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
                         <span>Démarrer</span>
@@ -937,10 +1338,16 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
 
                       <button
                         type="button"
+                        data-demo-id="btn-api-keys"
                         onClick={() => onOpenWorkflows(true)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+                        style={{
+                          borderColor: activeTheme.surfaceBorder,
+                          backgroundColor: activeTheme.surfaceMutedBg,
+                          color: activeTheme.textPrimary,
+                        }}
                       >
-                        <KeyRound className="h-3 w-3 shrink-0 text-amber-600" aria-hidden="true" />
+                        <KeyRound className="h-3 w-3 shrink-0 text-amber-500" aria-hidden="true" />
                         <span>Clés API</span>
                       </button>
 
@@ -949,7 +1356,8 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
                         onClick={() => onOpenWorkflows(false)}
                         title="Sélectionner un document, collection ou dossier depuis les Workflows"
                         aria-label="Attacher un document depuis les Workflows"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:opacity-80 cursor-pointer"
+                        style={{ color: activeTheme.textSecondary }}
                       >
                         <Paperclip className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -957,11 +1365,12 @@ export const EauditChatWorkspace: React.FC<EauditChatWorkspaceProps> = ({
 
                     <button
                       type="submit"
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        promptInput.trim() || attachedItems.length > 0
-                          ? 'bg-[#7A1C1C] hover:bg-[#641515]'
-                          : 'bg-[#C3A3A0] hover:bg-[#AD8581]'
-                      }`}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold transition-opacity hover:opacity-95 whitespace-nowrap shrink-0 cursor-pointer"
+                      style={{
+                        backgroundColor: activeTheme.primaryBtnBg,
+                        color: activeTheme.primaryBtnText,
+                        opacity: promptInput.trim() || attachedItems.length > 0 ? 1 : 0.72,
+                      }}
                     >
                       <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Envoyer</span>

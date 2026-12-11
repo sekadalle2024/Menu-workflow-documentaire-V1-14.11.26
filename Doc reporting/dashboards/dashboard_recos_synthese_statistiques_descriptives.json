@@ -1,0 +1,422 @@
+{
+  "schema_version": "1.0.0",
+  "dashboard_id": "recos-synthese",
+  "trigramme": "RCD",
+  "titre": "Tableau Synthèse Recos — Suivi consolidé par Statut, Risque, Cycle & Direction",
+  "exported_at": "2026-12-06T16:44:41.069Z",
+  "perimetre": {
+    "source": "RECOS_DEMO (Vue Synthèse Recos)",
+    "total_recommandations": 90,
+    "nombre_cycles": 10,
+    "nombre_directions": 15
+  },
+  "catalogue_natures_statistiques_descriptives": [
+    {
+      "numero": 1,
+      "code_svg": "RCD-01",
+      "id": "rd-kpi",
+      "nature_statistique_descriptive": "INDICATEURS CLÉS · VUE EXÉCUTIVE"
+    },
+    {
+      "numero": 2,
+      "code_svg": "RCD-02",
+      "id": "rd-donut",
+      "nature_statistique_descriptive": "RÉPARTITION PAR STATUT · ANNEAU"
+    },
+    {
+      "numero": 3,
+      "code_svg": "RCD-03",
+      "id": "rd-matrix",
+      "nature_statistique_descriptive": "ANALYSE BIVARIÉE · MATRICE RISQUE × STATUT"
+    },
+    {
+      "numero": 4,
+      "code_svg": "RCD-04",
+      "id": "rd-cycles-directions",
+      "nature_statistique_descriptive": "VENTILATION ORGANISATIONNELLE · BARRES EMPILÉES"
+    }
+  ],
+  "composants": [
+    {
+      "numero": 1,
+      "code_svg": "RCD-01",
+      "id": "rd-kpi",
+      "nature_statistique_descriptive": "INDICATEURS CLÉS · VUE EXÉCUTIVE",
+      "description_statistique_descriptive": {
+        "titre": "Bandeau des 5 Indicateurs Recos",
+        "nature_du_composant": "Cinq cartes de synthèse calculées sur les données initiales non filtrées du référentiel des recommandations.",
+        "ce_qu_il_explique": "Mesure le stock total, le taux de réalisation (%), le nombre de retards sur échéance, les critiques encore ouvertes et les reports de délai.",
+        "constats_cles_initiaux": [
+          "90 recommandations suivies · 41 réalisées soit 46%.",
+          "49 en retard (échéance dépassée non réalisée) · 17 critiques ouvertes · 12 reports effectifs."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Taux de réalisation positif (+%)",
+            "tonalite": "positive",
+            "interpretation": "Plus le pourcentage approche 100 %, plus les plans d’action sont apurés."
+          },
+          {
+            "condition_ou_etat": "En retard / Critiques ouvertes (> 0)",
+            "tonalite": "critical",
+            "interpretation": "Exposition directe à des faiblesses majeures ou critiques non corrigées."
+          },
+          {
+            "condition_ou_etat": "Reports (> 0)",
+            "tonalite": "warning",
+            "interpretation": "Prolongations de délai initial traduisant des blocages d’exécution."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "total_recommandations": 90,
+        "realisees": 41,
+        "taux_realisation_pct": 46,
+        "en_retard": 49,
+        "critiques_ouvertes": 17,
+        "reports_effectifs": 12
+      }
+    },
+    {
+      "numero": 2,
+      "code_svg": "RCD-02",
+      "id": "rd-donut",
+      "nature_statistique_descriptive": "RÉPARTITION PAR STATUT · ANNEAU",
+      "description_statistique_descriptive": {
+        "titre": "Répartition par statut",
+        "nature_du_composant": "Ventilation des recommandations initiales entre Réalisé, En attente, Reporté et Non réalisé.",
+        "ce_qu_il_explique": "Montre la proportion exacte de chaque statut et met en évidence les constats restant à traiter.",
+        "constats_cles_initiaux": [
+          "Réalisé : 41 (46%)",
+          "En attente : 23 (26%)",
+          "Reporté : 12 (13%)",
+          "Non réalisé : 14 (16%)"
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Réalisé",
+            "tonalite": "positive",
+            "interpretation": "Recommandation mise en œuvre et clôturée."
+          },
+          {
+            "condition_ou_etat": "En attente / Reporté",
+            "tonalite": "warning",
+            "interpretation": "Traitement en cours ou échéance décalée."
+          },
+          {
+            "condition_ou_etat": "Non réalisé",
+            "tonalite": "critical",
+            "interpretation": "Absence de mise en œuvre : escalade requise."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "total": 90,
+        "segments": [
+          {
+            "statut": "Réalisé",
+            "count": 41,
+            "pct": 45.6
+          },
+          {
+            "statut": "En attente",
+            "count": 23,
+            "pct": 25.6
+          },
+          {
+            "statut": "Reporté",
+            "count": 12,
+            "pct": 13.3
+          },
+          {
+            "statut": "Non réalisé",
+            "count": 14,
+            "pct": 15.6
+          }
+        ]
+      }
+    },
+    {
+      "numero": 3,
+      "code_svg": "RCD-03",
+      "id": "rd-matrix",
+      "nature_statistique_descriptive": "ANALYSE BIVARIÉE · MATRICE RISQUE × STATUT",
+      "description_statistique_descriptive": {
+        "titre": "Matrice Risque × Statut",
+        "nature_du_composant": "Tableau croisé des niveaux de risque (Critique, Majeur, Modéré) et des statuts de réalisation.",
+        "ce_qu_il_explique": "Isole les points critiques non réalisés afin de prioriser les relances de la Direction Générale.",
+        "constats_cles_initiaux": [
+          "Critique : 19 Réalisé, 9 En attente, 4 Reporté, 4 Non réalisé (total 36).",
+          "Majeur : 17 Réalisé, 9 En attente, 5 Reporté, 9 Non réalisé (total 40)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Critique × Non réalisé / Reporté",
+            "tonalite": "critical",
+            "interpretation": "Zone de risque maximal exigeant une action corrective immédiate."
+          },
+          {
+            "condition_ou_etat": "Colonne Réalisé",
+            "tonalite": "positive",
+            "interpretation": "Risque maîtrisé par exécution effective."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "matrice": {
+          "Critique": {
+            "Réalisé": 19,
+            "En attente": 9,
+            "Reporté": 4,
+            "Non réalisé": 4
+          },
+          "Majeur": {
+            "Réalisé": 17,
+            "En attente": 9,
+            "Reporté": 5,
+            "Non réalisé": 9
+          },
+          "Modéré": {
+            "Réalisé": 5,
+            "En attente": 5,
+            "Reporté": 3,
+            "Non réalisé": 1
+          }
+        }
+      }
+    },
+    {
+      "numero": 4,
+      "code_svg": "RCD-04",
+      "id": "rd-cycles-directions",
+      "nature_statistique_descriptive": "VENTILATION ORGANISATIONNELLE · BARRES EMPILÉES",
+      "description_statistique_descriptive": {
+        "titre": "Avancement par Cycle et par Direction",
+        "nature_du_composant": "Barres de volume ventilées par statut pour chaque cycle d’audit et chaque direction responsable.",
+        "ce_qu_il_explique": "Compare la charge et le taux d’apurement entre processus (10 cycles) et entités (15 directions).",
+        "constats_cles_initiaux": [
+          "10 cycles à 9 recos chacun : Achats, Immobilisations et Gouvernance à 5/9 (56 %), Crédits et SI à 3/9 (33 %).",
+          "15 directions : Financière & Comptable porte 36 recos (40 % du stock, 18 réalisées / 18 ouvertes)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Dominante verte",
+            "tonalite": "positive",
+            "interpretation": "Forte maturité de clôture sur le périmètre."
+          },
+          {
+            "condition_ou_etat": "Dominante rouge/orange",
+            "tonalite": "critical",
+            "interpretation": "Concentration de retards ou reports sur cette entité."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "cycles": [
+          {
+            "cycle": "Trésorerie",
+            "total": 9,
+            "realise": 4,
+            "enAttente": 2,
+            "reporte": 2,
+            "nonRealise": 1
+          },
+          {
+            "cycle": "Achats",
+            "total": 9,
+            "realise": 5,
+            "enAttente": 1,
+            "reporte": 1,
+            "nonRealise": 2
+          },
+          {
+            "cycle": "Ventes",
+            "total": 9,
+            "realise": 4,
+            "enAttente": 2,
+            "reporte": 1,
+            "nonRealise": 2
+          },
+          {
+            "cycle": "Paie & RH",
+            "total": 9,
+            "realise": 4,
+            "enAttente": 3,
+            "reporte": 1,
+            "nonRealise": 1
+          },
+          {
+            "cycle": "Immobilisations",
+            "total": 9,
+            "realise": 5,
+            "enAttente": 1,
+            "reporte": 1,
+            "nonRealise": 2
+          },
+          {
+            "cycle": "Stocks",
+            "total": 9,
+            "realise": 4,
+            "enAttente": 3,
+            "reporte": 1,
+            "nonRealise": 1
+          },
+          {
+            "cycle": "Comptabilité",
+            "total": 9,
+            "realise": 4,
+            "enAttente": 2,
+            "reporte": 1,
+            "nonRealise": 2
+          },
+          {
+            "cycle": "Crédits",
+            "total": 9,
+            "realise": 3,
+            "enAttente": 4,
+            "reporte": 1,
+            "nonRealise": 1
+          },
+          {
+            "cycle": "Systèmes d’Information",
+            "total": 9,
+            "realise": 3,
+            "enAttente": 3,
+            "reporte": 2,
+            "nonRealise": 1
+          },
+          {
+            "cycle": "Gouvernance & Conformité",
+            "total": 9,
+            "realise": 5,
+            "enAttente": 2,
+            "reporte": 1,
+            "nonRealise": 1
+          }
+        ],
+        "directions": [
+          {
+            "direction": "Audit Interne",
+            "total": 5,
+            "realise": 4,
+            "enAttente": 1,
+            "reporte": 0,
+            "nonRealise": 0
+          },
+          {
+            "direction": "Réseau & Agences",
+            "total": 2,
+            "realise": 1,
+            "enAttente": 0,
+            "reporte": 0,
+            "nonRealise": 1
+          },
+          {
+            "direction": "Financière & Comptable",
+            "total": 36,
+            "realise": 18,
+            "enAttente": 8,
+            "reporte": 3,
+            "nonRealise": 7
+          },
+          {
+            "direction": "Achats & Logistique",
+            "total": 8,
+            "realise": 2,
+            "enAttente": 2,
+            "reporte": 2,
+            "nonRealise": 2
+          },
+          {
+            "direction": "Commerciale",
+            "total": 5,
+            "realise": 1,
+            "enAttente": 2,
+            "reporte": 1,
+            "nonRealise": 1
+          },
+          {
+            "direction": "Ressources Humaines",
+            "total": 8,
+            "realise": 4,
+            "enAttente": 2,
+            "reporte": 1,
+            "nonRealise": 1
+          },
+          {
+            "direction": "Moyens Généraux",
+            "total": 2,
+            "realise": 2,
+            "enAttente": 0,
+            "reporte": 0,
+            "nonRealise": 0
+          },
+          {
+            "direction": "Juridique",
+            "total": 4,
+            "realise": 2,
+            "enAttente": 0,
+            "reporte": 1,
+            "nonRealise": 1
+          },
+          {
+            "direction": "Systèmes d’Information",
+            "total": 9,
+            "realise": 3,
+            "enAttente": 3,
+            "reporte": 2,
+            "nonRealise": 1
+          },
+          {
+            "direction": "Risques",
+            "total": 3,
+            "realise": 1,
+            "enAttente": 1,
+            "reporte": 1,
+            "nonRealise": 0
+          },
+          {
+            "direction": "Engagements",
+            "total": 2,
+            "realise": 0,
+            "enAttente": 2,
+            "reporte": 0,
+            "nonRealise": 0
+          },
+          {
+            "direction": "Technique",
+            "total": 3,
+            "realise": 1,
+            "enAttente": 1,
+            "reporte": 1,
+            "nonRealise": 0
+          },
+          {
+            "direction": "Opérations",
+            "total": 1,
+            "realise": 1,
+            "enAttente": 0,
+            "reporte": 0,
+            "nonRealise": 0
+          },
+          {
+            "direction": "Conformité",
+            "total": 1,
+            "realise": 1,
+            "enAttente": 0,
+            "reporte": 0,
+            "nonRealise": 0
+          },
+          {
+            "direction": "Contrôle Permanent",
+            "total": 1,
+            "realise": 0,
+            "enAttente": 1,
+            "reporte": 0,
+            "nonRealise": 0
+          }
+        ]
+      }
+    }
+  ]
+}

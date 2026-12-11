@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 340" width="1080" height="340" data-design-system="E-audit" data-category="01 · Boutons" data-motion-engine="remotion-three-paper-gsap">
+  <title>Boutons Principaux</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1080" height="340" fill="#F4E5E7"/>
+  <text x="40" y="44" font-family="Plus Jakarta Sans, sans-serif" font-size="18" font-weight="700" fill="#2A0A0E">Boutons Principaux E-audit · États &amp; Variantes</text><g id="card-btn-primary-default" data-motion-node="card-btn-primary-default">
+        <rect x="40" y="74" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="58" y="99" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Primaire actif</text>
+        <g id="btn-primary-default" data-motion-node="btn-primary-default" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="58" y="116" width="264" height="38" rx="8" fill="#8B0000" stroke="#F87171" stroke-width="1"/>
+      <g transform="translate(69, 128) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></g>
+      <text x="86" y="139" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Nouvelle mission</text>
+    </g>
+      </g><g id="card-btn-primary-hover" data-motion-node="card-btn-primary-hover">
+        <rect x="380" y="74" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="398" y="99" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Survol (Hover)</text>
+        <g id="btn-primary-hover" data-motion-node="btn-primary-hover" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="398" y="116" width="264" height="38" rx="8" fill="#A10D0D" stroke="#FB7185" stroke-width="1"/>
+      <g transform="translate(409, 128) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></g>
+      <text x="426" y="139" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Envoyer vers n8n</text>
+    </g>
+      </g><g id="card-btn-secondary-outline" data-motion-node="card-btn-secondary-outline">
+        <rect x="720" y="74" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="738" y="99" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Secondaire bordé</text>
+        <g id="btn-secondary-outline" data-motion-node="btn-secondary-outline" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="738" y="116" width="264" height="38" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+      <g transform="translate(749, 128) scale(0.583)" fill="none" stroke="#5F0B14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></g>
+      <text x="766" y="139" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#5F0B14" text-anchor="start">Importer Word</text>
+    </g>
+      </g><g id="card-btn-emerald-validate" data-motion-node="card-btn-emerald-validate">
+        <rect x="40" y="190" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="58" y="215" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Confirmation</text>
+        <g id="btn-emerald-validate" data-motion-node="btn-emerald-validate" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="58" y="232" width="264" height="38" rx="8" fill="#059669" stroke="#34D399" stroke-width="1"/>
+      <g transform="translate(69, 244) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></g>
+      <text x="86" y="255" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Valider &amp; Sauver SQLite</text>
+    </g>
+      </g><g id="card-btn-dark-inspector" data-motion-node="card-btn-dark-inspector">
+        <rect x="380" y="190" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="398" y="215" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Surface sombre</text>
+        <g id="btn-dark-inspector" data-motion-node="btn-dark-inspector" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="398" y="232" width="264" height="38" rx="8" fill="#0F172A" stroke="#334155" stroke-width="1"/>
+      <g transform="translate(409, 244) scale(0.583)" fill="none" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></g>
+      <text x="426" y="255" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC" text-anchor="start">Ouvrir Volet Workflows</text>
+    </g>
+      </g><g id="card-btn-danger-reset" data-motion-node="card-btn-danger-reset">
+        <rect x="720" y="190" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="738" y="215" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Action critique</text>
+        <g id="btn-danger-reset" data-motion-node="btn-danger-reset" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="738" y="232" width="264" height="38" rx="8" fill="#991B1B" stroke="#FCA5A5" stroke-width="1"/>
+      <g transform="translate(749, 244) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></g>
+      <text x="766" y="255" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Suppression client</text>
+    </g>
+      </g>
+</svg>

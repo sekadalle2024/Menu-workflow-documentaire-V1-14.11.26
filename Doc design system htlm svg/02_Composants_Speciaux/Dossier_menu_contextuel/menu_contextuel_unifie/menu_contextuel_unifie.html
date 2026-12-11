@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Menu Contextuel Unifié (Complet) — Design System E-audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --app-bg: #F4E5E7;
+      --surface: #FFFFFF;
+      --surface-muted: #FAF1F2;
+      --border: #E2C2C7;
+      --text: #2A0A0E;
+      --muted: #6D3B42;
+      --topbar: #5F0B14;
+      --primary: #8B0000;
+      --ctx-bg: #0F172A;
+      --ctx-border: #334155;
+      --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #F1F5F9;
+      color: #0F172A;
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+    .ds-header {
+      background: #5F0B14;
+      color: #FFFFFF;
+      padding: 14px 28px;
+      border-bottom: 2px solid #FB7185;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .ds-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ds-brand-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .ds-brand-sub { font-size: 12px; color: #FECDD3; margin: 0; }
+    .ds-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .ds-tab-btn {
+      background: rgba(255,255,255,0.14);
+      color: #FFFFFF;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ds-tab-btn.active, .ds-tab-btn:hover { background: #8B0000; border-color: #FDA4AF; }
+    .ds-main { max-width: 1420px; margin: 24px auto; padding: 0 24px 48px; }
+    .ds-meta-strip {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .ds-meta-strip h1 { margin: 0 0 4px; font-size: 20px; color: #0F172A; }
+    .ds-meta-strip p { margin: 0; font-size: 13px; color: #475569; }
+    .ds-kicker { font-size: 11px; font-weight: 700; color: #8B0000; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .motion-bar { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .motion-label { font-size: 11px; font-weight: 600; color: #334155; }
+    .motion-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      color: #1E293B;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .artboard-panel {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.06);
+    }
+    .artboard-bar {
+      background: #F8FAFC;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #475569;
+    }
+    .artboard-canvas { padding: 24px; background: #F4E5E7; overflow-x: auto; }
+    .svg-canvas { padding: 20px; background: #E2E8F0; overflow-x: auto; display: none; text-align: center; }
+    .svg-canvas svg { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); background: #FFFFFF; }
+    /* Shared E-audit HTML UI Styles */
+    .ea-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 12px; padding: 16px; }
+    .ea-btn { display: inline-flex; align-items: center; gap: 7px; font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+    .ea-btn-primary { background: #8B0000; color: #FFFFFF; border-color: #F87171; }
+    .ea-btn-secondary { background: #FFFFFF; color: #2A0A0E; border-color: #E2C2C7; }
+    .ea-btn-dark { background: #0F172A; color: #F8FAFC; border-color: #334155; }
+    .ea-step-block { background: #FFFFFF; border: 1.5px solid #8B0000; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(95,11,20,0.08); }
+    .ea-step-topbar { background: #5F0B14; color: #FFFFFF; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid #FB7185; }
+    .ea-step-topbar-title { font-size: 15px; font-weight: 700; }
+    .ea-step-topbar-sub { font-size: 12px; color: #FECDD3; margin-top: 2px; }
+    .ea-step-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; background: #FAF1F2; }
+    .ea-table-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 10px; overflow: hidden; }
+    .ea-table-titlebar { background: #FAF1F2; border-bottom: 1px solid #E2C2C7; padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .ea-table-title { font-size: 12.5px; font-weight: 700; color: #5F0B14; }
+    .ea-table-meta { font-family: var(--font-mono); font-size: 11px; color: #6D3B42; }
+    .ea-table-scroll { overflow-x: auto; }
+    .ea-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .ea-table th { background: var(--ea-thead, #8B0000); color: #FFFFFF; text-align: left; padding: 8px 11px; font-weight: 600; font-size: 11.5px; border-right: 1px solid rgba(255,255,255,0.16); white-space: nowrap; }
+    .ea-table td { padding: 8px 11px; border-top: 1px solid #E2C2C7; border-right: 1px solid #F1DCE0; vertical-align: top; color: #1E293B; }
+    .ea-table tr:nth-child(even) td { background: #FCF7F8; }
+    .ea-table td.cell-key { background: #FAF1F2; font-weight: 700; color: #5F0B14; width: 210px; }
+    .ea-table td.cell-alert { color: #B91C1C; font-weight: 600; }
+    .ea-table td.cell-ok { color: #047857; font-weight: 600; }
+    .ctx-menu-box { width: 310px; background: #0F172A; color: #E2E8F0; border: 1px solid #334155; border-radius: 12px; padding: 6px 0; box-shadow: 0 18px 40px rgba(2,6,23,0.45); font-size: 12px; }
+    .ctx-header { padding: 7px 14px; border-bottom: 1px solid #1E293B; color: #94A3B8; font-size: 11px; font-weight: 600; }
+    .ctx-item { padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .ctx-item:hover { background: #1E293B; color: #FFFFFF; }
+    .ctx-subbox { margin: 4px 8px 6px; background: #020617; border: 1px solid #1E293B; border-radius: 8px; padding: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    
+  </style>
+</head>
+<body>
+  <header class="ds-header">
+    <div class="ds-brand">
+      <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="16" fill="#FACC15" stroke="#B91C1C" stroke-width="1.5"/>
+        <circle cx="18" cy="18" r="10" fill="none" stroke="#B91C1C" stroke-width="3.5" stroke-dasharray="18 8"/>
+        <circle cx="18" cy="8" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="27" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="9" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+      </svg>
+      <div>
+        <p class="ds-brand-title">E-audit Design System · 02 · Menu Contextuel</p>
+        <p class="ds-brand-sub">Menu Contextuel Unifié (Complet) · Figma-ready HTML + SVG Motion Layers</p>
+      </div>
+    </div>
+    <div class="ds-actions">
+      <button type="button" class="ds-tab-btn active" id="btn-mode-html" onclick="switchMode('html')">Vue HTML Interactive</button>
+      <button type="button" class="ds-tab-btn" id="btn-mode-svg" onclick="switchMode('svg')">Vue Vectorielle SVG</button>
+      <a class="ds-tab-btn" href="menu_contextuel_unifie.svg" download>Télécharger .svg</a>
+    </div>
+  </header>
+  <main class="ds-main">
+    <section class="ds-meta-strip">
+      <div>
+        <div class="ds-kicker">02 · Menu Contextuel</div>
+        <h1>Menu Contextuel Unifié (Complet)</h1>
+        <p>Structure unifiée fidèle au RightSlidingMenu.tsx (sans bulle superflue après le titre, Thèmes placé directement sous Mode view).</p>
+        <div class="motion-bar"><span class="motion-label">Calques Motion (Remotion / Three.js / Paper.js / GSAP) :</span><code class="motion-chip">ctx-sec-tree</code><code class="motion-chip">ctx-sec-col</code><code class="motion-chip">ctx-sec-exp</code><code class="motion-chip">ctx-sec-mv</code><code class="motion-chip">ctx-sec-th</code><code class="motion-chip">ctx-sec-chat</code><code class="motion-chip">ctx-sec-recos</code><code class="motion-chip">ctx-sec-plan</code><code class="motion-chip">ctx-sec-risk</code><code class="motion-chip">ctx-sec-miss</code><code class="motion-chip">ctx-sec-sar</code><code class="motion-chip">ctx-sec-node</code></div>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:11.5px;color:#475569;text-align:right;">
+        <div>Viewport : <strong>490 × 614px</strong></div>
+        <div>Thème signature : <strong>Rouge Bordeaux (#8B0000)</strong></div>
+      </div>
+    </section>
+
+    <section class="artboard-panel">
+      <div class="artboard-bar">
+        <span>Artboard · Menu Contextuel Unifié (Complet)</span>
+        <span style="font-family:var(--font-mono);">XML / CSS Tokens · Tabular Numerals</span>
+      </div>
+      <div id="view-html" class="artboard-canvas">
+        <div class="ctx-menu-box" style="width:410px;">
+      <div class="ctx-header">Menu Contextuel Unifié · AA200 Phase de terrain-test</div>
+      <div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#94A3B8;"></span><span>Annuler / Rétablir / Déplier / Replier / Tout cocher</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#94A3B8;">Arbre</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#A78BFA;"></span><span>Collection documentaire (9 actions)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#A78BFA;">9 actions</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#34D399;"></span><span>Exporter état (Recos · Plan · Doc · Étape)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#34D399;">.xlsx/.docx/.pdf</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#38BDF8;"></span><span>Mode view (Standard · Full screen · Transposable)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#38BDF8;">Full screen</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#FB7185;"></span><span>Thèmes (21 palettes · Rouge Bordeaux actif)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#FB7185;">21 thèmes</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#FB7185;"></span><span>Chat (Intégrer document / collection / dossier)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#FB7185;">Contexte</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#38BDF8;"></span><span>Suivi des recos (Accordéon 10 col · Relances n8n)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#38BDF8;">22+N col.</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#2DD4BF;"></span><span>Plan annuel d’audit (Gantt 2 niveaux · 08h/j)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#2DD4BF;">10 col.</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#FB7185;"></span><span>Risk management (DMR N1/N2/N3 · Bâle)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#FB7185;">23 col.</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#FBBF24;"></span><span>Mission d’audit (Tables liées · Modélisation)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#FBBF24;">Multi-onglets</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#C084FC;"></span><span>Service audit &amp; risques (Partage · Réinitialisation)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#C084FC;">SAR</span>
+        </div><div class="ctx-item" style="border-bottom:1px solid #1E293B;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#E2E8F0;"></span><span>Actions Nœud (Activer · Signature · PIN · To-do · Suppr)</span></span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:#E2E8F0;">[OHA]</span>
+        </div>
+    </div>
+      </div>
+      <div id="view-svg" class="svg-canvas">
+        <?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 614" width="490" height="614" data-design-system="E-audit" data-category="02 · Menu Contextuel" data-motion-engine="remotion-three-paper-gsap">
+  <title>Menu Contextuel Unifié (Complet)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="490" height="614" fill="#F4E5E7"/>
+  <g id="menu-contextuel-unifie" data-motion-node="menu-contextuel-unifie" data-motion-hint="unfold-panel">
+      <rect x="40" y="24" width="410" height="566" rx="14" fill="#0F172A" stroke="#334155" stroke-width="1.5" filter="url(#ea-shadow-lg)"/>
+      <text x="60" y="54" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Menu Contextuel Unifié · E-audit</text>
+      <text x="60" y="72" font-family="JetBrains Mono, monospace" font-size="10" fill="#94A3B8">AA200 · Phase de terrain-test (9 tables)</text>
+      <line x1="40" y1="84" x2="450" y2="84" stroke="#1E293B"/><g id="ctx-sec-tree" data-motion-node="ctx-sec-tree" data-motion-hint="stagger-menu">
+        <rect x="50" y="94" width="390" height="34" rx="7" fill="#0F172A" stroke="#1E293B"/>
+        <circle cx="64" cy="111" r="4" fill="#94A3B8"/>
+        <text x="76" y="115" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Annuler / Rétablir / Déplier / Replie…</text>
+        <text x="428" y="115" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#94A3B8" text-anchor="end">Arbre</text>
+      </g><g id="ctx-sec-col" data-motion-node="ctx-sec-col" data-motion-hint="stagger-menu">
+        <rect x="50" y="134" width="390" height="34" rx="7" fill="#131C31" stroke="#1E293B"/>
+        <circle cx="64" cy="151" r="4" fill="#A78BFA"/>
+        <text x="76" y="155" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Collection documentaire (9 actions)</text>
+        <text x="428" y="155" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#A78BFA" text-anchor="end">9 actions</text>
+      </g><g id="ctx-sec-exp" data-motion-node="ctx-sec-exp" data-motion-hint="stagger-menu">
+        <rect x="50" y="174" width="390" height="34" rx="7" fill="#0F172A" stroke="#1E293B"/>
+        <circle cx="64" cy="191" r="4" fill="#34D399"/>
+        <text x="76" y="195" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Exporter état (Recos · Plan · Doc ·…</text>
+        <text x="428" y="195" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#34D399" text-anchor="end">.xlsx/.docx/.pdf</text>
+      </g><g id="ctx-sec-mv" data-motion-node="ctx-sec-mv" data-motion-hint="stagger-menu">
+        <rect x="50" y="214" width="390" height="34" rx="7" fill="#131C31" stroke="#1E293B"/>
+        <circle cx="64" cy="231" r="4" fill="#38BDF8"/>
+        <text x="76" y="235" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Mode view (Standard · Full screen ·…</text>
+        <text x="428" y="235" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#38BDF8" text-anchor="end">Full screen</text>
+      </g><g id="ctx-sec-th" data-motion-node="ctx-sec-th" data-motion-hint="stagger-menu">
+        <rect x="50" y="254" width="390" height="34" rx="7" fill="#0F172A" stroke="#1E293B"/>
+        <circle cx="64" cy="271" r="4" fill="#FB7185"/>
+        <text x="76" y="275" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Thèmes (21 palettes · Rouge Bordeaux…</text>
+        <text x="428" y="275" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#FB7185" text-anchor="end">21 thèmes</text>
+      </g><g id="ctx-sec-chat" data-motion-node="ctx-sec-chat" data-motion-hint="stagger-menu">
+        <rect x="50" y="294" width="390" height="34" rx="7" fill="#131C31" stroke="#1E293B"/>
+        <circle cx="64" cy="311" r="4" fill="#FB7185"/>
+        <text x="76" y="315" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Chat (Intégrer document / collection …</text>
+        <text x="428" y="315" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#FB7185" text-anchor="end">Contexte</text>
+      </g><g id="ctx-sec-recos" data-motion-node="ctx-sec-recos" data-motion-hint="stagger-menu">
+        <rect x="50" y="334" width="390" height="34" rx="7" fill="#0F172A" stroke="#1E293B"/>
+        <circle cx="64" cy="351" r="4" fill="#38BDF8"/>
+        <text x="76" y="355" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Suivi des recos (Accordéon 10 col ·…</text>
+        <text x="428" y="355" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#38BDF8" text-anchor="end">22+N col.</text>
+      </g><g id="ctx-sec-plan" data-motion-node="ctx-sec-plan" data-motion-hint="stagger-menu">
+        <rect x="50" y="374" width="390" height="34" rx="7" fill="#131C31" stroke="#1E293B"/>
+        <circle cx="64" cy="391" r="4" fill="#2DD4BF"/>
+        <text x="76" y="395" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Plan annuel d’audit (Gantt 2 niveaux …</text>
+        <text x="428" y="395" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#2DD4BF" text-anchor="end">10 col.</text>
+      </g><g id="ctx-sec-risk" data-motion-node="ctx-sec-risk" data-motion-hint="stagger-menu">
+        <rect x="50" y="414" width="390" height="34" rx="7" fill="#0F172A" stroke="#1E293B"/>
+        <circle cx="64" cy="431" r="4" fill="#FB7185"/>
+        <text x="76" y="435" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Risk management (DMR N1/N2/N3 · Bâle)</text>
+        <text x="428" y="435" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#FB7185" text-anchor="end">23 col.</text>
+      </g><g id="ctx-sec-miss" data-motion-node="ctx-sec-miss" data-motion-hint="stagger-menu">
+        <rect x="50" y="454" width="390" height="34" rx="7" fill="#131C31" stroke="#1E293B"/>
+        <circle cx="64" cy="471" r="4" fill="#FBBF24"/>
+        <text x="76" y="475" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Mission d’audit (Tables liées ·…</text>
+        <text x="428" y="475" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#FBBF24" text-anchor="end">Multi-onglets</text>
+      </g><g id="ctx-sec-sar" data-motion-node="ctx-sec-sar" data-motion-hint="stagger-menu">
+        <rect x="50" y="494" width="390" height="34" rx="7" fill="#0F172A" stroke="#1E293B"/>
+        <circle cx="64" cy="511" r="4" fill="#C084FC"/>
+        <text x="76" y="515" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Service audit &amp; risques (Partage ·…</text>
+        <text x="428" y="515" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#C084FC" text-anchor="end">SAR</text>
+      </g><g id="ctx-sec-node" data-motion-node="ctx-sec-node" data-motion-hint="stagger-menu">
+        <rect x="50" y="534" width="390" height="34" rx="7" fill="#131C31" stroke="#1E293B"/>
+        <circle cx="64" cy="551" r="4" fill="#E2E8F0"/>
+        <text x="76" y="555" font-family="Plus Jakarta Sans, sans-serif" font-size="11.2" font-weight="600" fill="#E2E8F0">Actions Nœud (Activer · Signature ·…</text>
+        <text x="428" y="555" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#E2E8F0" text-anchor="end">[OHA]</text>
+      </g></g>
+</svg>
+
+      </div>
+    </section>
+  </main>
+  <script>
+    function switchMode(mode) {
+      var h = document.getElementById('view-html');
+      var s = document.getElementById('view-svg');
+      var bh = document.getElementById('btn-mode-html');
+      var bs = document.getElementById('btn-mode-svg');
+      if (mode === 'svg') {
+        h.style.display = 'none'; s.style.display = 'block';
+        bh.classList.remove('active'); bs.classList.add('active');
+      } else {
+        s.style.display = 'none'; h.style.display = 'block';
+        bs.classList.remove('active'); bh.classList.add('active');
+      }
+    }
+    
+  </script>
+</body>
+</html>

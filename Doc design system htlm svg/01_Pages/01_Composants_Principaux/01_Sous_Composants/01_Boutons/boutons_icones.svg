@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 190" width="1040" height="190" data-design-system="E-audit" data-category="01 · Boutons" data-motion-engine="remotion-three-paper-gsap">
+  <title>Boutons Icônes</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1040" height="190" fill="#F4E5E7"/>
+  <text x="40" y="42" font-family="Plus Jakarta Sans, sans-serif" font-size="16" font-weight="700" fill="#2A0A0E">Boutons Icônes Fonctionnels (36×36px)</text><g id="ico-attach" data-motion-node="ico-attach" data-motion-hint="scale-pop">
+        <rect x="40" y="64" width="144" height="92" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <rect x="94" y="78" width="36" height="36" rx="9" fill="#FAF1F2" stroke="#CBD5E1"/>
+        <g transform="translate(102, 86) scale(0.83)" fill="none" stroke="#5F0B14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></g>
+        <text x="112" y="138" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="600" fill="#1E293B" text-anchor="middle">Joindre pièce</text>
+      </g><g id="ico-send" data-motion-node="ico-send" data-motion-hint="scale-pop">
+        <rect x="202" y="64" width="144" height="92" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <rect x="256" y="78" width="36" height="36" rx="9" fill="#8B0000" stroke="#CBD5E1"/>
+        <g transform="translate(264, 86) scale(0.83)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></g>
+        <text x="274" y="138" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="600" fill="#1E293B" text-anchor="middle">Envoyer prompt</text>
+      </g><g id="ico-undo" data-motion-node="ico-undo" data-motion-hint="scale-pop">
+        <rect x="364" y="64" width="144" height="92" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <rect x="418" y="78" width="36" height="36" rx="9" fill="#0F172A" stroke="#CBD5E1"/>
+        <g transform="translate(426, 86) scale(0.83)" fill="none" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></g>
+        <text x="436" y="138" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="600" fill="#1E293B" text-anchor="middle">Annuler (Ctrl+Z)</text>
+      </g><g id="ico-redo" data-motion-node="ico-redo" data-motion-hint="scale-pop">
+        <rect x="526" y="64" width="144" height="92" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <rect x="580" y="78" width="36" height="36" rx="9" fill="#0F172A" stroke="#CBD5E1"/>
+        <g transform="translate(588, 86) scale(0.83)" fill="none" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></g>
+        <text x="598" y="138" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="600" fill="#1E293B" text-anchor="middle">Rétablir (Ctrl+Y)</text>
+      </g><g id="ico-search" data-motion-node="ico-search" data-motion-hint="scale-pop">
+        <rect x="688" y="64" width="144" height="92" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <rect x="742" y="78" width="36" height="36" rx="9" fill="#FFFFFF" stroke="#CBD5E1"/>
+        <g transform="translate(750, 86) scale(0.83)" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></g>
+        <text x="760" y="138" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="600" fill="#1E293B" text-anchor="middle">Rechercher</text>
+      </g><g id="ico-export" data-motion-node="ico-export" data-motion-hint="scale-pop">
+        <rect x="850" y="64" width="144" height="92" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <rect x="904" y="78" width="36" height="36" rx="9" fill="#ECFDF5" stroke="#CBD5E1"/>
+        <g transform="translate(912, 86) scale(0.83)" fill="none" stroke="#047857" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></g>
+        <text x="922" y="138" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="600" fill="#1E293B" text-anchor="middle">Exporter .docx</text>
+      </g>
+</svg>

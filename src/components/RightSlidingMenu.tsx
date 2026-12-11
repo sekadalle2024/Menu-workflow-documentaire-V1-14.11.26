@@ -188,6 +188,7 @@ import {
 } from '../utils/workflowTheme';
 import { N8nDesignModelingMode } from '../types/tableDesign';
 import { N8N_DESIGN_MODES } from '../utils/n8nDesignModeling';
+import { NavDestinationId, ThematicNavMenu } from './ThematicNavMenu';
 
 interface TriCheckboxProps {
   state: 'checked' | 'unchecked' | 'indeterminate';
@@ -211,7 +212,8 @@ const TriCheckbox: React.FC<TriCheckboxProps> = ({ state, onChange, ariaLabel })
       onChange={onChange}
       onClick={(e) => e.stopPropagation()}
       aria-label={ariaLabel}
-      className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-600 bg-slate-800 accent-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+      style={{ accentColor: 'var(--wf-primary, #8B0000)' }}
+      className="h-4 w-4 shrink-0 cursor-pointer rounded border border-[var(--wf-panel-border)] bg-[var(--wf-panel-elevated)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wf-primary-border)]"
     />
   );
 };
@@ -485,6 +487,18 @@ interface RightSlidingMenuProps {
     scopeNodeId?: string
   ) => void;
   onOpenAuditPlanTab: () => void;
+  onOpenAuditPlanFullPage?: (opts: {
+    mode: AuditPlanPanelMode;
+    scopeNodeId?: string;
+    missionId?: string;
+    stepId?: string;
+    banner?: string | null;
+  }) => void;
+  onOpenExportEtatFullPage?: (opts: {
+    activity: ExportActivityType;
+    mode: ExportFormatKind;
+    scopeNodeId?: string;
+  }) => void;
   onOpenSuiviRecosAnalyticsTab?: () => void;
   onOpenWorkspaceTab?: () => void;
   onOpenRecosTab?: () => void;
@@ -642,6 +656,8 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   onAddRiskRubrique,
   onSortRisks,
   onOpenAuditPlanTab,
+  onOpenAuditPlanFullPage,
+  onOpenExportEtatFullPage,
   onOpenSuiviRecosAnalyticsTab,
   onOpenWorkspaceTab,
   onOpenRecosTab,
@@ -853,7 +869,28 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
   const [isResizingDrawer, setIsResizingDrawer] = useState(false);
   const activeWorkflowTheme = getWorkflowTheme(workflowThemeId);
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
+  const stepHeaderMenuRef = useRef<HTMLDivElement | null>(null);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showStepHeaderSubmenu) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (stepHeaderMenuRef.current && !stepHeaderMenuRef.current.contains(e.target as Node)) {
+        setShowStepHeaderSubmenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowStepHeaderSubmenu(false);
+      }
+    };
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showStepHeaderSubmenu]);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const importDirInputRef = useRef<HTMLInputElement | null>(null);
   const importTargetIdRef = useRef<string | null>(null);
@@ -1597,6 +1634,15 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         : targetNode.natureId === activity
         ? targetNode.id
         : undefined;
+    if (onOpenExportEtatFullPage) {
+      setOpenedExportEtat(null);
+      onOpenExportEtatFullPage({
+        activity,
+        mode,
+        scopeNodeId: resolvedScopeId,
+      });
+      return;
+    }
     setOpenedExportEtat({
       activity,
       mode,
@@ -1890,10 +1936,20 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     setOpenedRiskActionBanner('Risque dupliqué — affichage de la fiche dupliquée.');
   };
 
+  const FULL_PAGE_AUDIT_PLAN_MODES: ReadonlySet<AuditPlanPanelMode> = new Set([
+    'dashboard',
+    'gantt-mission',
+    'gantt-annuel',
+    'planification',
+    'integrer',
+    'filter-sort',
+  ]);
+
   const openAuditPlanPanel = (
     panelMode: AuditPlanPanelMode,
     targetNode: WorkflowTreeNode | null,
-    banner: string | null = null
+    banner: string | null = null,
+    opts?: { forceInline?: boolean; forceFullPage?: boolean }
   ) => {
     if (openedWordDoc) onCloseWordDoc();
     if (integratedDataDoc) onCloseIntegratedData();
@@ -1915,6 +1971,29 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
         : [...path].reverse().find((p) => p.nodeType === 'nature' && p.natureId === 'plan-audit');
     const stepNode = targetNode?.planStepMeta?.stepNumber ? targetNode : undefined;
 
+    if (missionNode && !expandedIds.has(missionNode.id)) {
+      onToggleExpand(missionNode.id);
+    }
+    if (targetNode) {
+      onJumpToNode(targetNode.id);
+    }
+
+    if (
+      onOpenAuditPlanFullPage &&
+      !opts?.forceInline &&
+      (opts?.forceFullPage || FULL_PAGE_AUDIT_PLAN_MODES.has(panelMode))
+    ) {
+      setOpenedAuditPlanState(null);
+      onOpenAuditPlanFullPage({
+        mode: panelMode,
+        scopeNodeId: natureNode?.id || targetNode?.id,
+        missionId: missionNode?.id,
+        stepId: stepNode?.id,
+        banner,
+      });
+      return;
+    }
+
     setOpenedAuditPlanState({
       mode: panelMode,
       scopeNodeId: natureNode?.id || targetNode?.id,
@@ -1923,12 +2002,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
       banner,
     });
     setOpenedAuditPlanNonce((n) => n + 1);
-    if (missionNode && !expandedIds.has(missionNode.id)) {
-      onToggleExpand(missionNode.id);
-    }
-    if (targetNode) {
-      onJumpToNode(targetNode.id);
-    }
   };
 
   const resolveTargetPlanMissionNode = (
@@ -2273,29 +2346,36 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
     const isContextTarget = contextMenu?.node?.id === node.id;
     const effectivelyLocked = ancestorLocked || Boolean(node.locked);
 
+    const accentIconStyle: React.CSSProperties = {
+      color: 'color-mix(in srgb, var(--wf-primary-border, #F87171) 72%, var(--wf-panel-text, #FFF1F2) 28%)',
+    };
+    const mutedIconStyle: React.CSSProperties = {
+      color: 'var(--wf-panel-muted, #FDA4AF)',
+    };
+
     const renderNodeIcon = () => {
       if (node.nodeType === 'root') {
         if (node.id === 'root-team-workflow') {
-          return <Users className="h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />;
+          return <Users className="h-4 w-4 shrink-0" style={accentIconStyle} aria-hidden="true" />;
         }
         if (node.id === 'root-service-audit-risques') {
-          return <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />;
+          return <ShieldCheck className="h-4 w-4 shrink-0" style={accentIconStyle} aria-hidden="true" />;
         }
-        return <FolderOpen className="h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />;
+        return <FolderOpen className="h-4 w-4 shrink-0" style={accentIconStyle} aria-hidden="true" />;
       }
       if (node.nodeType === 'signature') {
         return null;
       }
       if (node.nodeType === 'collection') {
-        return <Layers className="h-4 w-4 shrink-0 text-violet-400" aria-hidden="true" />;
+        return <Layers className="h-4 w-4 shrink-0" style={accentIconStyle} aria-hidden="true" />;
       }
       if (node.nodeType === 'document') {
-        return <FileText className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />;
+        return <FileText className="h-4 w-4 shrink-0" style={mutedIconStyle} aria-hidden="true" />;
       }
       return isExpanded ? (
-        <FolderOpen className="h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
+        <FolderOpen className="h-4 w-4 shrink-0" style={accentIconStyle} aria-hidden="true" />
       ) : (
-        <Folder className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+        <Folder className="h-4 w-4 shrink-0" style={mutedIconStyle} aria-hidden="true" />
       );
     };
     const collectionDocCount =
@@ -2354,16 +2434,16 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             isDragTarget
               ? 'bg-amber-950/70 text-white ring-2 ring-amber-400'
               : isContextTarget
-              ? 'bg-slate-800 text-white ring-1 ring-blue-400'
+              ? 'bg-[var(--wf-tree-active)] text-[var(--wf-panel-text)] ring-1 ring-[var(--wf-primary-border)]'
               : isHighlighted
-              ? 'bg-blue-900/60 text-white ring-1 ring-blue-500/70'
+              ? 'bg-[var(--wf-tree-active)] text-[var(--wf-panel-text)] ring-1 ring-[var(--wf-primary-border)]'
               : isMoveSource
               ? 'bg-amber-950/50 text-amber-100 ring-1 ring-amber-500/60'
               : isClipboardSource
-              ? 'bg-indigo-950/50 text-indigo-100 ring-1 ring-indigo-500/60'
+              ? 'bg-[var(--wf-tree-active)] text-[var(--wf-panel-text)] ring-1 ring-[var(--wf-panel-border)]'
               : isArmed
               ? 'bg-emerald-950/60 text-emerald-100 ring-1 ring-emerald-500/60'
-              : 'text-slate-100 hover:bg-slate-800/75'
+              : 'text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)]'
           }`}
         >
           <button
@@ -2371,8 +2451,10 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             disabled={!hasChildren}
             onClick={() => hasChildren && onToggleExpand(node.id)}
             aria-label={hasChildren ? `${isExpanded ? 'Replier' : 'Déplier'} ${node.label}` : undefined}
-            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 ${
-              hasChildren ? 'cursor-pointer hover:bg-slate-700/60 hover:text-white' : 'cursor-default'
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--wf-panel-muted)] ${
+              hasChildren
+                ? 'cursor-pointer hover:bg-[var(--wf-tree-active)] hover:text-[var(--wf-panel-text)]'
+                : 'cursor-default'
             }`}
           >
             {hasChildren ? (
@@ -2382,7 +2464,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               )
             ) : (
-              <span className="h-1 w-1 rounded-full bg-slate-600" aria-hidden="true" />
+              <span className="h-1 w-1 rounded-full bg-[var(--wf-panel-border)]" aria-hidden="true" />
             )}
           </button>
 
@@ -2399,18 +2481,18 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 autoFocus
                 value={renameDraft}
                 onChange={(e) => setRenameDraft(e.target.value)}
-                className="min-w-0 flex-1 rounded border border-blue-500 bg-slate-950 px-2 py-0.5 text-xs text-white focus:outline-none"
+                className="min-w-0 flex-1 rounded border border-[var(--wf-primary-border)] bg-[var(--wf-panel-elevated)] px-2 py-0.5 text-xs text-[var(--wf-panel-text)] focus:outline-none"
               />
               <button
                 type="submit"
-                className="rounded bg-blue-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-blue-500 cursor-pointer"
+                className="rounded bg-[var(--wf-primary)] px-2 py-0.5 text-xs font-medium text-[var(--wf-primary-text)] hover:bg-[var(--wf-primary-hover)] cursor-pointer"
               >
                 OK
               </button>
               <button
                 type="button"
                 onClick={() => setRenamingId(null)}
-                className="rounded border border-slate-700 px-2 py-0.5 text-xs text-slate-300 hover:bg-slate-800 cursor-pointer"
+                className="rounded border border-[var(--wf-panel-border)] px-2 py-0.5 text-xs text-[var(--wf-panel-muted)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
               >
                 Annuler
               </button>
@@ -2461,7 +2543,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     if (!isExpanded) {
                       onToggleExpand(node.id);
                     }
-                    openAuditPlanPanel('integrale', node);
+                    openAuditPlanPanel('integrale', node, null, { forceInline: true });
                   }
                 } else if (isRecoNode) {
                   const isAlreadyActiveReco = openedRecoInfoId === node.id;
@@ -2479,7 +2561,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                   onToggleCheck(node);
                 }
               }}
-              className={`flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-blue-400 rounded ${
+              className={`flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-[var(--wf-primary-border)] rounded ${
                 node.nodeType === 'document' && effectivelyLocked
                   ? 'cursor-not-allowed opacity-70'
                   : 'cursor-pointer'
@@ -2489,16 +2571,16 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
               <span
                 className={`min-w-0 flex-1 truncate ${
                   node.nodeType === 'root'
-                    ? 'font-display font-semibold text-white'
+                    ? 'font-display font-semibold text-[var(--wf-panel-text)]'
                     : node.nodeType === 'exercice'
-                    ? 'font-display font-semibold text-blue-200'
+                    ? 'font-display font-semibold text-[var(--wf-panel-text)]'
                     : node.nodeType === 'collection'
-                    ? 'font-medium text-violet-200'
+                    ? 'font-medium text-[var(--wf-panel-text)]'
                     : node.nodeType === 'nature'
-                    ? 'font-medium text-slate-100'
+                    ? 'font-medium text-[var(--wf-panel-text)]'
                     : node.nodeType === 'signature'
-                    ? 'font-mono text-xs font-semibold text-amber-300'
-                    : 'text-slate-200'
+                    ? 'font-mono text-xs font-semibold text-[var(--wf-panel-muted)]'
+                    : 'text-[var(--wf-panel-text)]'
                 }`}
                 title={node.nodeType === 'signature' ? `[${node.label}]` : node.label}
               >
@@ -3638,8 +3720,19 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
           })()}
 
           {statusMessage && (
-            <div className="flex items-center gap-2 rounded-md border border-blue-800/70 bg-blue-950/60 px-3 py-1.5 text-xs text-blue-200">
-              <Check className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />
+            <div
+              className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs"
+              style={{
+                borderColor: 'var(--wf-panel-border)',
+                backgroundColor: 'var(--wf-tree-active)',
+                color: 'var(--wf-panel-text)',
+              }}
+            >
+              <Check
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: 'var(--wf-primary-border)' }}
+                aria-hidden="true"
+              />
               <span className="truncate">{statusMessage}</span>
             </div>
           )}
@@ -3651,7 +3744,12 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
           <AuditStatsDashboard
             trees={trees}
             wordBodies={wordBodies}
+            workflowThemeId={workflowThemeId}
             onClose={() => setShowStatsDashboard(false)}
+            onOpenDashboard={() => {
+              setShowStatsDashboard(false);
+              openAuditPlanPanel('dashboard', null);
+            }}
             onJumpToNode={(nodeId) => {
               const path = findNodePath(trees, nodeId);
               if (path) {
@@ -4071,6 +4169,20 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       }
                     : undefined
                 }
+                onOpenFullPage={
+                  onOpenAuditPlanFullPage
+                    ? (currMode, mId, sId) => {
+                        setOpenedAuditPlanState(null);
+                        onOpenAuditPlanFullPage({
+                          mode: currMode,
+                          scopeNodeId: openedAuditPlanState.scopeNodeId,
+                          missionId: mId ?? openedAuditPlanState.missionId,
+                          stepId: sId ?? openedAuditPlanState.stepId,
+                          banner: openedAuditPlanState.banner,
+                        });
+                      }
+                    : undefined
+                }
               />
             )}
 
@@ -4091,6 +4203,15 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 scopeNodeId={openedExportEtat.scopeNodeId}
                 clientName={session.client}
                 userSignature={session.userSignature}
+                workflowThemeId={workflowThemeId}
+                onOpenDashboard={(target) => {
+                  setOpenedExportEtat(null);
+                  if (target === 'suivi-recos' && onOpenSuiviRecosAnalyticsTab) {
+                    onOpenSuiviRecosAnalyticsTab();
+                  } else {
+                    openAuditPlanPanel('dashboard', null);
+                  }
+                }}
                 onClose={() => setOpenedExportEtat(null)}
               />
             )}
@@ -4217,393 +4338,560 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                   } as React.CSSProperties)
                 : undefined
             }
-            className={`wf-theme-chrome relative flex min-h-0 flex-col overflow-hidden ${
+            className={`wf-theme-chrome relative flex min-h-0 flex-col overflow-visible ${
               hasLeftDetailPane
                 ? 'min-h-[160px] w-full shrink-0 lg:w-[var(--wf-tree-width)] lg:flex-none'
                 : 'flex-1'
             }`}
           >
             {/* Barre compacte unifiée "Menu & Recherche" en haut de la TreeView (vue seule ou vue partagée) */}
-            <div className="relative shrink-0 border-b border-slate-800 bg-slate-950/90 px-3 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  aria-expanded={showStepHeaderSubmenu}
-                  onClick={() => setShowStepHeaderSubmenu((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                    showStepHeaderSubmenu || searchQuery.trim().length > 0
-                      ? 'border-blue-500 bg-blue-950/70 text-blue-100'
-                      : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                  }`}
-                >
-                  <Menu className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                  <span>Menu &amp; Recherche</span>
-                  {searchQuery.trim().length > 0 && (
-                    <span className="rounded bg-blue-500/30 px-1 font-mono text-[10px] text-blue-200">
-                      filtre
-                    </span>
-                  )}
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform ${
-                      showStepHeaderSubmenu ? 'rotate-180' : ''
+            <div
+              data-demo-id="right-menu-header"
+              className="relative shrink-0 border-b px-3 py-2"
+              style={{
+                borderColor: 'var(--wf-panel-border)',
+                backgroundColor: 'var(--wf-panel-elevated)',
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <div ref={stepHeaderMenuRef} className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={showStepHeaderSubmenu}
+                    onClick={() => setShowStepHeaderSubmenu((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      showStepHeaderSubmenu || searchQuery.trim().length > 0
+                        ? 'border-[var(--wf-primary-border)] bg-[var(--wf-tree-active)] text-[var(--wf-panel-text)]'
+                        : 'border-[var(--wf-panel-border)] bg-[var(--wf-tree-hover)] text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-active)]'
                     }`}
-                    aria-hidden="true"
+                  >
+                    <Menu
+                      className="h-3.5 w-3.5"
+                      style={{
+                        color:
+                          'color-mix(in srgb, var(--wf-primary-border, #F87171) 72%, var(--wf-panel-text, #FFF1F2) 28%)',
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span>Menu &amp; Recherche</span>
+                    {searchQuery.trim().length > 0 && (
+                      <span
+                        className="rounded px-1 font-mono text-[10px]"
+                        style={{
+                          backgroundColor: 'var(--wf-badge-bg)',
+                          color: 'var(--wf-badge-text)',
+                        }}
+                      >
+                        filtre
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${
+                        showStepHeaderSubmenu ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {showStepHeaderSubmenu && (
+                    <div
+                      role="menu"
+                      aria-label="Menu et recherche des workflows"
+                      className="absolute left-0 top-full z-50 mt-1.5 w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[var(--wf-panel-border)] bg-[var(--wf-panel-bg)] text-xs text-[var(--wf-panel-text)] shadow-2xl"
+                    >
+                      {/* Recherche en tête de liste */}
+                      <div className="space-y-2 border-b border-[var(--wf-panel-border)] bg-[var(--wf-panel-elevated)] p-2.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--wf-panel-muted)]">
+                          <span className="truncate font-medium text-[var(--wf-panel-text)]">
+                            Workflows documentaires
+                          </span>
+                          <span className="truncate font-mono text-[10px]">
+                            {session.client} · {session.userSignature}
+                          </span>
+                        </div>
+
+                        <div className="relative">
+                          <Search
+                            className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--wf-panel-muted)]"
+                            aria-hidden="true"
+                          />
+                          <input
+                            type="text"
+                            autoFocus
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Rechercher un workflow, exercice, signature..."
+                            className="w-full rounded-md border border-[var(--wf-panel-border)] bg-[var(--wf-panel-bg)] py-1.5 pr-7 pl-8 text-xs text-[var(--wf-panel-text)] placeholder:text-[var(--wf-panel-muted)] focus:outline-2 focus:outline-[var(--wf-primary-border)]"
+                          />
+                          {searchQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setSearchQuery('')}
+                              aria-label="Effacer la recherche"
+                              className="absolute top-1/2 right-2 -translate-y-1/2 text-[var(--wf-panel-muted)] hover:text-[var(--wf-panel-text)] cursor-pointer"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Liste verticale ordonnée */}
+                      <div className="wf-theme-scroll max-h-[min(520px,70vh)] overflow-y-auto divide-y divide-[var(--wf-panel-border)]">
+                        {/* Navigation & Actions */}
+                        <div className="py-1">
+                          {(onShareNode || onShareMissionStep) && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setShowStepHeaderSubmenu(false);
+                                const activeShareTarget =
+                                  openedMissionStepNode ??
+                                  openedRecoInfoNode ??
+                                  openedRiskInfoNode ??
+                                  (openedAuditPlanState?.missionId
+                                    ? findNodeById(trees, openedAuditPlanState.missionId)
+                                    : null) ??
+                                  checkedNonRootNodes[0] ??
+                                  (highlightedNodeId
+                                    ? findNodeById(trees, highlightedNodeId)
+                                    : null) ??
+                                  findNodeById(trees, 'user-2026-ex-audit') ??
+                                  visibleRoots[0];
+                                if (activeShareTarget && onShareNode) {
+                                  onShareNode(activeShareTarget);
+                                }
+                              }}
+                              className="flex w-full items-center gap-2.5 px-3 py-2 text-left font-medium text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                            >
+                              <Share2
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">Partager</span>
+                            </button>
+                          )}
+
+                          {onOpenSuiviRecosAnalyticsTab && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setShowStepHeaderSubmenu(false);
+                                onOpenSuiviRecosAnalyticsTab();
+                              }}
+                              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                            >
+                              <BarChart3
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">Analytics Recos</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setShowStepHeaderSubmenu(false);
+                              onOpenAuditPlanTab();
+                            }}
+                            className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                          >
+                            <ListTodo
+                              className="h-3.5 w-3.5 shrink-0"
+                              style={{ color: 'var(--wf-primary-border)' }}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">Plan d&apos;audit (8h/j)</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setShowStatsDashboard((v) => !v);
+                              setShowStepHeaderSubmenu(false);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <BarChart3
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">Stats &amp; Gantt</span>
+                            </span>
+                            {showStatsDashboard && (
+                              <Check
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setShowApiPanel((v) => !v);
+                              setShowStepHeaderSubmenu(false);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <KeyRound
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">Clés API</span>
+                            </span>
+                            {showApiPanel && (
+                              <Check
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+
+                          {onOpenWorkspaceTab && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setShowStepHeaderSubmenu(false);
+                                onOpenWorkspaceTab();
+                              }}
+                              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                            >
+                              <MessageSquarePlus
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">Espace Mission</span>
+                            </button>
+                          )}
+
+                          {onOpenRecosTab && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setShowStepHeaderSubmenu(false);
+                                onOpenRecosTab();
+                              }}
+                              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                            >
+                              <Table2
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">Tableau Recos</span>
+                            </button>
+                          )}
+
+                          {onOpenSchemaTab && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setShowStepHeaderSubmenu(false);
+                                onOpenSchemaTab();
+                              }}
+                              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                            >
+                              <Database
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">PostgreSQL &amp; Drive</span>
+                            </button>
+                          )}
+
+                          {onOpenScriptTab && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setShowStepHeaderSubmenu(false);
+                                onOpenScriptTab();
+                              }}
+                              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                            >
+                              <FileText
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">Script Déployable</span>
+                            </button>
+                          )}
+
+                          {onOpenDomDrawer && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setShowStepHeaderSubmenu(false);
+                                onOpenDomDrawer();
+                              }}
+                              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                            >
+                              <FolderKanban
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">Dossier DOM</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Section Thèmes (liste verticale 1 colonne) */}
+                        <div className="py-1">
+                          <button
+                            type="button"
+                            aria-expanded={showStepMenuThemesOpen}
+                            onClick={() => setShowStepMenuThemesOpen((v) => !v)}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2.5">
+                              <Palette
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span>Thèmes</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--wf-panel-muted)]">
+                              <span
+                                className="h-2.5 w-2.5 rounded-full border"
+                                style={{
+                                  backgroundColor: activeWorkflowTheme.swatchHex,
+                                  borderColor: activeWorkflowTheme.swatchBorderHex,
+                                }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate max-w-[110px]">
+                                {activeWorkflowTheme.label}
+                              </span>
+                              <ChevronDown
+                                className={`h-3 w-3 transition-transform ${
+                                  showStepMenuThemesOpen ? 'rotate-180' : ''
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </span>
+                          </button>
+
+                          {showStepMenuThemesOpen && (
+                            <div
+                              role="menu"
+                              aria-label="Sous-menu Thèmes workflow"
+                              className="wf-theme-scroll max-h-56 overflow-y-auto border-t border-[var(--wf-panel-border)] bg-[var(--wf-panel-elevated)] py-1"
+                            >
+                              {WORKFLOW_THEMES.map((theme) => {
+                                const isSelected = theme.id === activeWorkflowTheme.id;
+                                return (
+                                  <button
+                                    key={theme.id}
+                                    type="button"
+                                    role="menuitemradio"
+                                    aria-checked={isSelected}
+                                    onClick={() => onSelectWorkflowTheme?.(theme.id)}
+                                    className={`flex w-full items-center justify-between gap-2 px-4 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
+                                      isSelected
+                                        ? 'bg-[var(--wf-tree-active)] font-semibold text-[var(--wf-panel-text)]'
+                                        : 'text-[var(--wf-panel-muted)] hover:bg-[var(--wf-tree-hover)] hover:text-[var(--wf-panel-text)]'
+                                    }`}
+                                  >
+                                    <span className="flex items-center gap-2 min-w-0">
+                                      <span
+                                        className="h-3 w-3 shrink-0 rounded-full border"
+                                        style={{
+                                          backgroundColor: theme.swatchHex,
+                                          borderColor: theme.swatchBorderHex,
+                                        }}
+                                        aria-hidden="true"
+                                      />
+                                      <span className="truncate">{theme.label}</span>
+                                    </span>
+                                    {isSelected && (
+                                      <Check
+                                        className="h-3 w-3 shrink-0"
+                                        style={{ color: 'var(--wf-primary-border)' }}
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Section Mode view (liste verticale) */}
+                        <div className="py-1">
+                          <button
+                            type="button"
+                            aria-expanded={showStepMenuViewModeOpen}
+                            onClick={() => setShowStepMenuViewModeOpen((v) => !v)}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2.5">
+                              <Monitor
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: 'var(--wf-primary-border)' }}
+                                aria-hidden="true"
+                              />
+                              <span>Mode view</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--wf-panel-muted)]">
+                              <span>
+                                {effectiveViewMode === 'fullscreen'
+                                  ? 'Full screen'
+                                  : effectiveViewMode === 'transposable'
+                                  ? 'Transposable'
+                                  : 'Standard'}
+                              </span>
+                              <ChevronDown
+                                className={`h-3 w-3 transition-transform ${
+                                  showStepMenuViewModeOpen ? 'rotate-180' : ''
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </span>
+                          </button>
+
+                          {showStepMenuViewModeOpen && (
+                            <div
+                              role="menu"
+                              aria-label="Mode view"
+                              className="border-t border-[var(--wf-panel-border)] bg-[var(--wf-panel-elevated)] py-1"
+                            >
+                              {(
+                                [
+                                  { id: 'standard', label: 'View standard', Icon: PanelRight },
+                                  { id: 'fullscreen', label: 'View full screen', Icon: Maximize2 },
+                                  {
+                                    id: 'transposable',
+                                    label: 'View transposable (80%)',
+                                    Icon: Move,
+                                  },
+                                ] as const
+                              ).map(({ id, label, Icon }) => {
+                                const active = effectiveViewMode === id;
+                                return (
+                                  <button
+                                    key={id}
+                                    type="button"
+                                    role="menuitemradio"
+                                    aria-checked={active}
+                                    onClick={() => handleSelectViewMode(id)}
+                                    className={`flex w-full items-center justify-between gap-2 px-4 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
+                                      active
+                                        ? 'bg-[var(--wf-tree-active)] font-semibold text-[var(--wf-panel-text)]'
+                                        : 'text-[var(--wf-panel-muted)] hover:bg-[var(--wf-tree-hover)] hover:text-[var(--wf-panel-text)]'
+                                    }`}
+                                  >
+                                    <span className="flex items-center gap-2">
+                                      <Icon
+                                        className="h-3.5 w-3.5 shrink-0"
+                                        style={{ color: 'var(--wf-primary-border)' }}
+                                        aria-hidden="true"
+                                      />
+                                      <span>{label}</span>
+                                    </span>
+                                    {active && (
+                                      <Check
+                                        className="h-3.5 w-3.5 shrink-0"
+                                        style={{ color: 'var(--wf-primary-border)' }}
+                                      />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  </div>
+
+                  <ThematicNavMenu
+                    compact
+                    align="left"
+                    surfaceTone={activeWorkflowTheme.isLight ? 'light' : 'dark'}
+                    overrideDestination={(() => {
+                      if (showStatsDashboard) return 'plan-dashboard' as NavDestinationId;
+                      if (openedExportEtat) {
+                        return openedExportEtat.activity === 'suivi-recos'
+                          ? 'recos-export'
+                          : openedExportEtat.activity === 'plan-audit'
+                          ? 'plan-export'
+                          : 'mission-export';
+                      }
+                      if (openedAuditPlanState) {
+                        if (openedAuditPlanState.mode === 'dashboard') return 'plan-dashboard';
+                        if (openedAuditPlanState.mode === 'integrale') return 'plan-integrale';
+                        if (openedAuditPlanState.mode === 'gantt-mission') return 'plan-gantt-mission';
+                        if (openedAuditPlanState.mode === 'gantt-annuel') return 'plan-gantt-annuel';
+                        if (
+                          openedAuditPlanState.mode === 'planification' ||
+                          openedAuditPlanState.mode === 'equipe'
+                        ) {
+                          return 'plan-tasks';
+                        }
+                        return 'plan-integrer';
+                      }
+                      if (openedRecoInfoNode) return 'recos-tree';
+                      if (openedRiskInfoNode) return 'mission-perm';
+                      return undefined;
+                    })()}
+                    onBeforeNavigate={() => {
+                      setShowStatsDashboard(false);
+                      setOpenedExportEtat(null);
+                      setOpenedAuditPlanState(null);
+                      setOpenedRecoInfoId(null);
+                      setOpenedRiskInfoId(null);
+                      setOpenedMissionStepNode(null);
+                    }}
                   />
-                </button>
+                </div>
 
                 <div className="flex items-center gap-2.5">
                   {!hasLeftDetailPane && (
-                    <span className="hidden sm:inline text-[11px] text-slate-400">
+                    <span className="hidden sm:inline text-[11px] text-[var(--wf-panel-muted)]">
                       Clic droit ou glisser-déposer
                     </span>
                   )}
-                  <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                  <span className="font-mono text-[11px] text-[var(--wf-panel-muted)] tabular-nums">
                     {checkedNodes.length} coché{checkedNodes.length > 1 ? 's' : ''}
                   </span>
                   <button
                     type="button"
                     onClick={onClose}
                     aria-label="Fermer le menu coulissant"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--wf-panel-border)] bg-[var(--wf-tree-hover)] text-[var(--wf-panel-text)] hover:bg-[var(--wf-tree-active)] cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
-
-              {showStepHeaderSubmenu && (
-                <div className="mt-2 space-y-2.5 rounded-lg border border-slate-700 bg-slate-900 p-3 shadow-xl">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                    <span className="truncate font-medium text-slate-200">
-                      Menu coulissant · Workflows documentaires
-                    </span>
-                    <span className="truncate">
-                      {session.client} ·{' '}
-                      <span className="font-mono text-slate-200">{session.userSignature}</span>
-                    </span>
-                  </div>
-
-                  <div className="relative">
-                    <Search
-                      className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                      aria-hidden="true"
-                    />
-                    <input
-                      type="text"
-                      autoFocus
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Rechercher un workflow, exercice, signature [SEK] ou document..."
-                      className="w-full rounded-md border border-slate-700 bg-slate-950 py-1.5 pr-7 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-2 focus:outline-blue-500"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className={`grid gap-1.5 ${hasLeftDetailPane ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
-                        {(onShareNode || onShareMissionStep) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowStepHeaderSubmenu(false);
-                              const activeShareTarget =
-                                openedMissionStepNode ??
-                                openedRecoInfoNode ??
-                                openedRiskInfoNode ??
-                                (openedAuditPlanState?.missionId
-                                  ? findNodeById(trees, openedAuditPlanState.missionId)
-                                  : null) ??
-                                checkedNonRootNodes[0] ??
-                                (highlightedNodeId ? findNodeById(trees, highlightedNodeId) : null) ??
-                                findNodeById(trees, 'user-2026-ex-audit') ??
-                                visibleRoots[0];
-                              if (activeShareTarget && onShareNode) {
-                                onShareNode(activeShareTarget);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-600/80 bg-emerald-600/20 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-600 hover:text-white cursor-pointer"
-                          >
-                            <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span className="truncate">Partager</span>
-                          </button>
-                        )}
-
-                        {onOpenSuiviRecosAnalyticsTab && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowStepHeaderSubmenu(false);
-                              onOpenSuiviRecosAnalyticsTab();
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-blue-700/70 bg-blue-950/60 px-2.5 py-1.5 text-xs font-medium text-blue-200 hover:bg-blue-900/70 cursor-pointer"
-                          >
-                            <BarChart3 className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />
-                            <span className="truncate">Analytics Recos</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowStepHeaderSubmenu(false);
-                            onOpenAuditPlanTab();
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-teal-700/70 bg-teal-950/60 px-2.5 py-1.5 text-xs font-medium text-teal-200 hover:bg-teal-900/70 cursor-pointer"
-                        >
-                          <ListTodo className="h-3.5 w-3.5 shrink-0 text-teal-400" aria-hidden="true" />
-                          <span className="truncate">Plan d&apos;audit (8h/j)</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setShowStatsDashboard((v) => !v)}
-                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
-                            showStatsDashboard
-                              ? 'border-blue-500 bg-blue-950/70 text-blue-200'
-                              : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                          }`}
-                        >
-                          <BarChart3 className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />
-                          <span className="truncate">Stats &amp; Gantt</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setShowApiPanel((v) => !v)}
-                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
-                            showApiPanel
-                              ? 'border-blue-500 bg-blue-950/70 text-blue-200'
-                              : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                          }`}
-                        >
-                          <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span className="truncate">Clés API</span>
-                        </button>
-
-                        {onOpenWorkspaceTab && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowStepHeaderSubmenu(false);
-                              onOpenWorkspaceTab();
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
-                          >
-                            <MessageSquarePlus className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-                            <span className="truncate">Espace Mission</span>
-                          </button>
-                        )}
-
-                        {onOpenRecosTab && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowStepHeaderSubmenu(false);
-                              onOpenRecosTab();
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
-                          >
-                            <Table2 className="h-3.5 w-3.5 shrink-0 text-indigo-400" aria-hidden="true" />
-                            <span className="truncate">Tableau Recos</span>
-                          </button>
-                        )}
-
-                        {onOpenSchemaTab && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowStepHeaderSubmenu(false);
-                              onOpenSchemaTab();
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
-                          >
-                            <Database className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                            <span className="truncate">PostgreSQL &amp; Drive</span>
-                          </button>
-                        )}
-
-                        {onOpenScriptTab && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowStepHeaderSubmenu(false);
-                              onOpenScriptTab();
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
-                          >
-                            <FileText className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
-                            <span className="truncate">Script Déployable</span>
-                          </button>
-                        )}
-
-                        {onOpenDomDrawer && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowStepHeaderSubmenu(false);
-                              onOpenDomDrawer();
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
-                          >
-                            <FolderKanban className="h-3.5 w-3.5 shrink-0 text-violet-400" aria-hidden="true" />
-                            <span className="truncate">Dossier DOM</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => setShowStepHeaderSubmenu(false)}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-700 cursor-pointer"
-                        >
-                          <span>Masquer sous-menu</span>
-                        </button>
-                      </div>
-
-                      {/* Section Thèmes + sous-menu des 6 thèmes marque */}
-                      <div className="rounded-md border border-slate-700/80 bg-slate-950/60 p-1.5">
-                        <button
-                          type="button"
-                          aria-expanded={showStepMenuThemesOpen}
-                          onClick={() => setShowStepMenuThemesOpen((v) => !v)}
-                          className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
-                        >
-                          <span className="flex items-center gap-1.5">
-                            <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span>Thèmes</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
-                            <span
-                              className="h-2.5 w-2.5 rounded-full border"
-                              style={{
-                                backgroundColor: activeWorkflowTheme.swatchHex,
-                                borderColor: activeWorkflowTheme.swatchBorderHex,
-                              }}
-                              aria-hidden="true"
-                            />
-                            <span>{activeWorkflowTheme.label}</span>
-                            <ChevronDown
-                              className={`h-3 w-3 transition-transform ${
-                                showStepMenuThemesOpen ? 'rotate-180' : ''
-                              }`}
-                              aria-hidden="true"
-                            />
-                          </span>
-                        </button>
-
-                        {showStepMenuThemesOpen && (
-                          <div
-                            role="menu"
-                            aria-label="Sous-menu Thèmes workflow compact"
-                            className="mt-1.5 grid grid-cols-2 gap-1 border-t border-slate-800 pt-1.5"
-                          >
-                            {WORKFLOW_THEMES.map((theme) => {
-                              const isSelected = theme.id === activeWorkflowTheme.id;
-                              return (
-                                <button
-                                  key={theme.id}
-                                  type="button"
-                                  role="menuitemradio"
-                                  aria-checked={isSelected}
-                                  onClick={() => onSelectWorkflowTheme?.(theme.id)}
-                                  className={`flex items-center gap-1.5 rounded px-2 py-1 text-left text-[11px] transition-colors cursor-pointer ${
-                                    isSelected
-                                      ? 'bg-blue-950/80 font-semibold text-white ring-1 ring-blue-500/70'
-                                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                                  }`}
-                                >
-                                  <span
-                                    className="h-3 w-3 shrink-0 rounded-full border"
-                                    style={{
-                                      backgroundColor: theme.swatchHex,
-                                      borderColor: theme.swatchBorderHex,
-                                    }}
-                                    aria-hidden="true"
-                                  />
-                                  <span className="truncate">{theme.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Section Mode view (View standard · View full screen · View transposable) */}
-                      <div className="rounded-md border border-slate-700/80 bg-slate-950/60 p-1.5">
-                        <button
-                          type="button"
-                          aria-expanded={showStepMenuViewModeOpen}
-                          onClick={() => setShowStepMenuViewModeOpen((v) => !v)}
-                          className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
-                        >
-                          <span className="flex items-center gap-1.5">
-                            <Monitor className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-                            <span>Mode view</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-300">
-                            <span>
-                              {effectiveViewMode === 'fullscreen'
-                                ? 'View full screen'
-                                : effectiveViewMode === 'transposable'
-                                ? 'View transposable'
-                                : 'View standard'}
-                            </span>
-                            <ChevronDown
-                              className={`h-3 w-3 transition-transform ${
-                                showStepMenuViewModeOpen ? 'rotate-180' : ''
-                              }`}
-                              aria-hidden="true"
-                            />
-                          </span>
-                        </button>
-
-                        {showStepMenuViewModeOpen && (
-                          <div
-                            role="menu"
-                            aria-label="Mode view compact"
-                            className="mt-1.5 space-y-1 border-t border-slate-800 pt-1.5"
-                          >
-                            {(
-                              [
-                                { id: 'standard', label: 'View standard', Icon: PanelRight },
-                                { id: 'fullscreen', label: 'View full screen', Icon: Maximize2 },
-                                { id: 'transposable', label: 'View transposable (80%)', Icon: Move },
-                              ] as const
-                            ).map(({ id, label, Icon }) => {
-                              const active = effectiveViewMode === id;
-                              return (
-                                <button
-                                  key={id}
-                                  type="button"
-                                  role="menuitemradio"
-                                  aria-checked={active}
-                                  onClick={() => handleSelectViewMode(id)}
-                                  className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] transition-colors cursor-pointer ${
-                                    active
-                                      ? 'bg-sky-950/80 font-semibold text-white ring-1 ring-sky-500/70'
-                                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                                  }`}
-                                >
-                                  <span className="flex items-center gap-1.5">
-                                    <Icon className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-                                    <span>{label}</span>
-                                  </span>
-                                  {active && <Check className="h-3.5 w-3.5 text-emerald-400" />}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
+            </div>
             {inspector && (
               <WorkflowNodeInspector
                 inspector={inspector}
@@ -4635,13 +4923,14 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
             <div
               role="tree"
+              data-demo-id="right-menu-treeview"
               aria-label="Arborescence Workflow et Team Workflow"
               onScroll={() => contextMenu && setContextMenu(null)}
               onContextMenu={(e) => {
                 e.preventDefault();
                 openContextMenuAt(e.clientX, e.clientY, null);
               }}
-              className="flex-1 space-y-1 overflow-y-auto px-4 py-3"
+              className="wf-theme-scroll min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-3"
             >
               {visibleRoots.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-slate-700 p-6 text-center text-xs text-slate-400">
@@ -4667,7 +4956,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
               : "Actions d'affichage TreeView"
           }
           style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
-          className="fixed z-[90] max-h-[85vh] w-[288px] overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 py-1.5 text-xs text-slate-200 shadow-2xl"
+          className="wf-theme-chrome wf-context-menu wf-context-scroll fixed z-[90] max-h-[85vh] w-[288px] overflow-y-auto rounded-xl border py-1.5 text-xs shadow-2xl"
         >
           <div className="border-b border-slate-800 px-3 py-1.5 text-[11px] font-medium text-slate-400 truncate">
             {contextMenu.node
@@ -4686,9 +4975,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 onUndo();
                 setContextMenu(null);
               }}
-              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
             >
-              <Undo2 className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
+              <Undo2 className="h-3.5 w-3.5 wf-ctx-icon-muted" aria-hidden="true" />
               <span className="truncate">
                 {canUndo && undoLabel ? `Annuler : ${undoLabel}` : 'Annuler (Ctrl+Z)'}
               </span>
@@ -4701,9 +4990,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 onRedo();
                 setContextMenu(null);
               }}
-              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
             >
-              <Redo2 className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
+              <Redo2 className="h-3.5 w-3.5 wf-ctx-icon-muted" aria-hidden="true" />
               <span className="truncate">
                 {canRedo && redoLabel ? `Rétablir : ${redoLabel}` : 'Rétablir (Ctrl+Y)'}
               </span>
@@ -4720,9 +5009,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     onExpandBranch(contextMenu.node!);
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
-                  <ChevronsUpDown className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
+                  <ChevronsUpDown className="h-3.5 w-3.5 wf-ctx-icon-muted" aria-hidden="true" />
                   <span>Déplier la branche</span>
                 </button>
                 <button
@@ -4732,9 +5021,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     onCollapseBranch(contextMenu.node!);
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
-                  <ChevronsDownUp className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <ChevronsDownUp className="h-3.5 w-3.5 wf-ctx-icon-muted" aria-hidden="true" />
                   <span>Replier la branche</span>
                 </button>
               </>
@@ -4747,9 +5036,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 onExpandAll();
                 setContextMenu(null);
               }}
-              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
             >
-              <ChevronsUpDown className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <ChevronsUpDown className="h-3.5 w-3.5 wf-ctx-icon-muted" aria-hidden="true" />
               <span>Tout déplier</span>
             </button>
             <button
@@ -4759,9 +5048,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 onCollapseAll();
                 setContextMenu(null);
               }}
-              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
             >
-              <ChevronsDownUp className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <ChevronsDownUp className="h-3.5 w-3.5 wf-ctx-icon-muted" aria-hidden="true" />
               <span>Tout replier</span>
             </button>
             <button
@@ -4772,12 +5061,12 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 else onSelectAll();
                 setContextMenu(null);
               }}
-              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
             >
               {checkedNodes.length > 0 ? (
-                <X className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <X className="h-3.5 w-3.5 wf-ctx-icon-muted" aria-hidden="true" />
               ) : (
-                <Check className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
+                <Check className="h-3.5 w-3.5 wf-ctx-icon-muted" aria-hidden="true" />
               )}
               <span>{checkedNodes.length > 0 ? 'Tout décocher' : 'Tout cocher'}</span>
             </button>
@@ -4859,35 +5148,26 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             };
 
             return (
-              <div className="border-y border-violet-800/50 bg-violet-950/15 py-1">
+              <div className="border-y border-slate-800 bg-slate-950/30 py-1">
                 <button
                   type="button"
                   role="menuitem"
                   aria-expanded={showCollectionSubmenu}
                   onClick={() => setShowCollectionSubmenu((v) => !v)}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <Layers className="h-3.5 w-3.5 shrink-0 text-violet-400" aria-hidden="true" />
-                    <span className="truncate font-semibold text-violet-300">
+                    <Layers className="h-3.5 w-3.5 shrink-0 wf-ctx-icon-accent" aria-hidden="true" />
+                    <span className="truncate font-semibold wf-ctx-text">
                       Collection documentaire
                     </span>
                   </span>
-                  <span className="flex items-center gap-1.5 shrink-0">
-                    <span className="max-w-[92px] truncate rounded border border-violet-800/60 bg-violet-950/60 px-1.5 py-0.5 font-mono text-[9px] text-violet-300">
-                      {directTargetCol
-                        ? directTargetCol.label
-                        : hasAnyCollection
-                        ? `${allCols.length} coll.`
-                        : '0 coll.'}
-                    </span>
-                    <ChevronRight
-                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                        showCollectionSubmenu ? 'rotate-90' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </span>
+                  <ChevronRight
+                    className={`h-3.5 w-3.5 shrink-0 wf-ctx-icon-muted transition-transform ${
+                      showCollectionSubmenu ? 'rotate-90' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {showCollectionSubmenu && (
@@ -4910,9 +5190,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         setAddLabelDraft('');
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Layers className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <Layers className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                       <span>Créer collection</span>
                     </button>
 
@@ -4942,9 +5222,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         });
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Plus className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <Plus className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                       <span>Ajouter dans collection</span>
                     </button>
 
@@ -4953,9 +5233,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       role="menuitem"
                       disabled={!hasAnyCollection || directSubtreeLocked}
                       onClick={() => runCollectionAction('merge', 'Fusionner collection')}
-                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Layers className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <Layers className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                       <span>Fusionner collection</span>
                     </button>
 
@@ -4964,9 +5244,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       role="menuitem"
                       disabled={!hasAnyCollection || directSubtreeLocked}
                       onClick={() => runCollectionAction('duplicate', 'Dupliquer collection')}
-                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <CopyPlus className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <CopyPlus className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                       <span>Dupliquer collection</span>
                     </button>
 
@@ -4975,9 +5255,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       role="menuitem"
                       disabled={!hasAnyCollection || directTargetLocked}
                       onClick={() => runCollectionAction('integrate', 'Intégrer collection')}
-                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Database className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <Database className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                       <span>Intégrer collection</span>
                     </button>
 
@@ -4986,9 +5266,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       role="menuitem"
                       disabled={!hasAnyCollection || directSubtreeLocked}
                       onClick={() => runCollectionAction('export', 'Exporter collection')}
-                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Archive className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <Archive className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                       <span>Exporter collection</span>
                     </button>
 
@@ -4999,9 +5279,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       onClick={() =>
                         runCollectionAction('import-file', 'Importer fichier dans collection')
                       }
-                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Upload className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <Upload className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                       <span>Importer fichier dans collection</span>
                     </button>
 
@@ -5012,9 +5292,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       onClick={() =>
                         runCollectionAction('import-dir', 'Importer dossier dans collection')
                       }
-                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <FolderUp className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                      <FolderUp className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                       <span>Importer dossier dans collection</span>
                     </button>
 
@@ -5025,9 +5305,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       role="menuitem"
                       disabled={!hasAnyCollection || directSubtreeLocked}
                       onClick={() => runCollectionAction('delete', 'Supprimer collection')}
-                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-red-400 hover:bg-red-950/60 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-danger hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Trash2 className="h-3.5 w-3.5 wf-ctx-icon-danger" aria-hidden="true" />
                       <span>Supprimer collection</span>
                     </button>
                   </div>
@@ -5037,19 +5317,19 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
           })()}
 
           {/* Section dédiée 27 : Exportation États (Suivi des recos & Plan d'audit -> Table Excel / Dashboard PDF) */}
-          <div className="border-b border-emerald-800/50 bg-emerald-950/15 py-1">
+          <div className="border-b border-slate-800 bg-slate-950/30 py-1">
             <button
               type="button"
               role="menuitem"
               onClick={() => setShowExportEtatSubmenu((v) => !v)}
-              className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+              className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
             >
               <span className="flex items-center gap-2.5">
-                <Download className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                <span className="font-semibold text-emerald-300">Exporter état</span>
+                <Download className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
+                <span className="font-semibold wf-ctx-text">Exporter état</span>
               </span>
               <ChevronRight
-                className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
                   showExportEtatSubmenu ? 'rotate-90' : ''
                 }`}
                 aria-hidden="true"
@@ -5060,7 +5340,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
               <div className="mx-2 my-1 space-y-1.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5">
                 {/* Branche Suivi des recos */}
                 <div>
-                  <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                  <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider wf-ctx-muted">
                     Suivi des recos
                   </div>
                   <div className="mt-0.5 space-y-0.5 pl-1">
@@ -5071,13 +5351,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         openExportEtatPanel('suivi-recos', 'table', contextMenu.node);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                        <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                         <span>Table</span>
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400">.xlsx</span>
+                      <span className="font-mono text-[10px] wf-ctx-muted">.xlsx</span>
                     </button>
                     <button
                       type="button"
@@ -5086,20 +5366,20 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         openExportEtatPanel('suivi-recos', 'dashboard', contextMenu.node);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
-                        <BarChart3 className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                        <BarChart3 className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                         <span>Dashboard</span>
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400">.pdf</span>
+                      <span className="font-mono text-[10px] wf-ctx-muted">.pdf</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Branche Plan d'audit */}
                 <div className="border-t border-slate-800/80 pt-1">
-                  <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-teal-300">
+                  <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider wf-ctx-muted">
                     Plan d’audit
                   </div>
                   <div className="mt-0.5 space-y-0.5 pl-1">
@@ -5110,13 +5390,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         openExportEtatPanel('plan-audit', 'table', contextMenu.node);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                        <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                         <span>Table</span>
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400">.xlsx</span>
+                      <span className="font-mono text-[10px] wf-ctx-muted">.xlsx</span>
                     </button>
                     <button
                       type="button"
@@ -5125,20 +5405,20 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         openExportEtatPanel('plan-audit', 'dashboard', contextMenu.node);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
-                        <GanttChart className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                        <GanttChart className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                         <span>Dashboard</span>
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400">.pdf</span>
+                      <span className="font-mono text-[10px] wf-ctx-muted">.pdf</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Branche Document */}
                 <div className="border-t border-slate-800/80 pt-1">
-                  <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-indigo-300">
+                  <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider wf-ctx-muted">
                     Document
                   </div>
                   <div className="mt-0.5 space-y-0.5 pl-1">
@@ -5149,13 +5429,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         openExportEtatPanel('document', 'docx', contextMenu.node);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
-                        <FileText className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
+                        <FileText className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                         <span>Document Word</span>
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400">.docx</span>
+                      <span className="font-mono text-[10px] wf-ctx-muted">.docx</span>
                     </button>
                     <button
                       type="button"
@@ -5164,20 +5444,20 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         openExportEtatPanel('document', 'pdf', contextMenu.node);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
-                        <FileText className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                        <FileText className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                         <span>Document PDF</span>
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400">.pdf</span>
+                      <span className="font-mono text-[10px] wf-ctx-muted">.pdf</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Branche Étape de mission */}
                 <div className="border-t border-slate-800/80 pt-1">
-                  <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                  <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider wf-ctx-muted">
                     Étape de mission
                   </div>
                   <div className="mt-0.5 space-y-0.5 pl-1">
@@ -5188,13 +5468,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         openExportEtatPanel('etape-mission', 'docx', contextMenu.node);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
-                        <GanttChart className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
+                        <GanttChart className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                         <span>Dossier Word</span>
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400">.docx</span>
+                      <span className="font-mono text-[10px] wf-ctx-muted">.docx</span>
                     </button>
                     <button
                       type="button"
@@ -5203,13 +5483,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         openExportEtatPanel('etape-mission', 'pdf', contextMenu.node);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
-                        <GanttChart className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                        <GanttChart className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                         <span>Dossier PDF</span>
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400">.pdf</span>
+                      <span className="font-mono text-[10px] wf-ctx-muted">.pdf</span>
                     </button>
                   </div>
                 </div>
@@ -5218,7 +5498,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
           </div>
 
           {/* Section dédiée 28 : Mode view (View standard · View full screen · View transposable) */}
-          <div className="border-b border-sky-800/50 bg-sky-950/15 py-1">
+          <div className="border-b border-slate-800 bg-slate-950/30 py-1">
             <button
               type="button"
               role="menuitem"
@@ -5234,27 +5514,18 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                 setConfirmResetServiceAudit(false);
                 setShowModeViewSubmenu(next);
               }}
-              className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+              className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
             >
               <span className="flex items-center gap-2.5">
-                <Monitor className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                <span className="font-semibold text-sky-300">Mode view</span>
+                <Monitor className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
+                <span className="font-semibold wf-ctx-text">Mode view</span>
               </span>
-              <span className="flex items-center gap-1.5">
-                <span className="rounded border border-sky-800/60 bg-sky-950/60 px-1.5 py-0.5 font-mono text-[9px] text-sky-200">
-                  {effectiveViewMode === 'fullscreen'
-                    ? 'Full screen'
-                    : effectiveViewMode === 'transposable'
-                    ? 'Transposable 80%'
-                    : 'Standard'}
-                </span>
-                <ChevronRight
-                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                    showModeViewSubmenu ? 'rotate-90' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              </span>
+              <ChevronRight
+                className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
+                  showModeViewSubmenu ? 'rotate-90' : ''
+                }`}
+                aria-hidden="true"
+              />
             </button>
 
             {showModeViewSubmenu && (
@@ -5273,21 +5544,21 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                   }}
                   className={`flex w-full items-start justify-between gap-2 rounded px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
                     effectiveViewMode === 'standard'
-                      ? 'bg-sky-950/80 font-semibold text-white ring-1 ring-sky-500/70'
-                      : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-[var(--wf-tree-active)] font-semibold wf-ctx-text ring-1 ring-[var(--wf-panel-border)]'
+                      : 'wf-ctx-text hover:bg-slate-800 hover:text-white'
                   }`}
                 >
                   <span className="flex min-w-0 items-start gap-2">
-                    <PanelRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                    <PanelRight className="mt-0.5 h-3.5 w-3.5 shrink-0 wf-ctx-icon-accent" aria-hidden="true" />
                     <span className="min-w-0">
                       <span className="block">View standard</span>
-                      <span className="block text-[10px] font-normal text-slate-400">
+                      <span className="block text-[10px] font-normal wf-ctx-muted">
                         Étapes à gauche · Workflows à droite (au-dessus du chat)
                       </span>
                     </span>
                   </span>
                   {effectiveViewMode === 'standard' && (
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 wf-ctx-icon-accent" aria-hidden="true" />
                   )}
                 </button>
 
@@ -5301,21 +5572,21 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                   }}
                   className={`flex w-full items-start justify-between gap-2 rounded px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
                     effectiveViewMode === 'fullscreen'
-                      ? 'bg-sky-950/80 font-semibold text-white ring-1 ring-sky-500/70'
-                      : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-[var(--wf-tree-active)] font-semibold wf-ctx-text ring-1 ring-[var(--wf-panel-border)]'
+                      : 'wf-ctx-text hover:bg-slate-800 hover:text-white'
                   }`}
                 >
                   <span className="flex min-w-0 items-start gap-2">
-                    <Maximize2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                    <Maximize2 className="mt-0.5 h-3.5 w-3.5 shrink-0 wf-ctx-icon-accent" aria-hidden="true" />
                     <span className="min-w-0">
                       <span className="block">View full screen</span>
-                      <span className="block text-[10px] font-normal text-slate-400">
+                      <span className="block text-[10px] font-normal wf-ctx-muted">
                         Tout l&apos;écran · Zone URL masquée (au-dessus du chat)
                       </span>
                     </span>
                   </span>
                   {effectiveViewMode === 'fullscreen' && (
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 wf-ctx-icon-accent" aria-hidden="true" />
                   )}
                 </button>
 
@@ -5329,23 +5600,89 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                   }}
                   className={`flex w-full items-start justify-between gap-2 rounded px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
                     effectiveViewMode === 'transposable'
-                      ? 'bg-sky-950/80 font-semibold text-white ring-1 ring-sky-500/70'
-                      : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-[var(--wf-tree-active)] font-semibold wf-ctx-text ring-1 ring-[var(--wf-panel-border)]'
+                      : 'wf-ctx-text hover:bg-slate-800 hover:text-white'
                   }`}
                 >
                   <span className="flex min-w-0 items-start gap-2">
-                    <Move className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                    <Move className="mt-0.5 h-3.5 w-3.5 shrink-0 wf-ctx-icon-accent" aria-hidden="true" />
                     <span className="min-w-0">
                       <span className="block">View transposable</span>
-                      <span className="block text-[10px] font-normal text-slate-400">
+                      <span className="block text-[10px] font-normal wf-ctx-muted">
                         Déplaçable à la main (80% de la fenêtre chat)
                       </span>
                     </span>
                   </span>
                   {effectiveViewMode === 'transposable' && (
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 wf-ctx-icon-accent" aria-hidden="true" />
                   )}
                 </button>
+              </div>
+            )}
+          </div>
+
+          {/* Section Thèmes avec sous-menu des couleurs de marque */}
+          <div className="border-b border-slate-800 bg-slate-950/30 py-1">
+            <button
+              type="button"
+              role="menuitem"
+              aria-expanded={showCtxThemeSubmenu}
+              onClick={() => setShowCtxThemeSubmenu((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5">
+                <Palette className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
+                <span className="font-semibold wf-ctx-text">Thèmes</span>
+              </span>
+              <ChevronRight
+                className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
+                  showCtxThemeSubmenu ? 'rotate-90' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {showCtxThemeSubmenu && (
+              <div
+                role="menu"
+                aria-label="Sous-menu Thèmes"
+                className="wf-context-scroll mx-2 my-1 max-h-60 space-y-0.5 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 p-1"
+              >
+                {WORKFLOW_THEMES.map((theme) => {
+                  const isSelected = theme.id === activeWorkflowTheme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isSelected}
+                      onClick={() => {
+                        onSelectWorkflowTheme?.(theme.id);
+                        setContextMenu(null);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[var(--wf-tree-active)] font-semibold wf-ctx-text'
+                          : 'wf-ctx-muted hover:bg-slate-800 hover:text-white'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full border"
+                          style={{
+                            backgroundColor: theme.swatchHex,
+                            borderColor: theme.swatchBorderHex,
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span>{theme.label}</span>
+                      </span>
+                      {isSelected && (
+                        <Check className="h-3 w-3 wf-ctx-icon-accent" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -5428,7 +5765,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
             };
 
             return (
-              <div className="border-b border-rose-800/50 bg-rose-950/15 py-1">
+              <div className="border-b border-slate-800 bg-slate-950/30 py-1">
                 <button
                   type="button"
                   role="menuitem"
@@ -5445,23 +5782,18 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     setConfirmResetServiceAudit(false);
                     setShowChatSectionSubmenu(next);
                   }}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
-                    <MessageSquarePlus className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-                    <span className="font-semibold text-rose-300">Chat</span>
+                    <MessageSquarePlus className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
+                    <span className="font-semibold wf-ctx-text">Chat</span>
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="rounded border border-rose-800/60 bg-rose-950/60 px-1.5 py-0.5 font-mono text-[9px] text-rose-200">
-                      Contexte
-                    </span>
-                    <ChevronRight
-                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                        showChatSectionSubmenu ? 'rotate-90' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </span>
+                  <ChevronRight
+                    className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
+                      showChatSectionSubmenu ? 'rotate-90' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {showChatSectionSubmenu && (
@@ -5475,15 +5807,15 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       role="menuitem"
                       disabled={docBlocked}
                       onClick={() => triggerIntegrate(docTargets, 'document')}
-                      className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+                      <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 wf-ctx-icon-accent" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium">
                           Intégrer un document
                           {docTargets.length > 1 ? ` (${docTargets.length})` : ''}
                         </span>
-                        <span className="block truncate text-[10px] text-slate-400">
+                        <span className="block truncate text-[10px] wf-ctx-muted">
                           {docTargets.length > 0
                             ? docTargets.map((d) => d.label).join(', ')
                             : 'Sélectionnez un document'}
@@ -5496,15 +5828,15 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       role="menuitem"
                       disabled={colBlocked}
                       onClick={() => triggerIntegrate(colTargets, 'collection')}
-                      className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-400" aria-hidden="true" />
+                      <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 wf-ctx-icon-accent" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium">
                           Intégrer une collection documentaire
                           {colTargets.length > 1 ? ` (${colTargets.length})` : ''}
                         </span>
-                        <span className="block truncate text-[10px] text-slate-400">
+                        <span className="block truncate text-[10px] wf-ctx-muted">
                           {colTargets.length > 0
                             ? colTargets.map((c) => c.label).join(', ')
                             : 'Sélectionnez une collection'}
@@ -5517,15 +5849,15 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       role="menuitem"
                       disabled={dossierBlocked}
                       onClick={() => triggerIntegrate(dossierTargets, 'dossier')}
-                      className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Folder className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+                      <Folder className="mt-0.5 h-3.5 w-3.5 shrink-0 wf-ctx-icon-accent" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium">
                           Intégrer un dossier
                           {dossierTargets.length > 1 ? ` (${dossierTargets.length})` : ''}
                         </span>
-                        <span className="block truncate text-[10px] text-slate-400">
+                        <span className="block truncate text-[10px] wf-ctx-muted">
                           {dossierTargets.length > 0
                             ? dossierTargets.map((f) => f.label).join(', ')
                             : 'Sélectionnez un dossier'}
@@ -5646,7 +5978,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
               <>
                 {/* Workflow : Suivi des recos */}
                 {showSuiviRecosWf && (
-                  <div className="border-b border-sky-800/50 bg-sky-950/15 py-1">
+                  <div className="border-b border-slate-800 bg-slate-950/30 py-1">
                     <button
                       type="button"
                       role="menuitem"
@@ -5656,32 +5988,27 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         closeAllWfAccordions();
                         setShowWfSuiviRecosSubmenu(next);
                       }}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5">
-                        <ListTodo className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                        <span className="font-semibold text-sky-300">Suivi des recos</span>
+                        <ListTodo className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
+                        <span className="font-semibold wf-ctx-text">Suivi des recos</span>
                       </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="rounded border border-sky-800/60 bg-sky-950/60 px-1.5 py-0.5 font-mono text-[9px] text-sky-300">
-                          10 / {22 + recoCustomRubriques.length} col.
-                        </span>
-                        <ChevronRight
-                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                            showWfSuiviRecosSubmenu ? 'rotate-90' : ''
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </span>
+                      <ChevronRight
+                        className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
+                          showWfSuiviRecosSubmenu ? 'rotate-90' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
                     </button>
 
                     {showWfSuiviRecosSubmenu && (
                       <div
                         role="menu"
                         aria-label="Actions Workflow Suivi des recos"
-                        className="mx-2 my-1 max-h-[380px] overflow-y-auto space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                        className="wf-context-scroll mx-2 my-1 max-h-[380px] overflow-y-auto space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
                       >
-                        <div className="px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                        <div className="px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider wf-ctx-muted">
                           Consultation &amp; Échéances
                         </div>
                         <button
@@ -5695,9 +6022,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-sky-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <Info className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <Info className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Détail du suivi (Accordéon 10 col.)</span>
                         </button>
 
@@ -5712,9 +6039,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <Table2 className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                          <Table2 className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>
                             Détail informations sources ({22 + recoCustomRubriques.length} col.)
                           </span>
@@ -5731,13 +6058,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-rose-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
                           <span className="flex items-center gap-2">
-                            <ShieldAlert className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                            <ShieldAlert className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                             <span>Table des recos échues (à date)</span>
                           </span>
-                          <span className="rounded border border-rose-800/60 bg-rose-950/60 px-1 py-0.5 font-mono text-[9px] text-rose-300">
+                          <span className="rounded border border-[var(--wf-panel-border)] bg-[var(--wf-panel-bg)] px-1 py-0.5 font-mono text-[9px] wf-ctx-muted">
                             Échues
                           </span>
                         </button>
@@ -5750,14 +6077,14 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                               onOpenSuiviRecosAnalyticsTab();
                               setContextMenu(null);
                             }}
-                            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-blue-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                           >
-                            <BarChart3 className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden="true" />
+                            <BarChart3 className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                             <span>Analytics Recos</span>
                           </button>
                         )}
 
-                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider wf-ctx-muted">
                           Création &amp; Intégration
                         </div>
 
@@ -5769,9 +6096,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             handleRecoAddAction(ctxNode);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <Plus className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <Plus className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Ajouter une recommandation</span>
                         </button>
 
@@ -5787,9 +6114,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Importer / Intégrer Excel ou CSV</span>
                         </button>
 
@@ -5805,9 +6132,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <FileUp className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <FileUp className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Extraire depuis Word / Étape mission</span>
                         </button>
 
@@ -5819,13 +6146,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             if (targetRecoNode) handleRecoDuplicateAction(targetRecoNode.id);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <CopyPlus className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                          <CopyPlus className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Dupliquer la recommandation</span>
                         </button>
 
-                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider wf-ctx-muted">
                           Édition, Statut &amp; Pilotage
                         </div>
 
@@ -5842,9 +6169,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <Pencil className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                          <Pencil className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>
                             Modifier données ({22 + recoCustomRubriques.length} col.)
                           </span>
@@ -5862,9 +6189,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <ClipboardList className="h-3.5 w-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                          <ClipboardList className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Enrichir Plan d&apos;action &amp; Diligences</span>
                         </button>
 
@@ -5880,15 +6207,15 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                          <Clock className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Enregistrer un report de délai</span>
                         </button>
 
                         {onBatchUpdateRecosStatus && effectiveBulkRecoIds.length > 0 && (
                           <div className="px-2 py-1 space-y-1">
-                            <div className="text-[10px] text-slate-400">
+                            <div className="text-[10px] wf-ctx-muted">
                               Statut rapide ({effectiveBulkRecoIds.length} reco(s)) :
                             </div>
                             <div className="grid grid-cols-2 gap-1">
@@ -5912,7 +6239,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                     );
                                     setContextMenu(null);
                                   }}
-                                  className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-center text-[10px] text-slate-200 hover:border-sky-500 hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                                  className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-center text-[10px] wf-ctx-text hover:border-[var(--wf-primary-border)] hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
                                 >
                                   {st}
                                 </button>
@@ -5933,9 +6260,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <Layers className="h-3.5 w-3.5 text-violet-400 shrink-0" aria-hidden="true" />
+                          <Layers className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Ajouter une rubrique / colonne (+)</span>
                         </button>
 
@@ -5951,13 +6278,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <ArrowRightLeft className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden="true" />
+                          <ArrowRightLeft className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Transférer / Réaffecter reco(s)</span>
                         </button>
 
-                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider wf-ctx-muted">
                           Preuves, Clôture &amp; Recherche
                         </div>
 
@@ -5969,9 +6296,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             if (targetRecoNode) handleTriggerProofUpload(targetRecoNode.id);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <Upload className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden="true" />
+                          <Upload className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Déposer une preuve (Collection)</span>
                         </button>
 
@@ -5983,9 +6310,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             if (targetRecoNode) handleOpenProofCrossRef(targetRecoNode.id);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <Link2 className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <Link2 className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Lier une preuve Workflow (Cross-réf.)</span>
                         </button>
 
@@ -6001,9 +6328,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <ShieldCheck className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Clôturer / Archiver (PIN probant)</span>
                         </button>
 
@@ -6018,9 +6345,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <Filter className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <Filter className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Filtrer, trier &amp; rechercher</span>
                         </button>
 
@@ -6036,9 +6363,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             handleRecoDeleteAction(effectiveBulkRecoIds);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-red-300 hover:bg-red-950/60 hover:text-red-200 disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-danger hover:bg-red-950/60 disabled:opacity-40 cursor-pointer"
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-red-400 shrink-0" aria-hidden="true" />
+                          <Trash2 className="h-3.5 w-3.5 wf-ctx-icon-danger shrink-0" aria-hidden="true" />
                           <span>
                             Supprimer reco(s)
                             {effectiveBulkRecoIds.length > 1
@@ -6047,7 +6374,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           </span>
                         </button>
 
-                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                        <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider wf-ctx-muted">
                           Actions groupées ({effectiveBulkRecoIds.length})
                         </div>
 
@@ -6064,9 +6391,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             setOpenedRecoRelanceNonce((n) => n + 1);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-rose-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <Send className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                          <Send className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Relancer par email (n8n / Gmail)</span>
                         </button>
 
@@ -6078,9 +6405,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             void handleExportCheckedRecosExcel(effectiveBulkRecoIds);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <Mail className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <Mail className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>
                             Exporter sélection Excel ({effectiveBulkRecoIds.length})
                           </span>
@@ -6095,9 +6422,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                               if (target) onShareNode(target);
                               setContextMenu(null);
                             }}
-                            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-sky-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                           >
-                            <Share2 className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                            <Share2 className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                             <span>Partager par URL (sélection)</span>
                           </button>
                         )}
@@ -6122,7 +6449,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         : [];
 
                     return (
-                      <div className="border-b border-teal-800/50 bg-teal-950/15 py-1">
+                      <div className="border-b border-slate-800 bg-slate-950/30 py-1">
                         <button
                           type="button"
                           role="menuitem"
@@ -6132,34 +6459,29 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             closeAllWfAccordions();
                             setShowWfPlanAuditSubmenu(next);
                           }}
-                          className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
                           <span className="flex items-center gap-2.5">
-                            <CalendarRange className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
-                            <span className="font-semibold text-teal-300">
+                            <CalendarRange className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
+                            <span className="font-semibold wf-ctx-text">
                               Plan annuel d&apos;audit
                             </span>
                           </span>
-                          <span className="flex items-center gap-1.5">
-                            <span className="rounded border border-teal-800/60 bg-teal-950/60 px-1.5 py-0.5 font-mono text-[9px] text-teal-300">
-                              {10 + planCustomRubriques.length} col. · 08h/j
-                            </span>
-                            <ChevronRight
-                              className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                                showWfPlanAuditSubmenu ? 'rotate-90' : ''
-                              }`}
-                              aria-hidden="true"
-                            />
-                          </span>
+                          <ChevronRight
+                            className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
+                              showWfPlanAuditSubmenu ? 'rotate-90' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
                         </button>
 
                         {showWfPlanAuditSubmenu && (
                           <div
                             role="menu"
                             aria-label="Actions Workflow Plan annuel d'audit"
-                            className="mx-2 my-1 max-h-[380px] overflow-y-auto space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
+                            className="wf-context-scroll mx-2 my-1 max-h-[380px] overflow-y-auto space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1.5"
                           >
-                            <div className="px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                            <div className="px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider wf-ctx-muted">
                               Vues &amp; Pilotage (6)
                             </div>
 
@@ -6170,9 +6492,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 openAuditPlanPanel('dashboard', ctxNode);
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                             >
-                              <BarChart3 className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                              <BarChart3 className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Dashboard Plan d&apos;audit</span>
                             </button>
 
@@ -6183,9 +6505,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 openAuditPlanPanel('integrer', ctxNode);
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                             >
-                              <FileSpreadsheet className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                              <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>
                                 Intégrer le plan d&apos;audit ({10 + planCustomRubriques.length} col.)
                               </span>
@@ -6198,9 +6520,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 openAuditPlanPanel('integrale', targetPlanMissionNode ?? ctxNode);
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                             >
-                              <FolderKanban className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                              <FolderKanban className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Plan d&apos;audit intégrale (Détails mission)</span>
                             </button>
 
@@ -6211,9 +6533,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 openAuditPlanPanel('planification', targetPlanMissionNode ?? ctxNode);
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                             >
-                              <ListTodo className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                              <ListTodo className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Planification des tâches (Écarts auto)</span>
                             </button>
 
@@ -6224,9 +6546,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 openAuditPlanPanel('gantt-mission', targetPlanMissionNode ?? ctxNode);
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                             >
-                              <Layers className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                              <Layers className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Gantt par Mission (Phase/Étape/Auditeur)</span>
                             </button>
 
@@ -6237,13 +6559,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 openAuditPlanPanel('gantt-annuel', ctxNode);
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                             >
-                              <GanttChart className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                              <GanttChart className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Gantt Plan annuel d&apos;audit</span>
                             </button>
 
-                            <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                            <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider wf-ctx-muted">
                               Création &amp; Intégration
                             </div>
 
@@ -6260,9 +6582,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 );
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                             >
-                              <Plus className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                              <Plus className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Ajouter une mission d&apos;audit (+)</span>
                             </button>
 
@@ -6279,9 +6601,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 );
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-teal-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                             >
-                              <Upload className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                              <Upload className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Importer / Intégrer un plan (Excel / CSV)</span>
                             </button>
 
@@ -6300,9 +6622,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 }
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                             >
-                              <CopyPlus className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                              <CopyPlus className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Dupliquer la mission sélectionnée</span>
                             </button>
 
@@ -6319,13 +6641,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 );
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                             >
-                              <CalendarPlus className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                              <CalendarPlus className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Initialiser un nouvel exercice (ex. 2027)</span>
                             </button>
 
-                            <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                            <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider wf-ctx-muted">
                               Modification &amp; Planification
                             </div>
 
@@ -6342,9 +6664,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 );
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                             >
-                              <SquarePen className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                              <SquarePen className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Modifier les données de la mission</span>
                             </button>
 
@@ -6365,9 +6687,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 );
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                             >
-                              <Users className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                              <Users className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Affecter / Réallouer l&apos;équipe (08h/j)</span>
                             </button>
 
@@ -6388,9 +6710,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 );
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                             >
-                              <RefreshCw className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                              <RefreshCw className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Replanifier dates &amp; cascade</span>
                             </button>
 
@@ -6407,9 +6729,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 );
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                             >
-                              <ListTodo className="h-3.5 w-3.5 text-teal-400 shrink-0" aria-hidden="true" />
+                              <ListTodo className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Gérer les étapes &amp; tâches (CRUD)</span>
                             </button>
 
@@ -6426,13 +6748,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 );
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                             >
-                              <Hash className="h-3.5 w-3.5 text-violet-400 shrink-0" aria-hidden="true" />
+                              <Hash className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Ajouter une rubrique / colonne (+)</span>
                             </button>
 
-                            <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+                            <div className="my-1 border-t border-slate-800/80 pt-1 px-2 text-[9.5px] font-semibold uppercase tracking-wider wf-ctx-muted">
                               Filtrage &amp; Actions groupées ({effectiveBulkPlanMissionIds.length})
                             </div>
 
@@ -6448,9 +6770,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 );
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                             >
-                              <Filter className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                              <Filter className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Filtrer, trier &amp; relancer Chefs</span>
                             </button>
 
@@ -6472,9 +6794,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 );
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                             >
-                              <Mail className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                              <Mail className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>
                                 Exporter sélection Excel ({effectiveBulkPlanMissionIds.length || extractPlanMissionsFromTrees(trees).length})
                               </span>
@@ -6489,9 +6811,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                   if (target) onShareNode(target);
                                   setContextMenu(null);
                                 }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-sky-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                               >
-                                <Share2 className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                                <Share2 className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                                 <span>Partager par URL (sélection)</span>
                               </button>
                             )}
@@ -6503,7 +6825,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
                 {/* Workflow : Risk management */}
                 {showRiskMgmtWf && (
-                  <div className="border-b border-rose-800/50 bg-rose-950/15 py-1">
+                  <div className="border-b border-slate-800 bg-slate-950/30 py-1">
                     <button
                       type="button"
                       role="menuitem"
@@ -6513,23 +6835,18 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         closeAllWfAccordions();
                         setShowWfRiskMgmtSubmenu(next);
                       }}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5">
-                        <ShieldAlert className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-                        <span className="font-semibold text-rose-300">Risk management</span>
+                        <ShieldAlert className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
+                        <span className="font-semibold wf-ctx-text">Risk management</span>
                       </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="rounded border border-rose-800/60 bg-rose-950/60 px-1.5 py-0.5 font-mono text-[9px] text-rose-300">
-                          {23 + riskCustomRubriques.length} col.
-                        </span>
-                        <ChevronRight
-                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                            showWfRiskMgmtSubmenu ? 'rotate-90' : ''
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </span>
+                      <ChevronRight
+                        className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
+                          showWfRiskMgmtSubmenu ? 'rotate-90' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
                     </button>
 
                     {showWfRiskMgmtSubmenu && (
@@ -6545,9 +6862,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             openRiskDetailPanel(ctxNode, undefined, 'detail');
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <ShieldAlert className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                          <ShieldAlert className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Détail du risque</span>
                         </button>
 
@@ -6559,9 +6876,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             handleRiskAddAction(ctxNode);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <Plus className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <Plus className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Ajouter risque</span>
                         </button>
 
@@ -6573,9 +6890,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             if (targetRiskNode) handleRiskDeleteAction(targetRiskNode.id);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-red-300 hover:bg-red-950/60 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-danger hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-red-400 shrink-0" aria-hidden="true" />
+                          <Trash2 className="h-3.5 w-3.5 wf-ctx-icon-danger shrink-0" aria-hidden="true" />
                           <span>Supprimer risque</span>
                         </button>
 
@@ -6587,9 +6904,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             if (targetRiskNode) handleRiskDuplicateAction(targetRiskNode.id);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                         >
-                          <CopyPlus className="h-3.5 w-3.5 text-indigo-400 shrink-0" aria-hidden="true" />
+                          <CopyPlus className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Dupliquer risque</span>
                         </button>
 
@@ -6606,9 +6923,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                         >
-                          <ArrowRightLeft className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden="true" />
+                          <ArrowRightLeft className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Transférer risque</span>
                         </button>
 
@@ -6625,9 +6942,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                         >
-                          <Pencil className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                          <Pencil className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Modifier données risque</span>
                         </button>
 
@@ -6644,9 +6961,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:opacity-40 cursor-pointer"
                         >
-                          <Layers className="h-3.5 w-3.5 text-violet-400 shrink-0" aria-hidden="true" />
+                          <Layers className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Ajouter Rubrique</span>
                         </button>
 
@@ -6662,9 +6979,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <Search className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                          <Search className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Filtrer risque</span>
                         </button>
 
@@ -6680,9 +6997,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             );
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <ArrowUp className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                          <ArrowUp className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Trier Risques</span>
                         </button>
                       </div>
@@ -6692,7 +7009,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
                 {/* Workflow : Mission d'audit */}
                 {showMissionAuditWf && ctxNode && (
-                  <div className="border-b border-amber-800/50 bg-amber-950/15 py-1">
+                  <div className="border-b border-slate-800 bg-slate-950/30 py-1">
                     <button
                       type="button"
                       role="menuitem"
@@ -6702,29 +7019,20 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         closeAllWfAccordions();
                         setShowWfMissionAuditSubmenu(next);
                       }}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5">
-                        <Table2 className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                        <span className="font-semibold text-amber-300">
+                        <Table2 className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
+                        <span className="font-semibold wf-ctx-text">
                           Mission d&apos;audit
                         </span>
                       </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="rounded border border-amber-800/60 bg-amber-950/60 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
-                          {isMissionStepNode
-                            ? 'Étape'
-                            : ctxNode.nodeType === 'document'
-                            ? 'Doc.'
-                            : 'Multi-onglets'}
-                        </span>
-                        <ChevronRight
-                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                            showWfMissionAuditSubmenu ? 'rotate-90' : ''
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </span>
+                      <ChevronRight
+                        className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
+                          showWfMissionAuditSubmenu ? 'rotate-90' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
                     </button>
 
                     {showWfMissionAuditSubmenu && (
@@ -6743,9 +7051,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 openMissionStepPanel(ctxNode);
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                             >
-                              <Table2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                              <Table2 className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Ouvrir étape (Tables liées · Forme de base)</span>
                             </button>
 
@@ -6760,14 +7068,14 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                   setShowStepDesignSubmenu(false);
                                   setShowStepImportSubmenu((v) => !v);
                                 }}
-                                className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                                className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                               >
                                 <span className="flex items-center gap-2">
-                                  <FileUp className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                                  <FileUp className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                                   <span>Importer étape mission</span>
                                 </span>
                                 <ChevronRight
-                                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                                  className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
                                     showStepImportSubmenu ? 'rotate-90' : ''
                                   }`}
                                   aria-hidden="true"
@@ -6780,7 +7088,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                   aria-label="Sous-menu format import étape de mission"
                                   className="mt-1 ml-2 space-y-0.5 rounded-lg border border-slate-800 bg-slate-900 p-1"
                                 >
-                                  <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                                  <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide wf-ctx-muted">
                                     Standard
                                   </div>
                                   <button
@@ -6791,9 +7099,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       triggerStepDocImportFromMenu(ctxNode, 'without-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                                    <FileText className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Word · Tables (.doc / .docx)</span>
                                   </button>
                                   <button
@@ -6804,9 +7112,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       triggerStepReportDocImportFromMenu(ctxNode, 'without-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                                    <BookOpen className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Word · Rapport (.doc / .docx)</span>
                                   </button>
                                   <button
@@ -6817,9 +7125,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       triggerStepExcelImportFromMenu(ctxNode, 'without-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                    <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Excel (.xlsx / .xls)</span>
                                   </button>
                                   <button
@@ -6830,13 +7138,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       triggerStepExcelImportFromMenu(ctxNode, 'without-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                                    <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Excel · Multi-onglets (.xlsx / .xls)</span>
                                   </button>
                                   <div className="my-0.5 border-t border-slate-800" />
-                                  <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                                  <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide wf-ctx-muted">
                                     Avec [Modélisation design]
                                   </div>
                                   <button
@@ -6847,9 +7155,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       triggerStepDocImportFromMenu(ctxNode, 'with-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                                    <FileText className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Word · Tables + Design</span>
                                   </button>
                                   <button
@@ -6860,9 +7168,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       triggerStepReportDocImportFromMenu(ctxNode, 'with-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                                    <BookOpen className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Word · Rapport + Design</span>
                                   </button>
                                   <button
@@ -6873,9 +7181,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       triggerStepExcelImportFromMenu(ctxNode, 'with-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                                    <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Excel + Design (.xlsx)</span>
                                   </button>
                                   <button
@@ -6886,9 +7194,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       triggerStepExcelImportFromMenu(ctxNode, 'with-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <FileSpreadsheet className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
+                                    <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Excel · Multi-onglets + Design</span>
                                   </button>
                                 </div>
@@ -6907,14 +7215,14 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                               setShowStepDesignSubmenu(false);
                               setShowStepExportSubmenu((v) => !v);
                             }}
-                            className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-rose-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                            className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                           >
                             <span className="flex items-center gap-2">
-                              <FileDown className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                              <FileDown className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                               <span>Exporter étape mission</span>
                             </span>
                             <ChevronRight
-                              className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                              className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
                                 showStepExportSubmenu ? 'rotate-90' : ''
                               }`}
                               aria-hidden="true"
@@ -6927,7 +7235,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                               aria-label="Sous-menu format export étape de mission"
                               className="mt-1 ml-2 space-y-0.5 rounded-lg border border-slate-800 bg-slate-900 p-1"
                             >
-                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide wf-ctx-muted">
                                 Standard
                               </div>
                               {(isMissionStepNode || ctxNode.nodeType === 'document') && (
@@ -6939,9 +7247,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       handleExportStepDocFromMenu(ctxNode, 'without-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                                    <FileText className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Word · Tables (.doc)</span>
                                   </button>
                                   <button
@@ -6951,9 +7259,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       handleExportStepDocReportFromMenu(ctxNode, 'without-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                                    <BookOpen className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Word · Rapport (.doc)</span>
                                   </button>
                                   <button
@@ -6963,9 +7271,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       void handleExportStepExcelFromMenu(ctxNode, 'without-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                    <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Excel (.xlsx)</span>
                                   </button>
                                 </>
@@ -6977,13 +7285,13 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                   void handleExportStepExcelFromMenu(ctxNode, 'without-design', true);
                                   setContextMenu(null);
                                 }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                               >
-                                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                                <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                 <span>Excel · Multi-onglets (.xlsx)</span>
                               </button>
                               <div className="my-0.5 border-t border-slate-800" />
-                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide wf-ctx-muted">
                                 Avec [Modélisation design]
                               </div>
                               {(isMissionStepNode || ctxNode.nodeType === 'document') && (
@@ -6995,9 +7303,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       handleExportStepDocFromMenu(ctxNode, 'with-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                                    <FileText className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Word · Tables + Design</span>
                                   </button>
                                   <button
@@ -7007,9 +7315,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       handleExportStepDocReportFromMenu(ctxNode, 'with-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                                    <BookOpen className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Word · Rapport + Design</span>
                                   </button>
                                   <button
@@ -7019,9 +7327,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       void handleExportStepExcelFromMenu(ctxNode, 'with-design');
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
-                                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                                    <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                     <span>Excel + Design (.xlsx)</span>
                                   </button>
                                 </>
@@ -7033,9 +7341,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                   void handleExportStepExcelFromMenu(ctxNode, 'with-design', true);
                                   setContextMenu(null);
                                 }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                               >
-                                <FileSpreadsheet className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
+                                <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                 <span>Excel · Multi-onglets + Design</span>
                               </button>
                             </div>
@@ -7054,14 +7362,14 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 setShowStepExportSubmenu(false);
                                 setShowStepDesignSubmenu((v) => !v);
                               }}
-                              className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                              className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                             >
                               <span className="flex items-center gap-2">
-                                <Layers className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                                <Layers className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                                 <span>Modélisation design</span>
                               </span>
                               <ChevronRight
-                                className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                                className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
                                   showStepDesignSubmenu ? 'rotate-90' : ''
                                 }`}
                                 aria-hidden="true"
@@ -7074,7 +7382,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 aria-label="Modes de Modélisation design"
                                 className="mt-1 ml-2 space-y-0.5 rounded-lg border border-slate-800 bg-slate-900 p-1"
                               >
-                                <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                                <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide wf-ctx-muted">
                                   [Modélisation design] · n8n
                                 </div>
                                 {N8N_DESIGN_MODES.map((m) => (
@@ -7091,22 +7399,22 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                       );
                                       setContextMenu(null);
                                     }}
-                                    className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] text-slate-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                                    className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                                   >
                                     <span className="mt-0.5 shrink-0">
                                       {m.id === 'auto' ? (
-                                        <Wand2 className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                                        <Wand2 className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                       ) : m.id === 'manuel' ? (
-                                        <Pencil className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                                        <Pencil className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                       ) : m.id === 'intelligent' ? (
-                                        <Sparkles className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                                        <Sparkles className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                       ) : (
-                                        <BookMarked className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                        <BookMarked className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                                       )}
                                     </span>
                                     <span className="min-w-0 flex-1">
-                                      <span className="block font-semibold text-white">{m.label}</span>
-                                      <span className="block text-[9.5px] leading-tight text-slate-400">
+                                      <span className="block font-semibold wf-ctx-text">{m.label}</span>
+                                      <span className="block text-[9.5px] leading-tight wf-ctx-muted">
                                         {m.shortDesc}
                                       </span>
                                     </span>
@@ -7123,7 +7431,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
 
                 {/* Workflow : Service audit & risques */}
                 {showServiceAuditWf && (
-                  <div className="border-b border-emerald-800/50 bg-emerald-950/15 py-1">
+                  <div className="border-b border-slate-800 bg-slate-950/30 py-1">
                     <button
                       type="button"
                       role="menuitem"
@@ -7133,25 +7441,20 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         closeAllWfAccordions();
                         setShowWfServiceAuditSubmenu(next);
                       }}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
                       <span className="flex items-center gap-2.5">
-                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                        <span className="font-semibold text-emerald-300">
+                        <ShieldCheck className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
+                        <span className="font-semibold wf-ctx-text">
                           Service audit &amp; risques
                         </span>
                       </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="rounded border border-emerald-800/60 bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300">
-                          7 dossiers
-                        </span>
-                        <ChevronRight
-                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                            showWfServiceAuditSubmenu ? 'rotate-90' : ''
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </span>
+                      <ChevronRight
+                        className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
+                          showWfServiceAuditSubmenu ? 'rotate-90' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
                     </button>
 
                     {showWfServiceAuditSubmenu && (
@@ -7167,9 +7470,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             onOpenShareServiceAuditModal?.(ctxNode);
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-emerald-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <Share2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                          <Share2 className="h-3.5 w-3.5 wf-ctx-icon-wf shrink-0" aria-hidden="true" />
                           <span>Partager Workflow service audit &amp; risques</span>
                         </button>
 
@@ -7178,9 +7481,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             type="button"
                             role="menuitem"
                             onClick={() => setConfirmResetServiceAudit(true)}
-                            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-rose-200 hover:bg-rose-950/60 hover:text-white cursor-pointer"
+                            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-danger hover:bg-red-950/60 cursor-pointer"
                           >
-                            <RotateCcw className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                            <RotateCcw className="h-3.5 w-3.5 wf-ctx-icon-danger shrink-0" aria-hidden="true" />
                             <span>Réinitialiser Workflow service audit &amp; risques</span>
                           </button>
                         ) : (
@@ -7238,9 +7541,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       onActivateSource(ctxNode.id);
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
-                    <UserCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                    <UserCheck className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                     <span>
                       Activer (mémoriser)
                       {checkedNonRootNodes.length > 1 ? ` (${checkedNonRootNodes.length})` : ''}
@@ -7256,9 +7559,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     onTransferToTarget(ctxNode.id);
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
-                  <ArrowRightLeft className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
+                  <ArrowRightLeft className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                   <span>Transférer ici ({effectiveTransferCount})</span>
                 </button>
 
@@ -7272,9 +7575,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         onSignNodes(ctxNode.id);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <PenLine className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                      <PenLine className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                       <span>Signature ([{session.userSignature}])</span>
                     </button>
                   )}
@@ -7287,9 +7590,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       onClearActivatedSource();
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-muted hover:bg-slate-800 hover:text-white cursor-pointer"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <X className="h-3.5 w-3.5 wf-ctx-icon-muted" aria-hidden="true" />
                     <span>Annuler la source activée</span>
                   </button>
                 )}
@@ -7306,9 +7609,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           onShareNode(ctxNode);
                           setContextMenu(null);
                         }}
-                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-emerald-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                       >
-                        <Share2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                        <Share2 className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                         <span>Partager par URL (équipe / sans compte)</span>
                       </button>
                     )}
@@ -7321,9 +7624,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         onOpenWordDoc(ctxNode);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <FileSpreadsheet className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
+                      <FileSpreadsheet className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                       <span>
                         {resolveMissionStepClassification(ctxNode).isStep
                           ? 'Ouvrir (Document Word)'
@@ -7341,9 +7644,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         onIntegrateData(ctxNode);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Database className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                      <Database className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                       <span>Intégrer data</span>
                     </button>
                   </>
@@ -7358,9 +7661,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       onOpenDocumentInChat(ctxNode);
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
-                    <ExternalLink className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <ExternalLink className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                     <span>Ouvrir dans le chat</span>
                   </button>
                 )}
@@ -7372,9 +7675,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     onDownloadNodes(ctxNode.id);
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
-                  <Download className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <Download className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                   <span>Télécharger</span>
                 </button>
 
@@ -7388,9 +7691,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     onExportArchive(ctxNode.id);
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
-                  <Archive className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+                  <Archive className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                   <span>Exporter (archive .zip)</span>
                 </button>
 
@@ -7403,9 +7706,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     setContextMenu(null);
                     importInputRef.current?.click();
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
-                  <Upload className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <Upload className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                   <span>Importer fichier(s) / .zip</span>
                 </button>
 
@@ -7418,9 +7721,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     setContextMenu(null);
                     importDirInputRef.current?.click();
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
-                  <FolderUp className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <FolderUp className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                   <span>Importer dossier</span>
                 </button>
 
@@ -7435,9 +7738,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       onCopyPasteAction(ctxNode.id);
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
-                    <ClipboardCopy className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
+                    <ClipboardCopy className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                     <span>
                       {clipboardIds.length > 0
                         ? `Copie / Paste (Coller ici · ${clipboardIds.length})`
@@ -7455,9 +7758,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       onStartMoveNodes(ctxNode.id);
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
-                    <Move className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                    <Move className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                     <span>Déplacer (couper / glisser)</span>
                   </button>
                 )}
@@ -7472,9 +7775,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         onMoveNodesByDirection('up', ctxNode.id);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <ArrowUp className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                      <ArrowUp className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                       <span>Mouvement haut</span>
                     </button>
                     <button
@@ -7485,9 +7788,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         onMoveNodesByDirection('down', ctxNode.id);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <ArrowDown className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                      <ArrowDown className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                       <span>Mouvement bas</span>
                     </button>
                     <button
@@ -7498,9 +7801,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         onMoveNodesByDirection('left', ctxNode.id);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <ArrowLeft className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                      <ArrowLeft className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                       <span>Mouvement gauche</span>
                     </button>
                     <button
@@ -7511,9 +7814,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         onMoveNodesByDirection('right', ctxNode.id);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <ArrowRight className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                      <ArrowRight className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                       <span>Mouvement droit</span>
                     </button>
                   </div>
@@ -7528,9 +7831,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       onMoveToTarget(ctxNode.id);
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-amber-300 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
-                    <Move className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Move className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                     <span>Déposer ici ({moveSourceIds.length})</span>
                   </button>
                 )}
@@ -7545,9 +7848,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         onDuplicateNodes(ctxNode.id);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <CopyPlus className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                      <CopyPlus className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                       <span>Dupliquer</span>
                     </button>
 
@@ -7560,9 +7863,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         setRenameDraft(ctxNode.label);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <Pencil className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                      <Pencil className="h-3.5 w-3.5 wf-ctx-icon-secondary" aria-hidden="true" />
                       <span>Renommer</span>
                     </button>
 
@@ -7573,9 +7876,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         onToggleManagerReview(contextMenu.node!.id);
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
-                      <ClipboardCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                      <ClipboardCheck className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                       <span>
                         {contextMenu.node.managerReviewed
                           ? 'Retirer Revue manager'
@@ -7590,7 +7893,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         role="menuitem"
                         disabled={actionBlockedByLock}
                         onClick={() => setShowStatusSubmenu((v) => !v)}
-                        className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                        className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                       >
                         <span className="flex items-center gap-2.5">
                           <span
@@ -7609,7 +7912,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           </span>
                         </span>
                         <ChevronRight
-                          className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                          className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
                             showStatusSubmenu ? 'rotate-90' : ''
                           }`}
                           aria-hidden="true"
@@ -7633,7 +7936,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                                 onSetNodesStatus(st, ctxNode.id);
                                 setContextMenu(null);
                               }}
-                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                              className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 cursor-pointer"
                             >
                               <span className={`h-2 w-2 rounded-full ${dotClass}`} />
                               <span>{WORKFLOW_STATUS_LABELS[st]}</span>
@@ -7651,9 +7954,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         setInspector({ mode: 'notes', nodeId: ctxNode.id });
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
-                      <MessageSquareWarning className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                      <MessageSquareWarning className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                       <span>
                         Notes de revue
                         {ctxNode.reviewNotes && ctxNode.reviewNotes.length > 0
@@ -7670,9 +7973,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         setInspector({ mode: 'versions', nodeId: ctxNode.id });
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
-                      <History className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+                      <History className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                       <span>
                         Historique des versions
                         {ctxNode.versions && ctxNode.versions.length > 0
@@ -7689,9 +7992,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         setInspector({ mode: 'crossrefs', nodeId: ctxNode.id });
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
-                      <Link2 className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
+                      <Link2 className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                       <span>
                         Lier / Cross-référencer
                         {ctxNode.crossRefs && ctxNode.crossRefs.length > 0
@@ -7712,9 +8015,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           }
                           setContextMenu(null);
                         }}
-                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-indigo-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                       >
-                        <ArrowDownRight className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
+                        <ArrowDownRight className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                         <span>
                           Aller vers référence enfant ({ctxNode.crossRefs.length})
                         </span>
@@ -7736,9 +8039,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             }
                             setContextMenu(null);
                           }}
-                          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-cyan-200 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
-                          <CornerLeftUp className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+                          <CornerLeftUp className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                           <span>
                             Aller vers parent référent ({ctxParentRefs.length})
                           </span>
@@ -7763,9 +8066,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         });
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      <UserPlus className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                      <UserPlus className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                       <span>Assigner / Échéance</span>
                     </button>
 
@@ -7777,9 +8080,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         setInspector({ mode: 'todo', nodeId: ctxNode.id });
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
-                      <ListTodo className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                      <ListTodo className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                       <span>
                         To-do liste &amp; Suivi temps (08h/j)
                         {ctxNode.todoTasks && ctxNode.todoTasks.length > 0
@@ -7796,9 +8099,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                         setInspector({ mode: 'audit', nodeId: ctxNode.id });
                         setContextMenu(null);
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                      className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
-                      <ClipboardList className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
+                      <ClipboardList className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                       <span>Journal de traçabilité</span>
                     </button>
 
@@ -7822,9 +8125,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           });
                           setContextMenu(null);
                         }}
-                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                       >
-                        <Lock className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                        <Lock className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                         <span>Verrouiller (code PIN 4 chiffres)</span>
                       </button>
                     ) : (
@@ -7840,9 +8143,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                           });
                           setContextMenu(null);
                         }}
-                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-amber-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                       >
-                        <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Unlock className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                         <span>Déverrouiller (code PIN)</span>
                       </button>
                     )}
@@ -7858,9 +8161,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     setInspector({ mode: 'readiness', nodeId: ctxNode.id });
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
-                  <ShieldAlert className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
+                  <ShieldAlert className="h-3.5 w-3.5 wf-ctx-icon-wf" aria-hidden="true" />
                   <span>Contrôle de complétude</span>
                 </button>
               </div>
@@ -7873,9 +8176,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     onAddRandomDocument(contextMenu.node!.id);
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
-                  <Dices className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
+                  <Dices className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                   <span>Ajouter (codification aléatoire)</span>
                 </button>
 
@@ -7891,9 +8194,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     setAddLabelDraft(generateRandomAuditDocumentName());
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <Plus className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                   <span>Ajouter un document...</span>
                 </button>
 
@@ -7909,9 +8212,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     setAddLabelDraft('');
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <Plus className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                   <span>Ajouter une section</span>
                 </button>
 
@@ -7929,9 +8232,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       setAddLabelDraft('');
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                   >
-                    <Plus className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <Plus className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                     <span>Ajouter une sous-section</span>
                   </button>
                 )}
@@ -7948,9 +8251,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     setAddLabelDraft('');
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <Plus className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                   <span>Ajouter un exercice</span>
                 </button>
 
@@ -7967,9 +8270,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       setAddLabelDraft('');
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                   >
-                    <Plus className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
+                    <Plus className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                     <span>Ajouter un sous-exercice</span>
                   </button>
                 )}
@@ -7981,9 +8284,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     onAddBlankWorkflow(contextMenu.node!.id);
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <Plus className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                   <span>Ajouter un workflow vierge</span>
                 </button>
 
@@ -7992,14 +8295,14 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     type="button"
                     role="menuitem"
                     onClick={() => setShowNatureSubmenu((v) => !v)}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
+                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                   >
                     <span className="flex items-center gap-2.5">
-                      <Plus className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                      <Plus className="h-3.5 w-3.5 wf-ctx-icon-accent" aria-hidden="true" />
                       <span>Ajouter workflow par nature</span>
                     </span>
                     <ChevronRight
-                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                      className={`h-3.5 w-3.5 wf-ctx-icon-muted transition-transform ${
                         showNatureSubmenu ? 'rotate-90' : ''
                       }`}
                       aria-hidden="true"
@@ -8007,7 +8310,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                   </button>
 
                   {showNatureSubmenu && (
-                    <div className="mx-2 my-1 max-h-44 space-y-0.5 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 p-1">
+                    <div className="wf-context-scroll mx-2 my-1 max-h-44 space-y-0.5 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 p-1">
                       {WORKFLOW_SIDEBAR_ITEMS.map((item) => (
                         <button
                           key={item.id}
@@ -8016,7 +8319,7 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                             onAddNatureWorkflow(item.id, contextMenu.node!.id);
                             setContextMenu(null);
                           }}
-                          className="block w-full truncate rounded px-2 py-1 text-left text-[11px] text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
+                          className="block w-full truncate rounded px-2 py-1 text-left text-[11px] wf-ctx-text hover:bg-slate-800 hover:text-white cursor-pointer"
                         >
                           {item.label}
                         </button>
@@ -8024,83 +8327,6 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                     </div>
                   )}
                 </div>
-              </div>
-
-              {/* Section Thèmes avec sous-menu des couleurs de marque */}
-              <div className="border-t border-slate-800 py-1">
-                <button
-                  type="button"
-                  role="menuitem"
-                  aria-expanded={showCtxThemeSubmenu}
-                  onClick={() => setShowCtxThemeSubmenu((v) => !v)}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-800 hover:text-white cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Palette className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-                    <span>Thèmes</span>
-                    <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950/70 px-1.5 py-0.5 text-[10px] text-slate-300">
-                      <span
-                        className="h-2 w-2 rounded-full border"
-                        style={{
-                          backgroundColor: activeWorkflowTheme.swatchHex,
-                          borderColor: activeWorkflowTheme.swatchBorderHex,
-                        }}
-                        aria-hidden="true"
-                      />
-                      <span>{activeWorkflowTheme.label}</span>
-                    </span>
-                  </span>
-                  <ChevronRight
-                    className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                      showCtxThemeSubmenu ? 'rotate-90' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                {showCtxThemeSubmenu && (
-                  <div
-                    role="menu"
-                    aria-label="Sous-menu Thèmes"
-                    className="mx-2 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
-                  >
-                    {WORKFLOW_THEMES.map((theme) => {
-                      const isSelected = theme.id === activeWorkflowTheme.id;
-                      return (
-                        <button
-                          key={theme.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={isSelected}
-                          onClick={() => {
-                            onSelectWorkflowTheme?.(theme.id);
-                            setContextMenu(null);
-                          }}
-                          className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[11px] transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-blue-950/80 font-semibold text-white'
-                              : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <span
-                              className="h-3 w-3 shrink-0 rounded-full border"
-                              style={{
-                                backgroundColor: theme.swatchHex,
-                                borderColor: theme.swatchBorderHex,
-                              }}
-                              aria-hidden="true"
-                            />
-                            <span>{theme.label}</span>
-                          </span>
-                          {isSelected && (
-                            <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
 
               {ctxNode.nodeType !== 'root' && (
@@ -8113,9 +8339,9 @@ export const RightSlidingMenu: React.FC<RightSlidingMenuProps> = ({
                       onDeleteNodes(ctxNode.id);
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-red-400 hover:bg-red-950/60 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left wf-ctx-danger hover:bg-red-950/60 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Trash2 className="h-3.5 w-3.5 wf-ctx-icon-danger" aria-hidden="true" />
                     <span>
                       {ctxNode.nodeType === 'nature'
                         ? 'Supprimer ce workflow'

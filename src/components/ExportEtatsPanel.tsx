@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
+  BookOpen,
   Check,
   CheckSquare,
   ChevronDown,
@@ -15,6 +17,12 @@ import {
   X,
 } from 'lucide-react';
 import { WorkflowTreeNode } from '../types/workflow';
+import { WorkflowThemeId } from '../utils/workflowTheme';
+import {
+  DescriptiveStatsCarouselModal,
+  DescriptiveStatSlide,
+} from './DescriptiveStatsCarouselModal';
+import { NavDestinationId, ThematicNavMenu } from './ThematicNavMenu';
 import {
   extractSuiviRecosFromTrees,
   LiveSuiviRecoEntry,
@@ -58,8 +66,11 @@ interface ExportEtatsPanelProps {
   scopeNodeId?: string;
   clientName: string;
   userSignature: string;
+  compact?: boolean;
+  workflowThemeId?: WorkflowThemeId;
   onClose: () => void;
   onStatusMessage?: (msg: string) => void;
+  onOpenDashboard?: (target: 'suivi-recos' | 'plan-audit') => void;
 }
 
 type PlanTableGranularity = 'missions' | 'steps' | 'tasks';
@@ -371,9 +382,13 @@ export const ExportEtatsPanel: React.FC<ExportEtatsPanelProps> = ({
   scopeNodeId,
   clientName,
   userSignature,
+  compact = true,
+  workflowThemeId,
   onClose,
   onStatusMessage,
+  onOpenDashboard,
 }) => {
+  const [showDescriptiveStats, setShowDescriptiveStats] = useState(false);
   const [activity, setActivity] = useState<ExportActivityType>(initialActivity);
   const [formatKind, setFormatKind] = useState<ExportFormatKind>(() =>
     defaultFormatForActivity(initialActivity, initialMode)
@@ -500,6 +515,222 @@ export const ExportEtatsPanel: React.FC<ExportEtatsPanelProps> = ({
     });
     return out;
   }, [allPlanMissions]);
+
+  const descriptiveSlides = useMemo<DescriptiveStatSlide[]>(() => {
+    const planTotal = allPlanMissions.length;
+    const planAhead = allPlanMissions.filter((m) => m.meta.statutProgression === 'en-avance').length;
+    const planNormal = allPlanMissions.filter((m) => m.meta.statutProgression === 'normal').length;
+    const planLate = allPlanMissions.filter((m) => m.meta.statutProgression === 'en-retard').length;
+    const planAvgProg =
+      planTotal > 0
+        ? Math.round(
+            allPlanMissions.reduce((s, m) => s + m.meta.progressionPct, 0) / planTotal
+          )
+        : 0;
+
+    const stepsTotal = allMissionSteps.length;
+    const stepsLate = allMissionSteps.filter((s) => s.step.statutProgression === 'en-retard').length;
+    const stepsAhead = allMissionSteps.filter((s) => s.step.statutProgression === 'en-avance').length;
+    const stepsNormal = stepsTotal - stepsLate - stepsAhead;
+
+    const recoTotal = allRecoEntries.length;
+    const recoDone = allRecoEntries.filter((r) => r.record.statut === 'Réalisé').length;
+    const recoRate = recoTotal > 0 ? Math.round((recoDone / recoTotal) * 100) : 0;
+
+    const docTotal = allWorkflowDocuments.length;
+    const docValidated = allWorkflowDocuments.filter((d) => d.statusKey === 'validated').length;
+    const docRate = docTotal > 0 ? Math.round((docValidated / docTotal) * 100) : 0;
+
+    return [
+      {
+        id: 'etats-plan-missions',
+        category: 'États d’avancement · Plan annuel d’audit',
+        title: 'Avancement global des Missions d’audit',
+        natureDescription:
+          'Vue consolidée de l’état d’avancement initial de toutes les missions du plan annuel avant filtrage d’export.',
+        whatItExplains:
+          'Elle mesure la part des missions en avance, dans les délais ou en retard, ainsi que l’avancement moyen consolidé (%).',
+        liveSummary: [
+          `${planTotal} mission(s) au périmètre initial · Avancement moyen : ${planAvgProg}%.`,
+          `${planAhead} en avance · ${planNormal} normales · ${planLate} en retard.`,
+        ],
+        interpretations: [
+          {
+            label: 'Écart positif (+Xj) · En retard',
+            tone: 'critical',
+            explanation: 'Dépassement par rapport à la date de fin prévue de la mission.',
+          },
+          {
+            label: 'Écart nul (0j) · Normal',
+            tone: 'positive',
+            explanation: 'Exécution conforme au calendrier approuvé.',
+          },
+          {
+            label: 'Écart négatif (-Xj) · En avance',
+            tone: 'negative',
+            explanation: 'Avancement supérieur aux prévisions calendaires.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4 text-xs space-y-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div className="text-[11px] text-slate-500">Missions</div>
+                <div className="mt-1 font-mono text-xl font-bold text-slate-900">{planTotal}</div>
+              </div>
+              <div className="rounded-lg border border-sky-200 bg-sky-50 p-3">
+                <div className="text-[11px] text-sky-700">En avance (-j)</div>
+                <div className="mt-1 font-mono text-xl font-bold text-sky-800">{planAhead}</div>
+              </div>
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+                <div className="text-[11px] text-emerald-700">Normal (0j)</div>
+                <div className="mt-1 font-mono text-xl font-bold text-emerald-800">{planNormal}</div>
+              </div>
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+                <div className="text-[11px] text-red-700">En retard (+j)</div>
+                <div className="mt-1 font-mono text-xl font-bold text-red-800">{planLate}</div>
+              </div>
+            </div>
+            <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-200">
+              {allPlanMissions.slice(0, 10).map((m) => (
+                <div key={m.node.id} className="flex items-center justify-between px-3 py-2">
+                  <span className="truncate font-medium text-slate-800">
+                    {m.meta.code} · {m.node.label.replace(`${m.meta.code} · `, '')}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums">
+                    {m.meta.progressionPct}% ({m.meta.ecartJours > 0 ? `+${m.meta.ecartJours}j` : `${m.meta.ecartJours}j`})
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'etats-steps',
+        category: 'États d’avancement · Méthodologie CRIPP',
+        title: 'Avancement des 17 Étapes de mission',
+        natureDescription:
+          'Agrégation des étapes unitaires (Préparation, Réalisation, Conclusion) avec heures planifiées et écart calendaire.',
+        whatItExplains:
+          'Elle localise avec précision quelles phases ou étapes créent des retards cumulés sur les missions.',
+        liveSummary: [
+          `${stepsTotal} étape(s) de mission suivies au total.`,
+          `${stepsAhead} en avance · ${stepsNormal} normales · ${stepsLate} en retard.`,
+        ],
+        interpretations: [
+          {
+            label: 'Étape « En retard » (+j)',
+            tone: 'critical',
+            explanation: 'Jalon d’étape dépassé ; impacte directement la date de fin de la phase parente.',
+          },
+          {
+            label: 'Étape « Normal » / « En avance »',
+            tone: 'positive',
+            explanation: 'Étape maîtrisée permettant la continuité de la mission.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4 text-xs space-y-2">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2 font-semibold text-slate-900">
+              <span>Aperçu des étapes initiales ({stepsTotal})</span>
+              <span className="font-mono text-slate-500">{stepsLate} en retard</span>
+            </div>
+            <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
+              {allMissionSteps.slice(0, 12).map((st) => (
+                <div key={st.id} className="flex items-center justify-between py-2 gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-slate-800">
+                      {st.mission.meta.code} · {st.step.stepNumber}. {st.step.node.label}
+                    </div>
+                    <div className="text-[10px] text-slate-500">{st.step.phaseName}</div>
+                  </div>
+                  <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums">
+                    {st.step.progressionPct}% ({st.step.ecartJours > 0 ? `+${st.step.ecartJours}j` : `${st.step.ecartJours}j`})
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'etats-recos',
+        category: 'États d’avancement · Recommandations',
+        title: 'État du Suivi des Recommandations',
+        natureDescription:
+          'Synthèse initiale des recommandations extraites des workflows avec taux de clôture (« Réalisé »).',
+        whatItExplains:
+          'Elle évalue le niveau d’apurement des constats d’audit avant application des filtres d’exportation.',
+        liveSummary: [
+          `${recoDone} recommandation(s) réalisée(s) sur ${recoTotal} (${recoRate}%).`,
+        ],
+        interpretations: [
+          {
+            label: 'Taux de réalisation élevé (+%)',
+            tone: 'positive',
+            explanation: 'Forte proportion de plans d’actions clôturés avec justificatifs.',
+          },
+          {
+            label: 'Recommandations non réalisées / reportées',
+            tone: 'critical',
+            explanation: 'Risques résiduels ouverts nécessitant relance.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4 text-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-900">Taux global de clôture</span>
+              <span className="font-mono text-lg font-bold text-emerald-700">{recoRate}%</span>
+            </div>
+            <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full bg-emerald-600" style={{ width: `${recoRate}%` }} />
+            </div>
+            <div className="text-[11px] text-slate-600">
+              {recoDone} réalisée(s) · {recoTotal - recoDone} ouverte(s) ou en cours de suivi.
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'etats-docs',
+        category: 'États d’avancement · Dossiers & Livrables',
+        title: 'État d’avancement documentaire',
+        natureDescription:
+          'Comptage des livrables Word/Excel/PDF du référentiel initial et ratio de validation manager.',
+        whatItExplains:
+          'Il garantit que les papiers de travail sont rédigés, revus et validés avant export Word/PDF.',
+        liveSummary: [
+          `${docValidated} / ${docTotal} document(s) validé(s) (${docRate}%).`,
+        ],
+        interpretations: [
+          {
+            label: 'Statut « Validé »',
+            tone: 'positive',
+            explanation: 'Document finalisé et approuvé.',
+          },
+          {
+            label: 'Statut « À faire » / « En cours »',
+            tone: 'warning',
+            explanation: 'Document en cours de rédaction ou d’attente de revue.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4 text-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-900">Documents validés</span>
+              <span className="font-mono text-lg font-bold text-blue-700">
+                {docValidated} / {docTotal} ({docRate}%)
+              </span>
+            </div>
+            <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full bg-blue-600" style={{ width: `${docRate}%` }} />
+            </div>
+          </div>
+        ),
+      },
+    ];
+  }, [allPlanMissions, allMissionSteps, allRecoEntries, allWorkflowDocuments]);
 
   // Filtres liés — Suivi des Recos
   const [recoYear, setRecoYear] = useState<string>('all');
@@ -2459,8 +2690,13 @@ export const ExportEtatsPanel: React.FC<ExportEtatsPanelProps> = ({
 
   return (
     <div
+      data-demo-id="export-etats-root"
       aria-label="Fenêtre d'exportation des états"
-      className="flex min-h-0 flex-1 flex-col border-b border-slate-200 bg-white text-slate-900 lg:border-b-0 lg:border-r lg:border-slate-200"
+      className={`wf-themed-scope wf-theme-card flex min-h-0 flex-1 flex-col bg-white text-slate-900 ${
+        compact
+          ? 'border-b border-slate-200 lg:border-b-0 lg:border-r lg:border-slate-200'
+          : 'min-h-[calc(100vh-98px)] rounded-xl border border-slate-200 shadow-xs'
+      }`}
     >
       {/* En-tête minimaliste blanc */}
       <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-3.5">
@@ -2599,6 +2835,52 @@ export const ExportEtatsPanel: React.FC<ExportEtatsPanelProps> = ({
 
             <button
               type="button"
+              onClick={() => setShowDescriptiveStats(true)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Statistique descriptive</span>
+            </button>
+
+            {onOpenDashboard && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenDashboard(
+                    activity === 'suivi-recos' ? 'suivi-recos' : 'plan-audit'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <BarChart3 className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                <span>Dashboard</span>
+              </button>
+            )}
+
+            <ThematicNavMenu
+              compact
+              align="right"
+              surfaceTone="light"
+              workflowThemeId={workflowThemeId}
+              overrideDestination={(() => {
+                if (showDescriptiveStats) {
+                  return (activity === 'suivi-recos'
+                    ? 'recos-stats'
+                    : 'plan-stats') as NavDestinationId;
+                }
+                return activity === 'suivi-recos'
+                  ? 'recos-export'
+                  : activity === 'plan-audit'
+                  ? 'plan-export'
+                  : 'mission-export';
+              })()}
+              onBeforeNavigate={() => {
+                if (compact) onClose();
+              }}
+            />
+
+            <button
+              type="button"
               onClick={onClose}
               aria-label="Fermer la fenêtre d'exportation"
               className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 cursor-pointer"
@@ -2626,7 +2908,13 @@ export const ExportEtatsPanel: React.FC<ExportEtatsPanelProps> = ({
       </div>
 
       {/* Corps scrollable en accordéons propres */}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4">
+      <div
+        className={
+          compact
+            ? 'min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4'
+            : 'flex-1 space-y-4 bg-slate-50/70 p-5 sm:p-6'
+        }
+      >
         {/* BLOC 1 : PARAMÈTRES LIÉS */}
         <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
           <div className="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -4526,6 +4814,27 @@ export const ExportEtatsPanel: React.FC<ExportEtatsPanelProps> = ({
           </div>
         )}
       </div>
+
+      <DescriptiveStatsCarouselModal
+        isOpen={showDescriptiveStats}
+        onClose={() => setShowDescriptiveStats(false)}
+        title="États d'avancement des missions & recommandations"
+        subtitle="Compréhension guidée des indicateurs initiaux, retards (+j), avances (-j) et complétude"
+        slides={descriptiveSlides}
+        workflowThemeId={workflowThemeId}
+        statsDestinationId={
+          activity === 'suivi-recos' ? 'recos-stats' : 'plan-stats'
+        }
+        initialSlideIndex={
+          activity === 'etape-mission'
+            ? 1
+            : activity === 'suivi-recos'
+            ? 2
+            : activity === 'document'
+            ? 3
+            : 0
+        }
+      />
     </div>
   );
 };

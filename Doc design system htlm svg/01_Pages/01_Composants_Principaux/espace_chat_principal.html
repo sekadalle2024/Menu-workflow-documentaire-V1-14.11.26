@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Espace Chat Principal E-audit — Design System E-audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --app-bg: #F4E5E7;
+      --surface: #FFFFFF;
+      --surface-muted: #FAF1F2;
+      --border: #E2C2C7;
+      --text: #2A0A0E;
+      --muted: #6D3B42;
+      --topbar: #5F0B14;
+      --primary: #8B0000;
+      --ctx-bg: #0F172A;
+      --ctx-border: #334155;
+      --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #F1F5F9;
+      color: #0F172A;
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+    .ds-header {
+      background: #5F0B14;
+      color: #FFFFFF;
+      padding: 14px 28px;
+      border-bottom: 2px solid #FB7185;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .ds-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ds-brand-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .ds-brand-sub { font-size: 12px; color: #FECDD3; margin: 0; }
+    .ds-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .ds-tab-btn {
+      background: rgba(255,255,255,0.14);
+      color: #FFFFFF;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ds-tab-btn.active, .ds-tab-btn:hover { background: #8B0000; border-color: #FDA4AF; }
+    .ds-main { max-width: 1420px; margin: 24px auto; padding: 0 24px 48px; }
+    .ds-meta-strip {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .ds-meta-strip h1 { margin: 0 0 4px; font-size: 20px; color: #0F172A; }
+    .ds-meta-strip p { margin: 0; font-size: 13px; color: #475569; }
+    .ds-kicker { font-size: 11px; font-weight: 700; color: #8B0000; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .motion-bar { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .motion-label { font-size: 11px; font-weight: 600; color: #334155; }
+    .motion-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      color: #1E293B;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .artboard-panel {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.06);
+    }
+    .artboard-bar {
+      background: #F8FAFC;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #475569;
+    }
+    .artboard-canvas { padding: 24px; background: #F4E5E7; overflow-x: auto; }
+    .svg-canvas { padding: 20px; background: #E2E8F0; overflow-x: auto; display: none; text-align: center; }
+    .svg-canvas svg { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); background: #FFFFFF; }
+    /* Shared E-audit HTML UI Styles */
+    .ea-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 12px; padding: 16px; }
+    .ea-btn { display: inline-flex; align-items: center; gap: 7px; font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+    .ea-btn-primary { background: #8B0000; color: #FFFFFF; border-color: #F87171; }
+    .ea-btn-secondary { background: #FFFFFF; color: #2A0A0E; border-color: #E2C2C7; }
+    .ea-btn-dark { background: #0F172A; color: #F8FAFC; border-color: #334155; }
+    .ea-step-block { background: #FFFFFF; border: 1.5px solid #8B0000; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(95,11,20,0.08); }
+    .ea-step-topbar { background: #5F0B14; color: #FFFFFF; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid #FB7185; }
+    .ea-step-topbar-title { font-size: 15px; font-weight: 700; }
+    .ea-step-topbar-sub { font-size: 12px; color: #FECDD3; margin-top: 2px; }
+    .ea-step-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; background: #FAF1F2; }
+    .ea-table-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 10px; overflow: hidden; }
+    .ea-table-titlebar { background: #FAF1F2; border-bottom: 1px solid #E2C2C7; padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .ea-table-title { font-size: 12.5px; font-weight: 700; color: #5F0B14; }
+    .ea-table-meta { font-family: var(--font-mono); font-size: 11px; color: #6D3B42; }
+    .ea-table-scroll { overflow-x: auto; }
+    .ea-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .ea-table th { background: var(--ea-thead, #8B0000); color: #FFFFFF; text-align: left; padding: 8px 11px; font-weight: 600; font-size: 11.5px; border-right: 1px solid rgba(255,255,255,0.16); white-space: nowrap; }
+    .ea-table td { padding: 8px 11px; border-top: 1px solid #E2C2C7; border-right: 1px solid #F1DCE0; vertical-align: top; color: #1E293B; }
+    .ea-table tr:nth-child(even) td { background: #FCF7F8; }
+    .ea-table td.cell-key { background: #FAF1F2; font-weight: 700; color: #5F0B14; width: 210px; }
+    .ea-table td.cell-alert { color: #B91C1C; font-weight: 600; }
+    .ea-table td.cell-ok { color: #047857; font-weight: 600; }
+    .ctx-menu-box { width: 310px; background: #0F172A; color: #E2E8F0; border: 1px solid #334155; border-radius: 12px; padding: 6px 0; box-shadow: 0 18px 40px rgba(2,6,23,0.45); font-size: 12px; }
+    .ctx-header { padding: 7px 14px; border-bottom: 1px solid #1E293B; color: #94A3B8; font-size: 11px; font-weight: 600; }
+    .ctx-item { padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .ctx-item:hover { background: #1E293B; color: #FFFFFF; }
+    .ctx-subbox { margin: 4px 8px 6px; background: #020617; border: 1px solid #1E293B; border-radius: 8px; padding: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    
+  </style>
+</head>
+<body>
+  <header class="ds-header">
+    <div class="ds-brand">
+      <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="16" fill="#FACC15" stroke="#B91C1C" stroke-width="1.5"/>
+        <circle cx="18" cy="18" r="10" fill="none" stroke="#B91C1C" stroke-width="3.5" stroke-dasharray="18 8"/>
+        <circle cx="18" cy="8" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="27" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="9" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+      </svg>
+      <div>
+        <p class="ds-brand-title">E-audit Design System · 03 · Composants Principaux</p>
+        <p class="ds-brand-sub">Espace Chat Principal E-audit · Figma-ready HTML + SVG Motion Layers</p>
+      </div>
+    </div>
+    <div class="ds-actions">
+      <button type="button" class="ds-tab-btn active" id="btn-mode-html" onclick="switchMode('html')">Vue HTML Interactive</button>
+      <button type="button" class="ds-tab-btn" id="btn-mode-svg" onclick="switchMode('svg')">Vue Vectorielle SVG</button>
+      <a class="ds-tab-btn" href="espace_chat_principal.svg" download>Télécharger .svg</a>
+    </div>
+  </header>
+  <main class="ds-main">
+    <section class="ds-meta-strip">
+      <div>
+        <div class="ds-kicker">03 · Composants Principaux</div>
+        <h1>Espace Chat Principal E-audit</h1>
+        <p>Zone de conversation structurée avec prompts auditeur, tableaux rendus depuis n8n et barre de composition.</p>
+        <div class="motion-bar"><span class="motion-label">Calques Motion (Remotion / Three.js / Paper.js / GSAP) :</span><code class="motion-chip">chat-workspace</code><code class="motion-chip">chat-btn-start</code><code class="motion-chip">chat-btn-send</code></div>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:11.5px;color:#475569;text-align:right;">
+        <div>Viewport : <strong>948 × 540px</strong></div>
+        <div>Thème signature : <strong>Rouge Bordeaux (#8B0000)</strong></div>
+      </div>
+    </section>
+
+    <section class="artboard-panel">
+      <div class="artboard-bar">
+        <span>Artboard · Espace Chat Principal E-audit</span>
+        <span style="font-family:var(--font-mono);">XML / CSS Tokens · Tabular Numerals</span>
+      </div>
+      <div id="view-html" class="artboard-canvas">
+        <div class="ea-card" style="max-width:900px;display:flex;flex-direction:column;gap:14px;">
+      <div style="background:#FAF1F2;border:1px solid #E2C2C7;border-radius:10px;padding:12px;">
+        <div style="font-weight:700;font-size:12.5px;color:#5F0B14;">Prompt Auditeur [OHA] · Contexte attaché : AA200-Caisse</div>
+        <div style="font-size:12px;color:#475569;margin-top:4px;">Génère le programme de travail et la FRAP associée selon les normes CRIPP 13.6 et 14.3.</div>
+      </div>
+      <section class="ea-table-card" data-motion-node="reponse-n8n-synthese-programme-tresorerie">
+    <header class="ea-table-titlebar">
+      <span class="ea-table-title">Réponse n8n · Synthèse Programme Trésorerie</span>
+      <span class="ea-table-meta">2 ligne(s) · 4 col.</span>
+    </header>
+    <div class="ea-table-scroll">
+      <table class="ea-table" style="--ea-thead:#8B0000;">
+        <thead><tr><th>N°</th><th>Contrôle clé</th><th>Risque couvert</th><th>Réf.</th></tr></thead>
+        <tbody><tr><td class="">1</td><td class="">Double signature arrêté caisse quotidien</td><td class="">Détournement espèces</td><td class="">AA200</td></tr><tr><td class="">2</td><td class="">Rapprochement BCEAO J+5</td><td class="">Suspens non apurés</td><td class="">ERB-01</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+      <div style="background:#FAF1F2;border:1.5px solid #8B0000;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:12px;color:#6D3B42;">Zone de saisie E-audit · Démarrer · Clés API · Attacher</span>
+        <button class="ea-btn ea-btn-primary">Envoyer</button>
+      </div>
+    </div>
+      </div>
+      <div id="view-svg" class="svg-canvas">
+        <?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 948 540" width="948" height="540" data-design-system="E-audit" data-category="03 · Composants Principaux" data-motion-engine="remotion-three-paper-gsap">
+  <title>Espace Chat Principal E-audit</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="948" height="540" fill="#F4E5E7"/>
+  <g id="chat-workspace" data-motion-node="chat-workspace">
+      <rect x="24" y="20" width="900" height="500" rx="14" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <rect x="52" y="44" width="844" height="58" rx="10" fill="#FAF1F2" stroke="#E2C2C7"/>
+      <text x="72" y="70" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#5F0B14">Prompt Auditeur [OHA] · Contexte attaché : AA200-Caisse</text>
+      <text x="72" y="89" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#475569">Génère le programme de travail et la FRAP associée selon les normes CRIPP 13.6 et 14.3.</text>
+      <rect x="52" y="122" width="844" height="260" rx="12" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <text x="72" y="152" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700" fill="#8B0000">Agent E-audit n8n · Réponse structurée</text>
+      <text x="72" y="176" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#334155">Voici les contrôles clés identifiés et structurés pour export Word / SQLite :</text>
+      <g id="chat-tbl-reponse-n8n-synthese-programme-tresorerie" data-motion-node="chat-tbl-reponse-n8n-synthese-programme-tresorerie" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="60" y="200" width="820" height="114" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M68 200 H872 Q880 200 880 208 V230 H60 V208 Q60 200 68 200 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="72" y="219" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">Réponse n8n · Synthèse Programme Trésorerie</text>
+    <text x="868" y="219" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">2 lignes · 4 col.</text>
+    <rect x="60" y="230" width="84.29906542056075" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="68" y="248" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">N°</text><rect x="144.29906542056074" y="230" width="367.85046728971963" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="152.29906542056074" y="248" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Contrôle clé</text><rect x="512.1495327102804" y="230" width="176.26168224299064" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="520.1495327102804" y="248" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Risque couvert</text><rect x="688.411214953271" y="230" width="191.588785046729" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="696.411214953271" y="248" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Réf.</text>
+    <g id="chat-tbl-reponse-n8n-synthese-programme-tresorerie-row-0" data-motion-node="chat-tbl-reponse-n8n-synthese-programme-tresorerie-row-0" data-motion-hint="stagger-row"><rect x="60" y="258" width="84.29906542056075" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="68" y="274" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="68" dy="0">1</tspan></text><rect x="144.29906542056074" y="258" width="367.85046728971963" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="152.29906542056074" y="274" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="152.29906542056074" dy="0">Double signature arrêté caisse quotidien</tspan></text><rect x="512.1495327102804" y="258" width="176.26168224299064" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="520.1495327102804" y="274" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="520.1495327102804" dy="0">Détournement espèces</tspan></text><rect x="688.411214953271" y="258" width="191.588785046729" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="696.411214953271" y="274" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="696.411214953271" dy="0">AA200</tspan></text></g><g id="chat-tbl-reponse-n8n-synthese-programme-tresorerie-row-1" data-motion-node="chat-tbl-reponse-n8n-synthese-programme-tresorerie-row-1" data-motion-hint="stagger-row"><rect x="60" y="286" width="84.29906542056075" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="68" y="302" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="68" dy="0">2</tspan></text><rect x="144.29906542056074" y="286" width="367.85046728971963" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="152.29906542056074" y="302" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="152.29906542056074" dy="0">Rapprochement BCEAO J+5</tspan></text><rect x="512.1495327102804" y="286" width="176.26168224299064" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="520.1495327102804" y="302" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="520.1495327102804" dy="0">Suspens non apurés</tspan></text><rect x="688.411214953271" y="286" width="191.588785046729" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="696.411214953271" y="302" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="696.411214953271" dy="0">ERB-01</tspan></text></g>
+  </g>
+      <rect x="52" y="406" width="844" height="90" rx="14" fill="#FAF1F2" stroke="#8B0000" stroke-width="1.4"/>
+      <text x="74" y="440" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#6D3B42">Saisissez votre commande d’audit ou sélectionnez via Démarrer…</text>
+      <g id="chat-btn-start" data-motion-node="chat-btn-start" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="68" y="454" width="95" height="30" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+      <g transform="translate(79, 462) scale(0.583)" fill="none" stroke="#5F0B14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></g>
+      <text x="96" y="473" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#5F0B14" text-anchor="start">Démarrer</text>
+    </g>
+      <g id="chat-btn-send" data-motion-node="chat-btn-send" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="780" y="454" width="89" height="30" rx="8" fill="#8B0000" stroke="#8B0000" stroke-width="1"/>
+      <g transform="translate(791, 462) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></g>
+      <text x="808" y="473" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Envoyer</text>
+    </g>
+    </g>
+</svg>
+
+      </div>
+    </section>
+  </main>
+  <script>
+    function switchMode(mode) {
+      var h = document.getElementById('view-html');
+      var s = document.getElementById('view-svg');
+      var bh = document.getElementById('btn-mode-html');
+      var bs = document.getElementById('btn-mode-svg');
+      if (mode === 'svg') {
+        h.style.display = 'none'; s.style.display = 'block';
+        bh.classList.remove('active'); bs.classList.add('active');
+      } else {
+        s.style.display = 'none'; h.style.display = 'block';
+        bs.classList.remove('active'); bh.classList.add('active');
+      }
+    }
+    
+  </script>
+</body>
+</html>

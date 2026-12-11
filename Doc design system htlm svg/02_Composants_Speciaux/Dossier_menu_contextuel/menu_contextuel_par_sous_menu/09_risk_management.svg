@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 434" width="540" height="434" data-design-system="E-audit" data-category="02 · Sous-Menu Contextuel" data-motion-engine="remotion-three-paper-gsap">
+  <title>Sous-menu 09 · Risk management (23 col. &amp; Bâle)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="540" height="434" fill="#F4E5E7"/>
+  <g id="sm-09_risk_management" data-motion-node="sm-09_risk_management" data-motion-hint="accordion-unfold">
+      <rect x="30" y="24" width="480" height="386" rx="14" fill="#0F172A" stroke="#334155" filter="url(#ea-shadow-lg)"/>
+      <rect x="30" y="24" width="480" height="46" rx="14" fill="#4C0519"/>
+      <text x="48" y="52" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#FFFFFF">Sous-menu 09 · Risk management (23 col. &amp; Bâle)</text><g id="09_risk_management-item-1" data-motion-node="09_risk_management-item-1" data-motion-hint="stagger-item">
+        <rect x="42" y="82" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="97" r="3.5" fill="#FB7185"/>
+        <text x="68" y="101" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Détail du risque</text>
+      </g><g id="09_risk_management-item-2" data-motion-node="09_risk_management-item-2" data-motion-hint="stagger-item">
+        <rect x="42" y="116" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="131" r="3.5" fill="#FB7185"/>
+        <text x="68" y="135" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Ajouter risque</text>
+      </g><g id="09_risk_management-item-3" data-motion-node="09_risk_management-item-3" data-motion-hint="stagger-item">
+        <rect x="42" y="150" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="165" r="3.5" fill="#FB7185"/>
+        <text x="68" y="169" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Supprimer risque</text>
+      </g><g id="09_risk_management-item-4" data-motion-node="09_risk_management-item-4" data-motion-hint="stagger-item">
+        <rect x="42" y="184" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="199" r="3.5" fill="#FB7185"/>
+        <text x="68" y="203" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Dupliquer risque</text>
+      </g><g id="09_risk_management-item-5" data-motion-node="09_risk_management-item-5" data-motion-hint="stagger-item">
+        <rect x="42" y="218" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="233" r="3.5" fill="#FB7185"/>
+        <text x="68" y="237" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Transférer risque</text>
+      </g><g id="09_risk_management-item-6" data-motion-node="09_risk_management-item-6" data-motion-hint="stagger-item">
+        <rect x="42" y="252" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="267" r="3.5" fill="#FB7185"/>
+        <text x="68" y="271" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Modifier données risque (23 col.)</text>
+      </g><g id="09_risk_management-item-7" data-motion-node="09_risk_management-item-7" data-motion-hint="stagger-item">
+        <rect x="42" y="286" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="301" r="3.5" fill="#FB7185"/>
+        <text x="68" y="305" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Ajouter Rubrique (+)</text>
+      </g><g id="09_risk_management-item-8" data-motion-node="09_risk_management-item-8" data-motion-hint="stagger-item">
+        <rect x="42" y="320" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="335" r="3.5" fill="#FB7185"/>
+        <text x="68" y="339" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Filtrer risque</text>
+      </g><g id="09_risk_management-item-9" data-motion-node="09_risk_management-item-9" data-motion-hint="stagger-item">
+        <rect x="42" y="354" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="369" r="3.5" fill="#FB7185"/>
+        <text x="68" y="373" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Trier Risques</text>
+      </g></g>
+</svg>

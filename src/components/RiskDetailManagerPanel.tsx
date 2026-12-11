@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -190,6 +190,27 @@ export const RiskDetailManagerPanel: React.FC<RiskDetailManagerPanelProps> = ({
   const [copiedRow, setCopiedRow] = useState(false);
   const [showMenuRecherche, setShowMenuRecherche] = useState(false);
   const [quickRiskSearch, setQuickRiskSearch] = useState('');
+  const menuRechercheRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showMenuRecherche) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (menuRechercheRef.current && !menuRechercheRef.current.contains(e.target as Node)) {
+        setShowMenuRecherche(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMenuRecherche(false);
+      }
+    };
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showMenuRecherche]);
 
   // Édition globale ("Modifier données risque")
   const [bulkDraft, setBulkDraft] = useState<Record<string, string>>({});
@@ -542,34 +563,304 @@ export const RiskDetailManagerPanel: React.FC<RiskDetailManagerPanelProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              aria-expanded={showMenuRecherche}
-              onClick={() => setShowMenuRecherche((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                showMenuRecherche ||
-                panelMode !== 'detail' ||
-                hasActiveFilter ||
-                sortApplied ||
-                quickRiskSearch.trim().length > 0
-                  ? 'border-blue-600 bg-blue-50 text-blue-800 hover:bg-blue-100'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
-              }`}
-            >
-              <Menu className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
-              <span>Menu &amp; Recherche</span>
-              {(panelMode !== 'detail' || hasActiveFilter || sortApplied) && (
-                <span className="rounded bg-blue-700/10 px-1 font-mono text-[10px] text-blue-800">
-                  actif
-                </span>
-              )}
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${
-                  showMenuRecherche ? 'rotate-180' : ''
+            <div ref={menuRechercheRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={showMenuRecherche}
+                onClick={() => setShowMenuRecherche((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  showMenuRecherche ||
+                  panelMode !== 'detail' ||
+                  hasActiveFilter ||
+                  sortApplied ||
+                  quickRiskSearch.trim().length > 0
+                    ? 'border-blue-600 bg-blue-50 text-blue-800 hover:bg-blue-100'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
                 }`}
-                aria-hidden="true"
-              />
-            </button>
+              >
+                <Menu className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
+                <span>Menu &amp; Recherche</span>
+                {(panelMode !== 'detail' || hasActiveFilter || sortApplied) && (
+                  <span className="rounded bg-blue-700/10 px-1 font-mono text-[10px] text-blue-800">
+                    actif
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    showMenuRecherche ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showMenuRecherche && (
+                <div
+                  role="menu"
+                  aria-label="Menu et recherche Risk management"
+                  className="absolute right-0 top-full z-50 mt-1.5 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white text-xs text-slate-800 shadow-2xl"
+                >
+                  {/* Recherche & Sélecteur rapide */}
+                  <div className="space-y-2 border-b border-slate-200 p-2.5">
+                    <div className="relative">
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={quickRiskSearch}
+                        onChange={(e) => setQuickRiskSearch(e.target.value)}
+                        placeholder="Rechercher un risque (réf., intitulé, cycle, direction)..."
+                        aria-label="Rechercher un risque"
+                        className="w-full rounded-md border border-slate-300 bg-slate-50 py-1.5 pr-7 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-2 focus:outline-blue-600"
+                      />
+                      {quickRiskSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setQuickRiskSearch('')}
+                          aria-label="Effacer la recherche"
+                          className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {liveEntries.length > 0 && onSelectRiskNode && (
+                      <select
+                        aria-label="Sélectionner un risque"
+                        value={node.id}
+                        onChange={(e) => {
+                          onSelectRiskNode(e.target.value);
+                          setShowMenuRecherche(false);
+                        }}
+                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
+                      >
+                        {liveEntries
+                          .filter((entry) => {
+                            const q = quickRiskSearch.trim().toLowerCase();
+                            if (!q) return true;
+                            const r = entry.record;
+                            return (
+                              entry.node.id === node.id ||
+                              r.refRisque.toLowerCase().includes(q) ||
+                              r.risque.toLowerCase().includes(q) ||
+                              r.cycle.toLowerCase().includes(q) ||
+                              r.direction.toLowerCase().includes(q) ||
+                              r.evaluationRisque.toLowerCase().includes(q)
+                            );
+                          })
+                          .map((entry) => (
+                            <option key={entry.node.id} value={entry.node.id}>
+                              {formatRiskNodeTitle(entry.record)}
+                            </option>
+                          ))}
+                      </select>
+                    )}
+                  </div>
+
+                  {/* Liste verticale des actions */}
+                  <div className="max-h-[min(500px,70vh)] overflow-y-auto divide-y divide-slate-200">
+                    <div className="py-1">
+                      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Actions Risk management
+                      </div>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          handleCopyMarkdownRow();
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        {copiedRow ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                            <span>Copié</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                            <span>Copier</span>
+                          </>
+                        )}
+                      </button>
+
+                      {!isLocked && onAddRisk && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onAddRisk();
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Plus className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                            <span className={panelMode === 'blank-new' ? 'font-semibold' : ''}>
+                              Ajouter risque
+                            </span>
+                          </span>
+                          {panelMode === 'blank-new' && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+
+                      {!isLocked && onDuplicateRisk && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onDuplicateRisk(node.id);
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <CopyPlus className="h-3.5 w-3.5 shrink-0 text-indigo-600" aria-hidden="true" />
+                          <span>Dupliquer</span>
+                        </button>
+                      )}
+
+                      {!isLocked && onTransferRisk && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setPanelMode((prev) => (prev === 'transfer' ? 'detail' : 'transfer'));
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <ArrowRightLeft className="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true" />
+                            <span className={panelMode === 'transfer' ? 'font-semibold' : ''}>
+                              Transférer
+                            </span>
+                          </span>
+                          {panelMode === 'transfer' && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+
+                      {!isLocked && onUpdateRiskMeta && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            if (panelMode === 'edit-all') setPanelMode('detail');
+                            else enterBulkEditMode();
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <SquarePen className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                            <span className={panelMode === 'edit-all' ? 'font-semibold' : ''}>
+                              {panelMode === 'edit-all'
+                                ? 'Fermer édition globale'
+                                : 'Modifier données risque'}
+                            </span>
+                          </span>
+                          {panelMode === 'edit-all' && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+
+                      {!isLocked && onAddCustomRubrique && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setPanelMode((prev) =>
+                              prev === 'add-rubrique' ? 'detail' : 'add-rubrique'
+                            );
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <ListPlus className="h-3.5 w-3.5 shrink-0 text-violet-600" aria-hidden="true" />
+                            <span className={panelMode === 'add-rubrique' ? 'font-semibold' : ''}>
+                              Ajouter Rubrique
+                            </span>
+                          </span>
+                          {panelMode === 'add-rubrique' && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setPanelMode((prev) => (prev === 'filter' ? 'detail' : 'filter'));
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Filter className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                          <span className={panelMode === 'filter' || hasActiveFilter ? 'font-semibold' : ''}>
+                            Filtrer
+                          </span>
+                        </span>
+                        {hasActiveFilter ? (
+                          <span className="font-mono text-[11px] text-amber-700 tabular-nums">
+                            {filteredAndSortedEntries.length}
+                          </span>
+                        ) : panelMode === 'filter' ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        ) : null}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setPanelMode((prev) => (prev === 'sort' ? 'detail' : 'sort'));
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                          <span className={panelMode === 'sort' || sortApplied ? 'font-semibold' : ''}>
+                            Trier
+                          </span>
+                        </span>
+                        {(panelMode === 'sort' || sortApplied) && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+
+                    {!isLocked && onDeleteRisk && (
+                      <div className="py-1">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onDeleteRisk(node.id);
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-red-700 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Supprimer risque</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -581,228 +872,6 @@ export const RiskDetailManagerPanel: React.FC<RiskDetailManagerPanelProps> = ({
             </button>
           </div>
         </div>
-
-        {/* Section rétractable "Menu & Recherche" : Recherche rapide & Actions Risk management */}
-        {showMenuRecherche && (
-          <div className="mt-2.5 space-y-2.5 border-t border-slate-200 pt-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={quickRiskSearch}
-                  onChange={(e) => setQuickRiskSearch(e.target.value)}
-                  placeholder="Rechercher un risque (réf., intitulé, cycle, direction)..."
-                  aria-label="Rechercher un risque"
-                  className="w-full rounded-md border border-slate-300 bg-slate-50 py-1.5 pr-7 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-2 focus:outline-blue-600"
-                />
-                {quickRiskSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setQuickRiskSearch('')}
-                    aria-label="Effacer la recherche"
-                    className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {liveEntries.length > 0 && onSelectRiskNode && (
-                <select
-                  aria-label="Sélectionner un risque"
-                  value={node.id}
-                  onChange={(e) => {
-                    onSelectRiskNode(e.target.value);
-                    setShowMenuRecherche(false);
-                  }}
-                  className="min-w-[180px] max-w-xs flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
-                >
-                  {liveEntries
-                    .filter((entry) => {
-                      const q = quickRiskSearch.trim().toLowerCase();
-                      if (!q) return true;
-                      const r = entry.record;
-                      return (
-                        entry.node.id === node.id ||
-                        r.refRisque.toLowerCase().includes(q) ||
-                        r.risque.toLowerCase().includes(q) ||
-                        r.cycle.toLowerCase().includes(q) ||
-                        r.direction.toLowerCase().includes(q) ||
-                        r.evaluationRisque.toLowerCase().includes(q)
-                      );
-                    })
-                    .map((entry) => (
-                      <option key={entry.node.id} value={entry.node.id}>
-                        {formatRiskNodeTitle(entry.record)}
-                      </option>
-                    ))}
-                </select>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleCopyMarkdownRow}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
-              >
-                {copiedRow ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                    <span>Copié</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                    <span>Copier</span>
-                  </>
-                )}
-              </button>
-
-              {!isLocked && onAddRisk && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onAddRisk();
-                    setShowMenuRecherche(false);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    panelMode === 'blank-new'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <Plus className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                  <span>Ajouter risque</span>
-                </button>
-              )}
-
-              {!isLocked && onDuplicateRisk && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDuplicateRisk(node.id);
-                    setShowMenuRecherche(false);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap cursor-pointer"
-                >
-                  <CopyPlus className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                  <span>Dupliquer</span>
-                </button>
-              )}
-
-              {!isLocked && onTransferRisk && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPanelMode((prev) => (prev === 'transfer' ? 'detail' : 'transfer'));
-                    setShowMenuRecherche(false);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    panelMode === 'transfer'
-                      ? 'border-blue-600 bg-blue-50 text-blue-800'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <ArrowRightLeft className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-                  <span>Transférer</span>
-                </button>
-              )}
-
-              {!isLocked && onUpdateRiskMeta && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (panelMode === 'edit-all') setPanelMode('detail');
-                    else enterBulkEditMode();
-                    setShowMenuRecherche(false);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    panelMode === 'edit-all'
-                      ? 'border-blue-700 bg-blue-700 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <SquarePen className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {panelMode === 'edit-all' ? 'Fermer édition globale' : 'Modifier données risque'}
-                  </span>
-                </button>
-              )}
-
-              {!isLocked && onAddCustomRubrique && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPanelMode((prev) => (prev === 'add-rubrique' ? 'detail' : 'add-rubrique'));
-                    setShowMenuRecherche(false);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    panelMode === 'add-rubrique'
-                      ? 'border-violet-600 bg-violet-50 text-violet-800'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <ListPlus className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" />
-                  <span>Ajouter Rubrique</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setPanelMode((prev) => (prev === 'filter' ? 'detail' : 'filter'));
-                  setShowMenuRecherche(false);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  panelMode === 'filter' || hasActiveFilter
-                    ? 'border-amber-600 bg-amber-50 text-amber-800'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <Filter className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
-                <span>
-                  Filtrer
-                  {hasActiveFilter ? ` (${filteredAndSortedEntries.length})` : ''}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setPanelMode((prev) => (prev === 'sort' ? 'detail' : 'sort'));
-                  setShowMenuRecherche(false);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  panelMode === 'sort' || sortApplied
-                    ? 'border-sky-600 bg-sky-50 text-sky-800'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <ArrowUpDown className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
-                <span>Trier</span>
-              </button>
-
-              {!isLocked && onDeleteRisk && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDeleteRisk(node.id);
-                    setShowMenuRecherche(false);
-                  }}
-                  className="ml-auto inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 whitespace-nowrap cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Supprimer risque</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Corps scrollable */}

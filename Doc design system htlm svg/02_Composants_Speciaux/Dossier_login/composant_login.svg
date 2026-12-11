@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 488" width="540" height="488" data-design-system="E-audit" data-category="02 · Login &amp; Session" data-motion-engine="remotion-three-paper-gsap">
+  <title>Login, Clés API &amp; Initialisation Client</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="540" height="488" fill="#F4E5E7"/>
+  <g id="login-session-panel" data-motion-node="login-session-panel" data-motion-hint="fade-slide">
+      <rect x="30" y="24" width="480" height="440" rx="14" fill="#0F172A" stroke="#334155" filter="url(#ea-shadow-lg)"/>
+      <g id="login-logo" data-motion-node="login-logo" data-motion-role="brand-emblem" data-motion-hint="rotate-orbit">
+    <circle cx="64" cy="58" r="15" fill="#FACC15" stroke="#B91C1C" stroke-width="1.5"/>
+    <circle cx="64" cy="58" r="9" fill="none" stroke="#B91C1C" stroke-width="3" stroke-dasharray="17 8"/>
+    <circle cx="64" cy="49" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+    <circle cx="72" cy="63" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+    <circle cx="56" cy="63" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+  </g>
+      <text x="90" y="54" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Clés API &amp; Initialisation Client</text>
+      <text x="90" y="72" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#94A3B8">Banque Atlantique UMOA · Signature [OHA]</text>
+      <text x="50" y="108" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#CBD5E1">Client / Entité</text>
+      <rect x="50" y="116" width="440" height="36" rx="8" fill="#020617" stroke="#334155"/>
+      <text x="64" y="138" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#F8FAFC">Banque Atlantique UMOA</text>
+      <text x="50" y="174" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#CBD5E1">User Api key</text>
+      <rect x="50" y="182" width="440" height="36" rx="8" fill="#020617" stroke="#334155"/>
+      <text x="64" y="204" font-family="JetBrains Mono, monospace" font-size="11.5" fill="#38BDF8">usr_live_ba_umoa_94a2f7</text>
+      <text x="50" y="240" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#CBD5E1">Team Api key</text>
+      <rect x="50" y="248" width="440" height="36" rx="8" fill="#020617" stroke="#334155"/>
+      <text x="64" y="270" font-family="JetBrains Mono, monospace" font-size="11.5" fill="#34D399">team_live_ba_umoa_38c1e9</text>
+      <text x="50" y="306" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#CBD5E1">Signature (3 lettres)</text>
+      <rect x="50" y="314" width="140" height="36" rx="8" fill="#020617" stroke="#FB7185"/>
+      <text x="120" y="336" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">OHA</text>
+      <g id="login-btn-validate" data-motion-node="login-btn-validate" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="206" y="314" width="284" height="36" rx="8" fill="#8B0000" stroke="#F87171" stroke-width="1"/>
+      <g transform="translate(217, 325) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></g>
+      <text x="234" y="336" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Valider Session</text>
+    </g>
+      <g id="login-btn-init" data-motion-node="login-btn-init" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="50" y="372" width="214" height="36" rx="8" fill="#059669" stroke="#34D399" stroke-width="1"/>
+      
+      <text x="157" y="394" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="middle">Initialisation client</text>
+    </g>
+      <g id="login-btn-delete" data-motion-node="login-btn-delete" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="276" y="372" width="214" height="36" rx="8" fill="#991B1B" stroke="#FCA5A5" stroke-width="1"/>
+      
+      <text x="383" y="394" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="middle">Suppression client</text>
+    </g>
+      <text x="50" y="438" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#94A3B8">Accès collaboratif Invité sans compte disponible via partage URL</text>
+    </g>
+</svg>

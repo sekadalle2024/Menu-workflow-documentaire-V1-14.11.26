@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 218" width="540" height="218" data-design-system="E-audit" data-category="02 · Sous-Menu Contextuel" data-motion-engine="remotion-three-paper-gsap">
+  <title>Sous-menu 11 · Service audit &amp; risques (SAR)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="540" height="218" fill="#F4E5E7"/>
+  <g id="sm-11_service_audit_risques" data-motion-node="sm-11_service_audit_risques" data-motion-hint="accordion-unfold">
+      <rect x="30" y="24" width="480" height="170" rx="14" fill="#0F172A" stroke="#334155" filter="url(#ea-shadow-lg)"/>
+      <rect x="30" y="24" width="480" height="46" rx="14" fill="#2E1065"/>
+      <text x="48" y="52" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#FFFFFF">Sous-menu 11 · Service audit &amp; risques (SAR)</text><g id="11_service_audit_risques-item-1" data-motion-node="11_service_audit_risques-item-1" data-motion-hint="stagger-item">
+        <rect x="42" y="82" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="97" r="3.5" fill="#C084FC"/>
+        <text x="68" y="101" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Partager le Service audit et risques par URL</text>
+      </g><g id="11_service_audit_risques-item-2" data-motion-node="11_service_audit_risques-item-2" data-motion-hint="stagger-item">
+        <rect x="42" y="116" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="131" r="3.5" fill="#C084FC"/>
+        <text x="68" y="135" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Créer / Dupliquer dossier d’exercice SAR</text>
+      </g><g id="11_service_audit_risques-item-3" data-motion-node="11_service_audit_risques-item-3" data-motion-hint="stagger-item">
+        <rect x="42" y="150" width="456" height="30" rx="6" fill="#020617" stroke="#1E293B"/>
+        <circle cx="56" cy="165" r="3.5" fill="#C084FC"/>
+        <text x="68" y="169" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#E2E8F0">Réinitialiser Service audit &amp; risques (Confirmation…</text>
+      </g></g>
+</svg>

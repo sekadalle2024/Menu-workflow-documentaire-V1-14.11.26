@@ -206,13 +206,20 @@ export function buildMissionStepDocReportHtml({
   const brandRed = theme.isLight ? '#8B0000' : theme.tableHeadBg;
   const brandDivider = theme.isLight ? '#5C0A0A' : theme.tableHeadDivider;
   const tintColBg =
-    theme.id === 'rose'
+    theme.id === 'rose' || theme.id === 'sombre'
       ? '#FDF0F6'
-      : theme.id === 'marron'
+      : theme.id === 'marron' || theme.id === 'marron-sable'
       ? '#F6EFEA'
-      : theme.id === 'bleu' || theme.id === 'automatique'
+      : theme.id === 'bleu' || theme.id === 'automatique' || theme.id === 'clair'
       ? '#EFF6FF'
-      : theme.id === 'noir' || theme.id === 'graphite'
+      : theme.id === 'noir' ||
+        theme.id === 'graphite' ||
+        theme.id === 'noir-mat' ||
+        theme.id === 'noir-fonce' ||
+        theme.id === 'gris-fonce' ||
+        theme.id === 'gris-clair' ||
+        theme.id === 'gris-moyen' ||
+        theme.id === 'claire'
       ? '#F4F4F5'
       : theme.id === 'vert'
       ? '#ECFDF5'

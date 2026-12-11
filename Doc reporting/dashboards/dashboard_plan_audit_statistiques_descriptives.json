@@ -1,0 +1,774 @@
+{
+  "schema_version": "1.0.0",
+  "dashboard_id": "plan-audit",
+  "trigramme": "PLN",
+  "titre": "Dashboard Pilotage — Plan annuel d’audit (Exercice 2026)",
+  "exported_at": "2026-12-06T16:44:41.067Z",
+  "perimetre": {
+    "workflow_source": "Workflow (user-2026-plan-audit)",
+    "exercice": "2026",
+    "nombre_missions": 12,
+    "nombre_directions": 9,
+    "nombre_auditeurs": 5,
+    "base_journaliere_heures": 8
+  },
+  "catalogue_natures_statistiques_descriptives": [
+    {
+      "numero": 1,
+      "code_svg": "PLN-01",
+      "id": "kpi-pilotage",
+      "nature_statistique_descriptive": "INDICATEURS CLÉS · VUE EXÉCUTIVE"
+    },
+    {
+      "numero": 2,
+      "code_svg": "PLN-02",
+      "id": "statut-donut",
+      "nature_statistique_descriptive": "RÉPARTITION STATISTIQUE · GRAPHIQUE EN ANNEAU"
+    },
+    {
+      "numero": 3,
+      "code_svg": "PLN-03",
+      "id": "matrice-risque-statut",
+      "nature_statistique_descriptive": "ANALYSE BIVARIÉE · TABLEAU DE CONTINGENCE"
+    },
+    {
+      "numero": 4,
+      "code_svg": "PLN-04",
+      "id": "budget-vs-pointees",
+      "nature_statistique_descriptive": "COMPARAISON BUDGÉTAIRE · BARRES GROUPÉES"
+    },
+    {
+      "numero": 5,
+      "code_svg": "PLN-05",
+      "id": "charge-auditeurs",
+      "nature_statistique_descriptive": "CAPACITÉ DES RESSOURCES · RÉFÉRENTIEL 08H/J"
+    },
+    {
+      "numero": 6,
+      "code_svg": "PLN-06",
+      "id": "synthese-directions",
+      "nature_statistique_descriptive": "VENTILATION ORGANISATIONNELLE · TABLEAU RÉCAPITULATIF"
+    },
+    {
+      "numero": 7,
+      "code_svg": "PLN-07",
+      "id": "gantt-etats-avancement",
+      "nature_statistique_descriptive": "GANTT & ÉTATS D’AVANCEMENT · NIVEAUX 1 & 2"
+    }
+  ],
+  "composants": [
+    {
+      "numero": 1,
+      "code_svg": "PLN-01",
+      "id": "kpi-pilotage",
+      "nature_statistique_descriptive": "INDICATEURS CLÉS · VUE EXÉCUTIVE",
+      "description_statistique_descriptive": {
+        "titre": "Bandeau KPI de Pilotage du Plan annuel",
+        "nature_du_composant": "Bandeau de 4 cartes synthétiques calculées en temps réel à partir des données initiales non filtrées du plan d’audit.",
+        "ce_qu_il_explique": "Il résume en un coup d’œil la volumétrie des missions et risques critiques, la consommation horaire par rapport au budget, l’avancement des tâches auditeurs (base 08h/j) et l’écart moyen de planning.",
+        "constats_cles_initiaux": [
+          "12 missions actives au plan initial dont 4 classées à risque Critique.",
+          "1147h pointées sur 1480h budgétées (77.5% du budget consommé, écart net de -333h).",
+          "279 / 444 tâches auditeurs clôturées (62.8%), avec un écart moyen de +0.25 j."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Écart moyen positif (+j)",
+            "tonalite": "critical",
+            "interpretation": "Signale un glissement calendaire moyen (retard) sur les échéances planifiées."
+          },
+          {
+            "condition_ou_etat": "Écart moyen négatif (-j)",
+            "tonalite": "negative",
+            "interpretation": "Indique une avance calendaire moyenne sur le calendrier de référence prévu."
+          },
+          {
+            "condition_ou_etat": "Écart nul (0 j)",
+            "tonalite": "positive",
+            "interpretation": "La moyenne des missions suit exactement la trajectoire prévue (statut Normal)."
+          },
+          {
+            "condition_ou_etat": "Heures pointées vs Budget",
+            "tonalite": "warning",
+            "interpretation": "Si Heures pointées > Budget à mi-parcours, un risque de dépassement horaire existe."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "nb_missions": 12,
+        "risques_critiques": 4,
+        "heures_pointees": 1147,
+        "budget_heures": 1480,
+        "taux_consommation_budget_pct": 77.5,
+        "ecart_budget_heures": -333,
+        "taches_cloturees": 279,
+        "taches_totales": 444,
+        "taux_cloture_taches_pct": 62.8,
+        "ecart_moyen_planning_jours": 0.25,
+        "avancement_moyen_pct": 70,
+        "en_retard": 4,
+        "normales": 4,
+        "en_avance": 4
+      }
+    },
+    {
+      "numero": 2,
+      "code_svg": "PLN-02",
+      "id": "statut-donut",
+      "nature_statistique_descriptive": "RÉPARTITION STATISTIQUE · GRAPHIQUE EN ANNEAU",
+      "description_statistique_descriptive": {
+        "titre": "Répartition par Statut Planning",
+        "nature_du_composant": "Diagramme en anneau (Donut Chart) ventilant les missions initiales selon trois états exclusifs : En avance, Normal et En retard.",
+        "ce_qu_il_explique": "Il mesure la santé globale de tenue des délais du portefeuille d’audit et met en évidence la part exacte des missions en dérive calendaire.",
+        "constats_cles_initiaux": [
+          "Total initial : 12 missions · Avancement moyen pondéré : 70%.",
+          "Répartition parfaitement équilibrée en effectif : 4 En avance (33,3 %), 4 Normal (33,3 %), 4 En retard (33,3 %)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "En avance (Bleu · Écart < 0j)",
+            "tonalite": "negative",
+            "interpretation": "La progression réelle dépasse le rythme attendu : ressources disponibles ou livraison anticipée possible."
+          },
+          {
+            "condition_ou_etat": "Normal (Vert · Écart = 0j)",
+            "tonalite": "positive",
+            "interpretation": "La mission respecte les jalons prévus sans dérive ni surcharge anormale."
+          },
+          {
+            "condition_ou_etat": "En retard (Rouge · Écart > 0j)",
+            "tonalite": "critical",
+            "interpretation": "Le taux d’avancement réel est inférieur à l’attendu : action corrective ou réallocation d’heures nécessaire."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "total_missions": 12,
+        "avancement_moyen_pct": 70,
+        "segments": [
+          {
+            "statut": "En avance",
+            "count": 4,
+            "pct": 33.3,
+            "couleur": "#0284C7"
+          },
+          {
+            "statut": "Normal",
+            "count": 4,
+            "pct": 33.3,
+            "couleur": "#16A34A"
+          },
+          {
+            "statut": "En retard",
+            "count": 4,
+            "pct": 33.3,
+            "couleur": "#DC2626"
+          }
+        ]
+      }
+    },
+    {
+      "numero": 3,
+      "code_svg": "PLN-03",
+      "id": "matrice-risque-statut",
+      "nature_statistique_descriptive": "ANALYSE BIVARIÉE · TABLEAU DE CONTINGENCE",
+      "description_statistique_descriptive": {
+        "titre": "Matrice Criticité × Statut Planning",
+        "nature_du_composant": "Tableau croisé (heatmap) à double entrée mettant en relation le niveau de criticité de la mission et son statut calendaire.",
+        "ce_qu_il_explique": "Elle permet d’identifier immédiatement la zone de danger maximal : les missions Critiques ou Élevées actuellement En retard.",
+        "constats_cles_initiaux": [
+          "Critique × En retard : 1 mission (IND-26-05 Achats Industriels, +4j).",
+          "Élevé × En retard : 1 mission (IND-26-03 Qualité ISO 9001, +3j).",
+          "Moyen × En retard : 2 missions (IND-26-08 Paie 3x8 +2j, IND-26-11 Douanes +3j)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Colonne Rouge (En retard) sur ligne Critique / Élevé",
+            "tonalite": "critical",
+            "interpretation": "Priorité absolue d’arbitrage et renfort immédiat."
+          },
+          {
+            "condition_ou_etat": "Colonne Verte (Normal)",
+            "tonalite": "positive",
+            "interpretation": "Missions respectant le calendrier pour leur niveau d’exposition au risque."
+          },
+          {
+            "condition_ou_etat": "Colonne Bleue (En avance)",
+            "tonalite": "negative",
+            "interpretation": "Missions en avance dont les heures économisées peuvent être réallouées aux cellules rouges."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "lignes_par_criticite": [
+          {
+            "criticite": "Critique",
+            "en_retard": 1,
+            "normal": 2,
+            "en_avance": 1,
+            "total": 4
+          },
+          {
+            "criticite": "Élevé",
+            "en_retard": 1,
+            "normal": 1,
+            "en_avance": 3,
+            "total": 5
+          },
+          {
+            "criticite": "Moyen",
+            "en_retard": 2,
+            "normal": 1,
+            "en_avance": 0,
+            "total": 3
+          }
+        ],
+        "totaux": {
+          "en_retard": 4,
+          "normal": 4,
+          "en_avance": 4,
+          "total": 12
+        }
+      }
+    },
+    {
+      "numero": 4,
+      "code_svg": "PLN-04",
+      "id": "budget-vs-pointees",
+      "nature_statistique_descriptive": "COMPARAISON BUDGÉTAIRE · BARRES GROUPÉES",
+      "description_statistique_descriptive": {
+        "titre": "Budget vs Heures Pointées par Mission",
+        "nature_du_composant": "Histogramme comparatif à deux barres juxtaposées par mission (Budget alloué vs Heures réellement pointées base 08h/j).",
+        "ce_qu_il_explique": "Il détecte mission par mission les sous-consommations et les dérapages budgétaires.",
+        "constats_cles_initiaux": [
+          "Budget global initial : 1480h · Total heures tâches planifiées/pointées par mission détaillées sur 12 missions.",
+          "Point d’attention fort : toutes les missions hormis IND-26-06 (151,5h / 160h) présentent des heures tâches cumulées supérieures à leur budget initial de 120h (ex. IND-26-03 à 198h et IND-26-05 à 188h)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Pointées > Budget (+h)",
+            "tonalite": "critical",
+            "interpretation": "Consommation supérieure aux jours-homme prévus : risque de surcoût ou dérive de périmètre."
+          },
+          {
+            "condition_ou_etat": "Pointées < Budget (-h)",
+            "tonalite": "negative",
+            "interpretation": "Avance sous budget ou travaux non encore totalement engagés."
+          },
+          {
+            "condition_ou_etat": "Équilibre Budget ≈ Pointées",
+            "tonalite": "positive",
+            "interpretation": "Chiffrage initial fidèle à l’effort réel terrain."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "budget_total_heures": 1480,
+        "pointees_kpi_heures": 1147,
+        "missions": [
+          {
+            "code": "IND-26-01",
+            "titre": "IND-26-01 · Audit Maintenance Préventive & GMAO Ligne A/B",
+            "budget_heures": 120,
+            "heures_pointees_taches": 168,
+            "ecart_heures": 48,
+            "statut": "normal"
+          },
+          {
+            "code": "IND-26-02",
+            "titre": "IND-26-02 · Audit Gestion des Stocks Matières Premières & WMS",
+            "budget_heures": 120,
+            "heures_pointees_taches": 153,
+            "ecart_heures": 33,
+            "statut": "en-avance"
+          },
+          {
+            "code": "IND-26-03",
+            "titre": "IND-26-03 · Audit Conformité Qualité ISO 9001 & Maîtrise Rebuts",
+            "budget_heures": 120,
+            "heures_pointees_taches": 198,
+            "ecart_heures": 78,
+            "statut": "en-retard"
+          },
+          {
+            "code": "IND-26-04",
+            "titre": "IND-26-04 · Audit Sécurité Industrielle HSE, Zones ATEX & EPI",
+            "budget_heures": 120,
+            "heures_pointees_taches": 168,
+            "ecart_heures": 48,
+            "statut": "normal"
+          },
+          {
+            "code": "IND-26-05",
+            "titre": "IND-26-05 · Audit Achats Industriels, Appels d’Offres & Sous-Traitance",
+            "budget_heures": 120,
+            "heures_pointees_taches": 188,
+            "ecart_heures": 68,
+            "statut": "en-retard"
+          },
+          {
+            "code": "IND-26-06",
+            "titre": "IND-26-06 · Audit Cybersécurité Industrielle OT / SCADA & Automates",
+            "budget_heures": 160,
+            "heures_pointees_taches": 151.5,
+            "ecart_heures": -8.5,
+            "statut": "en-avance"
+          },
+          {
+            "code": "IND-26-07",
+            "titre": "IND-26-07 · Audit Cycle Ventes Industrielles B2B & Cut-Off Expéditions",
+            "budget_heures": 120,
+            "heures_pointees_taches": 168,
+            "ecart_heures": 48,
+            "statut": "normal"
+          },
+          {
+            "code": "IND-26-08",
+            "titre": "IND-26-08 · Audit Paie Postée 3x8, Primes d’Équipe & Intérim Usine",
+            "budget_heures": 120,
+            "heures_pointees_taches": 168.8,
+            "ecart_heures": 48.8,
+            "statut": "en-retard"
+          },
+          {
+            "code": "IND-26-09",
+            "titre": "IND-26-09 · Audit Projets CAPEX Industriels & Réception Machines",
+            "budget_heures": 120,
+            "heures_pointees_taches": 161.8,
+            "ecart_heures": 41.8,
+            "statut": "en-avance"
+          },
+          {
+            "code": "IND-26-10",
+            "titre": "IND-26-10 · Audit Conformité Environnementale ICPE & Effluents",
+            "budget_heures": 120,
+            "heures_pointees_taches": 150.4,
+            "ecart_heures": 30.4,
+            "statut": "en-avance"
+          },
+          {
+            "code": "IND-26-11",
+            "titre": "IND-26-11 · Audit Douanes, Transit Import-Export & Régimes Suspensifs",
+            "budget_heures": 120,
+            "heures_pointees_taches": 150.4,
+            "ecart_heures": 30.4,
+            "statut": "en-retard"
+          },
+          {
+            "code": "IND-26-12",
+            "titre": "IND-26-12 · Audit Performance Énergétique, Utilités & Décarbonation",
+            "budget_heures": 120,
+            "heures_pointees_taches": 168,
+            "ecart_heures": 48,
+            "statut": "normal"
+          }
+        ]
+      }
+    },
+    {
+      "numero": 5,
+      "code_svg": "PLN-05",
+      "id": "charge-auditeurs",
+      "nature_statistique_descriptive": "CAPACITÉ DES RESSOURCES · RÉFÉRENTIEL 08H/J",
+      "description_statistique_descriptive": {
+        "titre": "Charge & Performance Auditeurs (08h/j)",
+        "nature_du_composant": "Classement individuel par auditeur comparant le total des heures pointées au volume planifié et recensant les journées en surcharge (>08h/j).",
+        "ce_qu_il_explique": "Il révèle les goulots d’étranglement humains, la sous-utilisation ou la sur-allocation sur une même journée ouvrée.",
+        "constats_cles_initiaux": [
+          "5 auditeurs mobilisés (TAK 9 missions/518h, OHA 9/500,7h, JFK 8/394,8h, SEK 6/304,8h, MGR 4/275,6h).",
+          "3 auditeurs présentent des journées en surcharge (>08h/j) : TAK (3 j), OHA (2 j) et MGR (1 j).",
+          "SEK (+16,8h) et MGR (+11,6h) affichent des dépassements horaires nets positifs."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Écart positif (+Xh en rouge)",
+            "tonalite": "critical",
+            "interpretation": "Heures pointées supérieures au prévu : risque d’épuisement ou sous-estimation des tâches."
+          },
+          {
+            "condition_ou_etat": "Écart négatif (-Xh en bleu)",
+            "tonalite": "negative",
+            "interpretation": "Marge disponible ou tâches planifiées non encore exécutées."
+          },
+          {
+            "condition_ou_etat": "Indicateur X j >08h",
+            "tonalite": "warning",
+            "interpretation": "Nombre de jours ouvrés où le cumul simultané des tâches dépasse 8 heures."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "nombre_auditeurs": 5,
+        "auditeurs_en_surcharge": 3,
+        "auditeurs": [
+          {
+            "auditor": "OHA",
+            "missions": 9,
+            "heures_planifiees": 504,
+            "heures_pointees": 500.7,
+            "ecart_heures": -3.3,
+            "jours_surcharge_gt_8h": 2,
+            "taux_utilisation_pct": 99
+          },
+          {
+            "auditor": "SEK",
+            "missions": 6,
+            "heures_planifiees": 288,
+            "heures_pointees": 304.8,
+            "ecart_heures": 16.8,
+            "jours_surcharge_gt_8h": 0,
+            "taux_utilisation_pct": 100
+          },
+          {
+            "auditor": "JFK",
+            "missions": 8,
+            "heures_planifiees": 408,
+            "heures_pointees": 394.8,
+            "ecart_heures": -13.2,
+            "jours_surcharge_gt_8h": 0,
+            "taux_utilisation_pct": 97
+          },
+          {
+            "auditor": "TAK",
+            "missions": 9,
+            "heures_planifiees": 552,
+            "heures_pointees": 518,
+            "ecart_heures": -34,
+            "jours_surcharge_gt_8h": 3,
+            "taux_utilisation_pct": 94
+          },
+          {
+            "auditor": "MGR",
+            "missions": 4,
+            "heures_planifiees": 264,
+            "heures_pointees": 275.6,
+            "ecart_heures": 11.6,
+            "jours_surcharge_gt_8h": 1,
+            "taux_utilisation_pct": 100
+          }
+        ]
+      }
+    },
+    {
+      "numero": 6,
+      "code_svg": "PLN-06",
+      "id": "synthese-directions",
+      "nature_statistique_descriptive": "VENTILATION ORGANISATIONNELLE · TABLEAU RÉCAPITULATIF",
+      "description_statistique_descriptive": {
+        "titre": "Avancement par Direction auditée",
+        "nature_du_composant": "Tableau agrégé regroupant les missions initiales par direction auditée avec effectif, avancement moyen (%), heures réelles/budget et nombre de retards.",
+        "ce_qu_il_explique": "Il montre quelles entités ou directions concentrent le volume d’audit et les éventuels retards de restitution.",
+        "constats_cles_initiaux": [
+          "9 directions auditées couvertes sur les 12 missions du plan 2026.",
+          "4 directions concentrent chacune 1 mission en retard : Supply Chain & Logistique (58 % avanc.), Qualité & Méthodes (100 % mais +3j), Achats Industriels (86 %, +4j) et RH Usine (63 %, +2j)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Retards = 0 (vert)",
+            "tonalite": "positive",
+            "interpretation": "Toutes les missions de cette direction sont dans les délais."
+          },
+          {
+            "condition_ou_etat": "Retards > 0 (rouge)",
+            "tonalite": "critical",
+            "interpretation": "Au moins une mission accuse un retard : coordination recommandée avec le management."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "nombre_directions": 9,
+        "directions": [
+          {
+            "direction": "Direction Supply Chain & Logistique",
+            "missions": 2,
+            "avancement_moyen_pct": 58,
+            "heures_reelles": 303.4,
+            "budget_heures": 240,
+            "retards": 1,
+            "avances": 1
+          },
+          {
+            "direction": "Direction Technique & Maintenance",
+            "missions": 2,
+            "avancement_moyen_pct": 54,
+            "heures_reelles": 336,
+            "budget_heures": 240,
+            "retards": 0,
+            "avances": 0
+          },
+          {
+            "direction": "Direction Hygiène, Sécurité & Environnement",
+            "missions": 2,
+            "avancement_moyen_pct": 65,
+            "heures_reelles": 318.4,
+            "budget_heures": 240,
+            "retards": 0,
+            "avances": 1
+          },
+          {
+            "direction": "Direction Qualité & Méthodes",
+            "missions": 1,
+            "avancement_moyen_pct": 100,
+            "heures_reelles": 198,
+            "budget_heures": 120,
+            "retards": 1,
+            "avances": 0
+          },
+          {
+            "direction": "Direction Achats Industriels",
+            "missions": 1,
+            "avancement_moyen_pct": 86,
+            "heures_reelles": 188,
+            "budget_heures": 120,
+            "retards": 1,
+            "avances": 0
+          },
+          {
+            "direction": "Direction Ressources Humaines Usine",
+            "missions": 1,
+            "avancement_moyen_pct": 63,
+            "heures_reelles": 168.8,
+            "budget_heures": 120,
+            "retards": 1,
+            "avances": 0
+          },
+          {
+            "direction": "Direction Systèmes d’Information Industriels",
+            "missions": 1,
+            "avancement_moyen_pct": 100,
+            "heures_reelles": 151.5,
+            "budget_heures": 160,
+            "retards": 0,
+            "avances": 1
+          },
+          {
+            "direction": "Direction Commerciale & ADV",
+            "missions": 1,
+            "avancement_moyen_pct": 78,
+            "heures_reelles": 168,
+            "budget_heures": 120,
+            "retards": 0,
+            "avances": 0
+          },
+          {
+            "direction": "Direction Financière & Contrôle de Gestion",
+            "missions": 1,
+            "avancement_moyen_pct": 54,
+            "heures_reelles": 161.8,
+            "budget_heures": 120,
+            "retards": 0,
+            "avances": 1
+          }
+        ]
+      }
+    },
+    {
+      "numero": 7,
+      "code_svg": "PLN-07",
+      "id": "gantt-etats-avancement",
+      "nature_statistique_descriptive": "GANTT & ÉTATS D’AVANCEMENT · NIVEAUX 1 & 2",
+      "description_statistique_descriptive": {
+        "titre": "Gantt Planning & États d’avancement des missions",
+        "nature_du_composant": "Frise chronologique annuelle (Janvier → Décembre 2026) positionnant chaque mission avec son pourcentage d’avancement et son écart calendaire en jours ouvrés.",
+        "ce_qu_il_explique": "Elle visualise l’étalement des 12 missions sur l’exercice et quantifie les écarts (+j / -j / 0j) par rapport aux dates cibles.",
+        "constats_cles_initiaux": [
+          "12 missions échelonnées de janvier (IND-26-01) à novembre 2026 (IND-26-12) · Avancement global pondéré 70 %.",
+          "Dérives maximales : IND-26-05 (+4j, Achats), IND-26-03 (+3j, Qualité) et IND-26-11 (+3j, Douanes) ; meilleures avances : IND-26-06 (-3j, OT/SCADA), IND-26-02 (-2j), IND-26-09 (-2j) et IND-26-10 (-2j)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Barre Bleue (-Xj)",
+            "tonalite": "negative",
+            "interpretation": "Écart négatif en jours : avance sur le planning prévu."
+          },
+          {
+            "condition_ou_etat": "Barre Verte (0j)",
+            "tonalite": "positive",
+            "interpretation": "Respect exact du calendrier cible."
+          },
+          {
+            "condition_ou_etat": "Barre Rouge (+Xj)",
+            "tonalite": "critical",
+            "interpretation": "Dépassement calendaire nécessitant un rééquilibrage des tâches 08h/j."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "exercice": "2026",
+        "nombre_missions": 12,
+        "avancement_moyen_pct": 70,
+        "ecart_moyen_jours": 0.25,
+        "missions": [
+          {
+            "code": "IND-26-01",
+            "titre": "IND-26-01 · Audit Maintenance Préventive & GMAO Ligne A/B",
+            "direction": "Direction Technique & Maintenance",
+            "risque": "Critique",
+            "statut": "normal",
+            "prog": 100,
+            "ecartJ": 0,
+            "budget": 120,
+            "actual": 168,
+            "debut": "2026-01-12",
+            "finPrevue": "2026-01-30",
+            "finReelle": "2026-01-30"
+          },
+          {
+            "code": "IND-26-02",
+            "titre": "IND-26-02 · Audit Gestion des Stocks Matières Premières & WMS",
+            "direction": "Direction Supply Chain & Logistique",
+            "risque": "Élevé",
+            "statut": "en-avance",
+            "prog": 100,
+            "ecartJ": -2,
+            "budget": 120,
+            "actual": 153,
+            "debut": "2026-02-02",
+            "finPrevue": "2026-02-20",
+            "finReelle": "2026-02-18"
+          },
+          {
+            "code": "IND-26-03",
+            "titre": "IND-26-03 · Audit Conformité Qualité ISO 9001 & Maîtrise Rebuts",
+            "direction": "Direction Qualité & Méthodes",
+            "risque": "Élevé",
+            "statut": "en-retard",
+            "prog": 100,
+            "ecartJ": 3,
+            "budget": 120,
+            "actual": 198,
+            "debut": "2026-02-23",
+            "finPrevue": "2026-03-13",
+            "finReelle": "2026-03-18"
+          },
+          {
+            "code": "IND-26-04",
+            "titre": "IND-26-04 · Audit Sécurité Industrielle HSE, Zones ATEX & EPI",
+            "direction": "Direction Hygiène, Sécurité & Environnement",
+            "risque": "Critique",
+            "statut": "normal",
+            "prog": 100,
+            "ecartJ": 0,
+            "budget": 120,
+            "actual": 168,
+            "debut": "2026-03-16",
+            "finPrevue": "2026-04-03",
+            "finReelle": "2026-04-03"
+          },
+          {
+            "code": "IND-26-05",
+            "titre": "IND-26-05 · Audit Achats Industriels, Appels d’Offres & Sous-Traitance",
+            "direction": "Direction Achats Industriels",
+            "risque": "Critique",
+            "statut": "en-retard",
+            "prog": 86,
+            "ecartJ": 4,
+            "budget": 120,
+            "actual": 188,
+            "debut": "2026-04-06",
+            "finPrevue": "2026-04-24",
+            "finReelle": "2026-04-30"
+          },
+          {
+            "code": "IND-26-06",
+            "titre": "IND-26-06 · Audit Cybersécurité Industrielle OT / SCADA & Automates",
+            "direction": "Direction Systèmes d’Information Industriels",
+            "risque": "Critique",
+            "statut": "en-avance",
+            "prog": 100,
+            "ecartJ": -3,
+            "budget": 160,
+            "actual": 151.5,
+            "debut": "2026-04-27",
+            "finPrevue": "2026-05-22",
+            "finReelle": "2026-05-19"
+          },
+          {
+            "code": "IND-26-07",
+            "titre": "IND-26-07 · Audit Cycle Ventes Industrielles B2B & Cut-Off Expéditions",
+            "direction": "Direction Commerciale & ADV",
+            "risque": "Élevé",
+            "statut": "normal",
+            "prog": 78,
+            "ecartJ": 0,
+            "budget": 120,
+            "actual": 168,
+            "debut": "2026-05-25",
+            "finPrevue": "2026-06-12",
+            "finReelle": "2026-06-12"
+          },
+          {
+            "code": "IND-26-08",
+            "titre": "IND-26-08 · Audit Paie Postée 3x8, Primes d’Équipe & Intérim Usine",
+            "direction": "Direction Ressources Humaines Usine",
+            "risque": "Moyen",
+            "statut": "en-retard",
+            "prog": 63,
+            "ecartJ": 2,
+            "budget": 120,
+            "actual": 168.8,
+            "debut": "2026-06-15",
+            "finPrevue": "2026-07-03",
+            "finReelle": "2026-07-07"
+          },
+          {
+            "code": "IND-26-09",
+            "titre": "IND-26-09 · Audit Projets CAPEX Industriels & Réception Machines",
+            "direction": "Direction Financière & Contrôle de Gestion",
+            "risque": "Élevé",
+            "statut": "en-avance",
+            "prog": 54,
+            "ecartJ": -2,
+            "budget": 120,
+            "actual": 161.8,
+            "debut": "2026-07-06",
+            "finPrevue": "2026-07-24",
+            "finReelle": "2026-07-22"
+          },
+          {
+            "code": "IND-26-10",
+            "titre": "IND-26-10 · Audit Conformité Environnementale ICPE & Effluents",
+            "direction": "Direction Hygiène, Sécurité & Environnement",
+            "risque": "Élevé",
+            "statut": "en-avance",
+            "prog": 30,
+            "ecartJ": -2,
+            "budget": 120,
+            "actual": 150.4,
+            "debut": "2026-08-24",
+            "finPrevue": "2026-09-11",
+            "finReelle": "2026-09-11"
+          },
+          {
+            "code": "IND-26-11",
+            "titre": "IND-26-11 · Audit Douanes, Transit Import-Export & Régimes Suspensifs",
+            "direction": "Direction Supply Chain & Logistique",
+            "risque": "Moyen",
+            "statut": "en-retard",
+            "prog": 16,
+            "ecartJ": 3,
+            "budget": 120,
+            "actual": 150.4,
+            "debut": "2026-09-21",
+            "finPrevue": "2026-10-09",
+            "finReelle": "2026-10-14"
+          },
+          {
+            "code": "IND-26-12",
+            "titre": "IND-26-12 · Audit Performance Énergétique, Utilités & Décarbonation",
+            "direction": "Direction Technique & Maintenance",
+            "risque": "Moyen",
+            "statut": "normal",
+            "prog": 7,
+            "ecartJ": 0,
+            "budget": 120,
+            "actual": 168,
+            "debut": "2026-10-19",
+            "finPrevue": "2026-11-06",
+            "finReelle": "2026-11-06"
+          }
+        ]
+      }
+    }
+  ]
+}

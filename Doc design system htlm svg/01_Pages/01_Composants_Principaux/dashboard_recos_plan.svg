@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1008 400" width="1008" height="400" data-design-system="E-audit" data-category="03 · Composants Principaux" data-motion-engine="remotion-three-paper-gsap">
+  <title>Dashboards Recos &amp; Plan d’Audit</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1008" height="400" fill="#F4E5E7"/>
+  <g id="dashboard-recos-plan" data-motion-node="dashboard-recos-plan">
+      <rect x="24" y="20" width="960" height="360" rx="14" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <text x="44" y="54" font-family="Plus Jakarta Sans, sans-serif" font-size="16" font-weight="700" fill="#5F0B14">Tableau de Bord Analytique · Suivi Recos &amp; Plan d’Audit 2026</text>
+      <rect x="44" y="76" width="440" height="276" rx="10" fill="#FAF1F2" stroke="#E2C2C7"/>
+      <text x="64" y="102" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#2A0A0E">Avancement des Recommandations par Statut</text><text x="64" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#1E293B">Réalisé</text>
+      <text x="464" y="132" font-family="JetBrains Mono, monospace" font-size="11" fill="#475569" text-anchor="end">100 recos (68%)</text>
+      <rect x="64" y="140" width="400" height="14" rx="7" fill="#E2C2C7"/>
+      <rect x="64" y="140" width="280" height="14" rx="7" fill="#059669"/><text x="64" y="182" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#1E293B">En attente</text>
+      <text x="464" y="182" font-family="JetBrains Mono, monospace" font-size="11" fill="#475569" text-anchor="end">22 recos (15%)</text>
+      <rect x="64" y="190" width="400" height="14" rx="7" fill="#E2C2C7"/>
+      <rect x="64" y="190" width="110" height="14" rx="7" fill="#0EA5E9"/><text x="64" y="232" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#1E293B">Reporté</text>
+      <text x="464" y="232" font-family="JetBrains Mono, monospace" font-size="11" fill="#475569" text-anchor="end">14 recos (10%)</text>
+      <rect x="64" y="240" width="400" height="14" rx="7" fill="#E2C2C7"/>
+      <rect x="64" y="240" width="74" height="14" rx="7" fill="#F59E0B"/><text x="64" y="282" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#1E293B">Non réalisé (Échue)</text>
+      <text x="464" y="282" font-family="JetBrains Mono, monospace" font-size="11" fill="#475569" text-anchor="end">10 recos (7%)</text>
+      <rect x="64" y="290" width="400" height="14" rx="7" fill="#E2C2C7"/>
+      <rect x="64" y="290" width="54" height="14" rx="7" fill="#DC2626"/><rect x="504" y="76" width="456" height="276" rx="10" fill="#FAF1F2" stroke="#E2C2C7"/>
+      <text x="524" y="102" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#2A0A0E">Consommation Charge Plan Annuel (08h/j)</text>
+      <rect x="524" y="132" width="416" height="32" rx="6" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <rect x="524" y="132" width="320" height="32" rx="6" fill="#8B0000"/>
+      <text x="536" y="153" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">M01 · Maintenance Préventive &amp; GMAO (78%)</text>
+      <rect x="524" y="182" width="416" height="32" rx="6" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <rect x="524" y="182" width="245" height="32" rx="6" fill="#0EA5E9"/>
+      <text x="536" y="203" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">M05 · Achats Industriels (59%)</text>
+      <rect x="524" y="232" width="416" height="32" rx="6" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <rect x="524" y="232" width="380" height="32" rx="6" fill="#059669"/>
+      <text x="536" y="253" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">M06 · Cybersécurité OT / SCADA (92%)</text>
+    </g>
+</svg>

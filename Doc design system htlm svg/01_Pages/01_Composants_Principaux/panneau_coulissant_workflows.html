@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panneau Coulissant Workflows — Design System E-audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --app-bg: #F4E5E7;
+      --surface: #FFFFFF;
+      --surface-muted: #FAF1F2;
+      --border: #E2C2C7;
+      --text: #2A0A0E;
+      --muted: #6D3B42;
+      --topbar: #5F0B14;
+      --primary: #8B0000;
+      --ctx-bg: #0F172A;
+      --ctx-border: #334155;
+      --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #F1F5F9;
+      color: #0F172A;
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+    .ds-header {
+      background: #5F0B14;
+      color: #FFFFFF;
+      padding: 14px 28px;
+      border-bottom: 2px solid #FB7185;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .ds-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ds-brand-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .ds-brand-sub { font-size: 12px; color: #FECDD3; margin: 0; }
+    .ds-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .ds-tab-btn {
+      background: rgba(255,255,255,0.14);
+      color: #FFFFFF;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ds-tab-btn.active, .ds-tab-btn:hover { background: #8B0000; border-color: #FDA4AF; }
+    .ds-main { max-width: 1420px; margin: 24px auto; padding: 0 24px 48px; }
+    .ds-meta-strip {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .ds-meta-strip h1 { margin: 0 0 4px; font-size: 20px; color: #0F172A; }
+    .ds-meta-strip p { margin: 0; font-size: 13px; color: #475569; }
+    .ds-kicker { font-size: 11px; font-weight: 700; color: #8B0000; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .motion-bar { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .motion-label { font-size: 11px; font-weight: 600; color: #334155; }
+    .motion-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      color: #1E293B;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .artboard-panel {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.06);
+    }
+    .artboard-bar {
+      background: #F8FAFC;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #475569;
+    }
+    .artboard-canvas { padding: 24px; background: #F4E5E7; overflow-x: auto; }
+    .svg-canvas { padding: 20px; background: #E2E8F0; overflow-x: auto; display: none; text-align: center; }
+    .svg-canvas svg { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); background: #FFFFFF; }
+    /* Shared E-audit HTML UI Styles */
+    .ea-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 12px; padding: 16px; }
+    .ea-btn { display: inline-flex; align-items: center; gap: 7px; font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+    .ea-btn-primary { background: #8B0000; color: #FFFFFF; border-color: #F87171; }
+    .ea-btn-secondary { background: #FFFFFF; color: #2A0A0E; border-color: #E2C2C7; }
+    .ea-btn-dark { background: #0F172A; color: #F8FAFC; border-color: #334155; }
+    .ea-step-block { background: #FFFFFF; border: 1.5px solid #8B0000; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(95,11,20,0.08); }
+    .ea-step-topbar { background: #5F0B14; color: #FFFFFF; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid #FB7185; }
+    .ea-step-topbar-title { font-size: 15px; font-weight: 700; }
+    .ea-step-topbar-sub { font-size: 12px; color: #FECDD3; margin-top: 2px; }
+    .ea-step-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; background: #FAF1F2; }
+    .ea-table-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 10px; overflow: hidden; }
+    .ea-table-titlebar { background: #FAF1F2; border-bottom: 1px solid #E2C2C7; padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .ea-table-title { font-size: 12.5px; font-weight: 700; color: #5F0B14; }
+    .ea-table-meta { font-family: var(--font-mono); font-size: 11px; color: #6D3B42; }
+    .ea-table-scroll { overflow-x: auto; }
+    .ea-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .ea-table th { background: var(--ea-thead, #8B0000); color: #FFFFFF; text-align: left; padding: 8px 11px; font-weight: 600; font-size: 11.5px; border-right: 1px solid rgba(255,255,255,0.16); white-space: nowrap; }
+    .ea-table td { padding: 8px 11px; border-top: 1px solid #E2C2C7; border-right: 1px solid #F1DCE0; vertical-align: top; color: #1E293B; }
+    .ea-table tr:nth-child(even) td { background: #FCF7F8; }
+    .ea-table td.cell-key { background: #FAF1F2; font-weight: 700; color: #5F0B14; width: 210px; }
+    .ea-table td.cell-alert { color: #B91C1C; font-weight: 600; }
+    .ea-table td.cell-ok { color: #047857; font-weight: 600; }
+    .ctx-menu-box { width: 310px; background: #0F172A; color: #E2E8F0; border: 1px solid #334155; border-radius: 12px; padding: 6px 0; box-shadow: 0 18px 40px rgba(2,6,23,0.45); font-size: 12px; }
+    .ctx-header { padding: 7px 14px; border-bottom: 1px solid #1E293B; color: #94A3B8; font-size: 11px; font-weight: 600; }
+    .ctx-item { padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .ctx-item:hover { background: #1E293B; color: #FFFFFF; }
+    .ctx-subbox { margin: 4px 8px 6px; background: #020617; border: 1px solid #1E293B; border-radius: 8px; padding: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    
+  </style>
+</head>
+<body>
+  <header class="ds-header">
+    <div class="ds-brand">
+      <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="16" fill="#FACC15" stroke="#B91C1C" stroke-width="1.5"/>
+        <circle cx="18" cy="18" r="10" fill="none" stroke="#B91C1C" stroke-width="3.5" stroke-dasharray="18 8"/>
+        <circle cx="18" cy="8" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="27" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="9" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+      </svg>
+      <div>
+        <p class="ds-brand-title">E-audit Design System · 03 · Composants Principaux</p>
+        <p class="ds-brand-sub">Panneau Coulissant Workflows · Figma-ready HTML + SVG Motion Layers</p>
+      </div>
+    </div>
+    <div class="ds-actions">
+      <button type="button" class="ds-tab-btn active" id="btn-mode-html" onclick="switchMode('html')">Vue HTML Interactive</button>
+      <button type="button" class="ds-tab-btn" id="btn-mode-svg" onclick="switchMode('svg')">Vue Vectorielle SVG</button>
+      <a class="ds-tab-btn" href="panneau_coulissant_workflows.svg" download>Télécharger .svg</a>
+    </div>
+  </header>
+  <main class="ds-main">
+    <section class="ds-meta-strip">
+      <div>
+        <div class="ds-kicker">03 · Composants Principaux</div>
+        <h1>Panneau Coulissant Workflows</h1>
+        <p>Panneau droit complet abritant les 3 racines (Workflow, Team Workflow, SAR), recherche, toolbar et inspection SQLite.</p>
+        <div class="motion-bar"><span class="motion-label">Calques Motion (Remotion / Three.js / Paper.js / GSAP) :</span><code class="motion-chip">right-sliding-menu-shell</code><code class="motion-chip">rsm-btn-api</code><code class="motion-chip">rsm-btn-expand</code><code class="motion-chip">rsm-btn-export</code><code class="motion-chip">rsm-tree-preview</code></div>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:11.5px;color:#475569;text-align:right;">
+        <div>Viewport : <strong>568 × 640px</strong></div>
+        <div>Thème signature : <strong>Rouge Bordeaux (#8B0000)</strong></div>
+      </div>
+    </section>
+
+    <section class="artboard-panel">
+      <div class="artboard-bar">
+        <span>Artboard · Panneau Coulissant Workflows</span>
+        <span style="font-family:var(--font-mono);">XML / CSS Tokens · Tabular Numerals</span>
+      </div>
+      <div id="view-html" class="artboard-canvas">
+        <div style="max-width:520px;background:#19070B;border:1px solid #5C111E;border-radius:14px;overflow:hidden;color:#FFF1F2;">
+      <div style="background:#5F0B14;padding:14px 18px;font-weight:700;font-size:14px;">Menu Coulissant Workflows · Arborescence &amp; API</div>
+      <div style="padding:16px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="ea-btn" style="background:#320A12;color:#FECDD3;">Clés API / Session</button><button class="ea-btn" style="background:#320A12;color:#FFF;">Tout déplier</button><button class="ea-btn" style="background:#059669;color:#FFF;">Exporter état</button></div>
+        <div style="background:#320A12;padding:9px 12px;border-radius:8px;font-weight:700;font-size:12.5px;">▸ Workflow (Banque Atlantique UMOA · 2024–2026)</div>
+        <div style="margin-left:16px;background:#590E1A;border:1px solid #FB7185;padding:9px 12px;border-radius:8px;font-weight:600;font-size:12.5px;">▾ Exercice 2026 · Audit Trésorerie · AA200</div>
+        <div style="background:#320A12;padding:9px 12px;border-radius:8px;font-weight:700;font-size:12.5px;">▸ Team Workflow · Service audit et risques</div>
+      </div>
+    </div>
+      </div>
+      <div id="view-svg" class="svg-canvas">
+        <?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 568 640" width="568" height="640" data-design-system="E-audit" data-category="03 · Composants Principaux" data-motion-engine="remotion-three-paper-gsap">
+  <title>Panneau Coulissant Workflows</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="568" height="640" fill="#F4E5E7"/>
+  <g id="right-sliding-menu-shell" data-motion-node="right-sliding-menu-shell" data-motion-hint="slide-left">
+      <rect x="24" y="20" width="520" height="600" rx="14" fill="#19070B" stroke="#5C111E" filter="url(#ea-shadow-lg)"/>
+      <rect x="24" y="20" width="520" height="58" rx="14" fill="#5F0B14"/>
+      <text x="44" y="54" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Menu Coulissant Workflows · Arborescence &amp; API</text>
+      <g id="rsm-btn-api" data-motion-node="rsm-btn-api" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="40" y="92" width="150" height="32" rx="8" fill="#320A12" stroke="#8B0000" stroke-width="1"/>
+      <g transform="translate(51, 101) scale(0.583)" fill="none" stroke="#FECDD3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></g>
+      <text x="68" y="112" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FECDD3" text-anchor="start">Clés API / Session</text>
+    </g>
+      <g id="rsm-btn-expand" data-motion-node="rsm-btn-expand" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="200" y="92" width="112" height="32" rx="8" fill="#320A12" stroke="#5C111E" stroke-width="1"/>
+      
+      <text x="256" y="112" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFF1F2" text-anchor="middle">Tout déplier</text>
+    </g>
+      <g id="rsm-btn-export" data-motion-node="rsm-btn-export" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="322" y="92" width="120" height="32" rx="8" fill="#059669" stroke="#34D399" stroke-width="1"/>
+      <g transform="translate(333, 101) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></g>
+      <text x="350" y="112" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Exporter état</text>
+    </g>
+      <rect x="40" y="138" width="488" height="36" rx="8" fill="#110407" stroke="#5C111E"/>
+      <text x="54" y="160" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FDA4AF">Rechercher dans Workflow, Team Workflow, Service Audit…</text>
+      <g id="rsm-tree-preview" data-motion-node="rsm-tree-preview">
+        <rect x="40" y="190" width="488" height="36" rx="7" fill="#320A12"/><text x="56" y="212" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#FFF1F2">▸ Workflow (Banque Atlantique UMOA · 2024–2026)</text>
+        <rect x="58" y="232" width="470" height="34" rx="7" fill="#590E1A" stroke="#FB7185"/><text x="74" y="253" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFFFFF">▾ Exercice 2026 · Audit Trésorerie · AA200</text>
+        <rect x="76" y="272" width="452" height="32" rx="7" fill="#280A11"/><text x="92" y="292" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">📄 Phase de terrain-test (Feuille couverture 9 tables)</text>
+        <rect x="76" y="310" width="452" height="32" rx="7" fill="#280A11"/><text x="92" y="330" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">📄 LA FRAP = Feuille de Révélation (6 tables)</text>
+        <rect x="40" y="354" width="488" height="36" rx="7" fill="#320A12"/><text x="56" y="376" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#FFF1F2">▸ Team Workflow (Équipe Multi-Auditeurs)</text>
+        <rect x="40" y="396" width="488" height="36" rx="7" fill="#320A12"/><text x="56" y="418" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#FFF1F2">▸ Service audit et risques (SAR · 12 Natures)</text>
+      </g>
+      <rect x="40" y="454" width="488" height="146" rx="10" fill="#110407" stroke="#5C111E"/>
+      <text x="56" y="478" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#FDA4AF">SQLite v17 · Statut persistance locale</text>
+      <text x="56" y="504" font-family="JetBrains Mono, monospace" font-size="11" fill="#F1F5F9">Base : aionui.db · Signature : [OHA] · Port : 3000</text>
+      <text x="56" y="528" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#CBD5E1">3 racines · 12 natures · Clic droit pour Menu Contextuel complet</text>
+    </g>
+</svg>
+
+      </div>
+    </section>
+  </main>
+  <script>
+    function switchMode(mode) {
+      var h = document.getElementById('view-html');
+      var s = document.getElementById('view-svg');
+      var bh = document.getElementById('btn-mode-html');
+      var bs = document.getElementById('btn-mode-svg');
+      if (mode === 'svg') {
+        h.style.display = 'none'; s.style.display = 'block';
+        bh.classList.remove('active'); bs.classList.add('active');
+      } else {
+        s.style.display = 'none'; h.style.display = 'block';
+        bs.classList.remove('active'); bh.classList.add('active');
+      }
+    }
+    
+  </script>
+</body>
+</html>

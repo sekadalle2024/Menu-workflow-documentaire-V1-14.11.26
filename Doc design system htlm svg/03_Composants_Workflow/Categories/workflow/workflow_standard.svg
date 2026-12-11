@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 984 282" width="984" height="282" data-design-system="E-audit" data-category="03 · Catégorie Workflow" data-motion-engine="remotion-three-paper-gsap">
+  <title>Catégorie Workflow Standard (Espace Utilisateur)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="984" height="282" fill="#F4E5E7"/>
+  <g id="workflow_standard" data-motion-node="workflow_standard">
+      <rect x="20" y="20" width="944" height="242" rx="14" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <text x="36" y="54" font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="700" fill="#5F0B14">Catégorie Workflow Standard (Espace Utilisateur)</text>
+      <g id="workflow-standard-structure-racine-workflow-standard-user-api-key" data-motion-node="workflow-standard-structure-racine-workflow-standard-user-api-key" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="32" y="84" width="920" height="172" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M40 84 H944 Q952 84 952 92 V114 H32 V92 Q32 84 40 84 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="44" y="103" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">Structure Racine · Workflow Standard (User API Key)</text>
+    <text x="940" y="103" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">3 lignes · 4 col.</text>
+    <rect x="32" y="114" width="251.90476190476187" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="40" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Exercice</text><rect x="283.90476190476187" y="114" width="273.8095238095238" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="291.90476190476187" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Natures actives</text><rect x="557.7142857142857" y="114" width="273.8095238095238" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="565.7142857142857" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Documents</text><rect x="831.5238095238094" y="114" width="120.47619047619048" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="839.5238095238094" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Signature</text>
+    <g id="workflow-standard-structure-racine-workflow-standard-user-api-key-row-0" data-motion-node="workflow-standard-structure-racine-workflow-standard-user-api-key-row-0" data-motion-hint="stagger-row"><rect x="32" y="142" width="251.90476190476187" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="40" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="40" dy="0">Exercice 2026</tspan></text><rect x="283.90476190476187" y="142" width="273.8095238095238" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="291.90476190476187" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="291.90476190476187" dy="0">Audit Trésorerie, Vente, Fraude, Plan</tspan><tspan x="291.90476190476187" dy="13">Audit, Risk, CIA</tspan></text><rect x="557.7142857142857" y="142" width="273.8095238095238" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="565.7142857142857" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="565.7142857142857" dy="0">185+ nœuds</tspan></text><rect x="831.5238095238094" y="142" width="120.47619047619048" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="839.5238095238094" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="839.5238095238094" dy="0">[OHA]</tspan></text></g><g id="workflow-standard-structure-racine-workflow-standard-user-api-key-row-1" data-motion-node="workflow-standard-structure-racine-workflow-standard-user-api-key-row-1" data-motion-hint="stagger-row"><rect x="32" y="180" width="251.90476190476187" height="38" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="40" y="196" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="40" dy="0">Exercice 2025</tspan></text><rect x="283.90476190476187" y="180" width="273.8095238095238" height="38" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="291.90476190476187" y="196" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="291.90476190476187" dy="0">Dossier permanent Audit (100 docs), Suivi</tspan><tspan x="291.90476190476187" dy="13">Recos (90)</tspan></text><rect x="557.7142857142857" y="180" width="273.8095238095238" height="38" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="565.7142857142857" y="196" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="565.7142857142857" dy="0">190+ nœuds</tspan></text><rect x="831.5238095238094" y="180" width="120.47619047619048" height="38" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="839.5238095238094" y="196" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="839.5238095238094" dy="0">[SEK]</tspan></text></g><g id="workflow-standard-structure-racine-workflow-standard-user-api-key-row-2" data-motion-node="workflow-standard-structure-racine-workflow-standard-user-api-key-row-2" data-motion-hint="stagger-row"><rect x="32" y="218" width="251.90476190476187" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="40" y="234" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="40" dy="0">Exercice 2024</tspan></text><rect x="283.90476190476187" y="218" width="273.8095238095238" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="291.90476190476187" y="234" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="291.90476190476187" dy="0">Archives Audit Trésorerie, Achats &amp; CAC</tspan><tspan x="291.90476190476187" dy="13">2024</tspan></text><rect x="557.7142857142857" y="218" width="273.8095238095238" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="565.7142857142857" y="234" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="565.7142857142857" dy="0">95+ nœuds</tspan></text><rect x="831.5238095238094" y="218" width="120.47619047619048" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="839.5238095238094" y="234" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="839.5238095238094" dy="0">[TAK]</tspan></text></g>
+  </g>
+    </g>
+</svg>

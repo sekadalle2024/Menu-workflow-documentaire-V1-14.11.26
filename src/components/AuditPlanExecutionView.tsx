@@ -14,10 +14,13 @@ import {
   Handshake,
   ListTodo,
   Lock,
+  Maximize2,
   MessageSquareWarning,
+  Minimize2,
   Play,
   Plus,
   ShieldCheck,
+  SlidersHorizontal,
   Square,
   Trash2,
   TrendingUp,
@@ -47,8 +50,47 @@ import {
   snapToWorkingDay,
   WORKDAY_HOURS,
 } from '../utils/auditTodoOps';
+import {
+  DashboardWidgetDef,
+  useDashboardFullscreen,
+  useDashboardWidgets,
+} from '../utils/dashboardVisibility';
 import { collectAllNodesList } from '../utils/workflowTreeOps';
 import { getWorkflowTheme, WorkflowThemeId } from '../utils/workflowTheme';
+import { DashboardSettingsModal } from './DashboardSettingsModal';
+import {
+  DescriptiveStatsCarouselModal,
+  DescriptiveStatSlide,
+} from './DescriptiveStatsCarouselModal';
+import { ThematicNavMenu } from './ThematicNavMenu';
+
+const EXECUTION_DASHBOARD_WIDGETS: DashboardWidgetDef[] = [
+  {
+    id: 'kpiStrip',
+    label: 'Bandeau KPI temps réel (6 indicateurs)',
+    group: 'En-tête',
+    description:
+      'Avancement plan, heures planifiées/réelles, écart cumulé, conformité CRIPP, blocages et besoin ETP.',
+  },
+  {
+    id: 'auditorCards',
+    label: 'Fiches Dashboard Auditeurs',
+    group: 'Évaluation',
+    description: 'Score annuel /100, note d’évaluation et barre d’efficience par auditeur.',
+  },
+  {
+    id: 'auditorMetrics',
+    label: 'Métriques individuelles & points de revue',
+    group: 'Évaluation',
+    description: 'Tâches exécutées, écart horaire, W/P ouverts et conformité CRIPP par fiche.',
+  },
+  {
+    id: 'trainingAndCoaching',
+    label: 'Formation recommandée & Team Building',
+    group: 'Évaluation',
+    description: 'Plan de formation ciblé et axe de support managérial par auditeur.',
+  },
+];
 
 interface AuditPlanExecutionViewProps {
   trees: WorkflowTreeNode[];
@@ -77,6 +119,7 @@ interface AuditPlanExecutionViewProps {
     patch: Partial<AuditPlanMissionMeta> & { titre?: string }
   ) => void;
   onOpenNodeInWorkflow: (nodeId: string) => void;
+  fullscreenNav?: React.ReactNode;
 }
 
 type PlanSubTab =
@@ -200,9 +243,23 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
   onUpdatePlanStepDates,
   onUpdatePlanMissionMeta,
   onOpenNodeInWorkflow,
+  fullscreenNav,
 }) => {
   const activeTheme = useMemo(() => getWorkflowTheme(workflowThemeId), [workflowThemeId]);
   const [subTab, setSubTab] = useState<PlanSubTab>('plan-annuel');
+  const [showDescriptiveStats, setShowDescriptiveStats] = useState(false);
+  const [showDashboardSettings, setShowDashboardSettings] = useState(false);
+  const { containerRef, isFullscreen, toggleFullscreen } =
+    useDashboardFullscreen<HTMLDivElement>();
+  const {
+    visibleMap,
+    isVisible: isWidgetVisible,
+    toggleWidget,
+    setAllVisible,
+    resetDefaults,
+    visibleCount: dashVisibleCount,
+    totalCount: dashTotalCount,
+  } = useDashboardWidgets('execution-dashboard', EXECUTION_DASHBOARD_WIDGETS);
   const [ganttMode, setGanttMode] = useState<GanttGroupMode>('auditor');
   const [ganttHorizonDays, setGanttHorizonDays] = useState<number>(10);
   const [calendarStartDate, setCalendarStartDate] = useState<string>(() =>
@@ -340,8 +397,313 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
     return map;
   }, [filteredTasks]);
 
+  const initialGanttRows = useMemo(
+    () => buildGanttSeries(allEnrichedTasks, 'auditor', workingDaysWindow),
+    [allEnrichedTasks, workingDaysWindow]
+  );
+
+  const executionDescriptiveSlides = useMemo<DescriptiveStatSlide[]>(() => {
+    const overloadedCount = initialGanttRows.reduce((acc, g) => {
+      const hasOverload = workingDaysWindow.some((dayStr) => {
+        let daySum = 0;
+        g.bars.forEach((b) => {
+          const { spanWorkingDays } = computePlannedEndDate(
+            b.task.plannedDate,
+            b.task.plannedDurationHours
+          );
+          const days = getWorkingDaysRange(b.task.plannedDate, spanWorkingDays);
+          if (days.includes(dayStr)) {
+            daySum += round2(b.task.plannedDurationHours / spanWorkingDays);
+          }
+        });
+        return daySum > WORKDAY_HOURS;
+      });
+      return acc + (hasOverload ? 1 : 0);
+    }, 0);
+
+    return [
+      {
+        id: 'exec-kpi',
+        category: 'Pilotage Quotidien · Régime 08h/j',
+        title: 'Bandeau KPI d’Exécution & Charge temps réel',
+        natureDescription:
+          'Bandeau de 6 indicateurs temps réel calculés sur l’ensemble initial des tâches d’audit (tous auditeurs et étapes confondus).',
+        whatItExplains:
+          'Il suit l’avancement des tâches, la consommation horaire vs planifié, l’écart cumulé, la conformité aux normes CRIPP, les blocages et le besoin éventuel de renfort ETP.',
+        liveSummary: [
+          `Avancement global : ${managerSummary.completionPercent}% (${managerSummary.doneTasks} / ${managerSummary.totalTasks} tâches clôturées).`,
+          `Heures réelles : ${managerSummary.totalActualHours}h pour ${managerSummary.totalPlannedHours}h planifiées (écart net ${
+            managerSummary.totalVarianceHours > 0
+              ? `+${managerSummary.totalVarianceHours}h`
+              : `${managerSummary.totalVarianceHours}h`
+          }).`,
+          `Conformité CRIPP : ${managerSummary.crippComplianceRate}% · Blocages : ${managerSummary.blockedTasks} · Renfort estimé : +${managerSummary.recommendedAdditionalEtp} ETP.`,
+        ],
+        interpretations: [
+          {
+            label: 'Écart Cumulé positif (+Xh en rouge)',
+            tone: 'critical',
+            explanation:
+              'Les heures réellement consommées dépassent les heures prévues : risque de dérive budgétaire ou de sous-estimation de la complexité.',
+          },
+          {
+            label: 'Écart Cumulé négatif (-Xh en vert)',
+            tone: 'positive',
+            explanation:
+              'Les travaux sont exécutés plus rapidement que le budget horaire alloué.',
+          },
+          {
+            label: 'Besoin Recrutement (+X ETP)',
+            tone: 'warning',
+            explanation:
+              'Lorsque la charge projetée dépasse la capacité disponible (effectif × jours × 08h/j), l’indicateur chiffre le renfort nécessaire.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card grid grid-cols-2 gap-2.5 sm:grid-cols-3 rounded-xl border border-slate-200 bg-white p-4 text-xs">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="text-[11px] text-slate-500">Avancement Plan</div>
+              <div className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums">
+                {managerSummary.completionPercent}%
+              </div>
+              <div className="text-[10px] text-slate-500">
+                {managerSummary.doneTasks}/{managerSummary.totalTasks} tâches
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="text-[11px] text-slate-500">Planifiées vs Réelles</div>
+              <div className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums">
+                {managerSummary.totalActualHours}h / {managerSummary.totalPlannedHours}h
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="text-[11px] text-slate-500">Écart Cumulé</div>
+              <div
+                className={`mt-1 font-mono text-lg font-bold tabular-nums ${
+                  managerSummary.totalVarianceHours > 0
+                    ? 'text-red-600'
+                    : managerSummary.totalVarianceHours < 0
+                    ? 'text-emerald-600'
+                    : 'text-slate-900'
+                }`}
+              >
+                {managerSummary.totalVarianceHours > 0
+                  ? `+${managerSummary.totalVarianceHours}h`
+                  : `${managerSummary.totalVarianceHours}h`}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="text-[11px] text-slate-500">Conformité CRIPP</div>
+              <div className="mt-1 font-mono text-lg font-bold text-emerald-700 tabular-nums">
+                {managerSummary.crippComplianceRate}%
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="text-[11px] text-slate-500">Blocages</div>
+              <div className="mt-1 font-mono text-lg font-bold text-red-600 tabular-nums">
+                {managerSummary.blockedTasks}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="text-[11px] text-slate-500">Renfort requis</div>
+              <div className="mt-1 font-mono text-lg font-bold text-blue-700 tabular-nums">
+                +{managerSummary.recommendedAdditionalEtp} ETP
+              </div>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'exec-gantt',
+        category: 'Gantt Quotidien · Jours ouvrables (08h/j)',
+        title: 'Diagramme de Gantt Quotidien & Surcharges',
+        natureDescription:
+          'Planning journalier par auditeur ou par étape répartissant chaque tâche sur les jours ouvrables selon la règle stricte de 08h/jour.',
+        whatItExplains:
+          'Il révèle les chevauchements de tâches et les dépassements quotidiens (>08h/j) sur la fenêtre calendaire.',
+        liveSummary: [
+          `${allEnrichedTasks.length} tâche(s) initiales réparties sur ${initialGanttRows.length} auditeur(s).`,
+          `${overloadedCount} auditeur(s) en surcharge (>08h/j) sur la fenêtre courante de ${workingDaysWindow.length} jours ouvrables.`,
+        ],
+        interpretations: [
+          {
+            label: 'Badge rouge (>08h dans l’en-tête jour)',
+            tone: 'critical',
+            explanation:
+              'Cumul de tâches simultanées dépassant la journée standard de 8 heures : réaffecter une tâche à un autre auditeur ou décaler d’un jour ouvrable.',
+          },
+          {
+            label: 'Barre verte (« Terminé ») / bleue (« En cours »)',
+            tone: 'positive',
+            explanation: 'Avancement nominal des tâches planifiées.',
+          },
+          {
+            label: 'Barre rouge (« Bloqué ») ou bordure ambre (Dépassement)',
+            tone: 'warning',
+            explanation:
+              'Point de blocage signalé ou heures pointées supérieures à la durée initialement prévue.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4 text-xs">
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="font-semibold text-slate-900">
+                Synthèse Gantt Quotidien par Auditeur (données initiales)
+              </h4>
+              <span className="font-mono text-[11px] text-slate-500">
+                Base {WORKDAY_HOURS}h/j
+              </span>
+            </div>
+            <div className="max-h-60 space-y-2 overflow-y-auto">
+              {initialGanttRows.map((grp) => (
+                <div
+                  key={grp.groupKey}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                >
+                  <div>
+                    <div className="font-semibold text-slate-900">{grp.groupLabel}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {grp.bars.length} tâche(s) planifiée(s)
+                    </div>
+                  </div>
+                  <div className="text-right font-mono text-[11px] tabular-nums">
+                    <span className="font-semibold text-slate-900">{grp.totalPlannedHours}h prév.</span>
+                    {grp.totalVarianceHours !== 0 && (
+                      <div
+                        className={
+                          grp.totalVarianceHours > 0 ? 'text-red-600 font-semibold' : 'text-emerald-700 font-semibold'
+                        }
+                      >
+                        {grp.totalVarianceHours > 0
+                          ? `+${grp.totalVarianceHours}h`
+                          : `${grp.totalVarianceHours}h`}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'exec-manager-recrutement',
+        category: 'Capacité & Arbitrage Budgétaire',
+        title: 'Pilotage Manager, CRIPP & Recrutement',
+        natureDescription:
+          'Comparaison quantitative entre la capacité théorique de l’équipe (Effectif × Jours ouvrables × 08h) et la charge réelle projetée.',
+        whatItExplains:
+          'Elle justifie objectivement les demandes d’ETP supplémentaires et mesure l’alignement méthodologique CRIPP.',
+        liveSummary: [
+          `Capacité disponible : ${managerSummary.availableCapacityHours}h vs Charge projetée : ${managerSummary.effectiveWorkloadHours}h (${managerSummary.utilizationRate}% d’utilisation).`,
+          `Renfort recommandé : +${managerSummary.recommendedAdditionalEtp} ETP.`,
+        ],
+        interpretations: [
+          {
+            label: 'Taux d’utilisation > 100%',
+            tone: 'critical',
+            explanation:
+              'La charge dépasse la capacité disponible : le déficit horaire justifie un renfort temporaire ou un recrutement.',
+          },
+          {
+            label: 'Taux d’utilisation ≤ 100%',
+            tone: 'positive',
+            explanation:
+              'La capacité interne couvre le programme de travail dans le régime 08h/j.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4 text-xs space-y-3">
+            <div className="grid grid-cols-3 gap-2.5 text-center">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div className="text-[11px] text-slate-500">Capacité</div>
+                <div className="mt-1 font-mono text-base font-bold text-slate-900">
+                  {managerSummary.availableCapacityHours}h
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div className="text-[11px] text-slate-500">Charge projetée</div>
+                <div className="mt-1 font-mono text-base font-bold text-blue-700">
+                  {managerSummary.effectiveWorkloadHours}h ({managerSummary.utilizationRate}%)
+                </div>
+              </div>
+              <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+                <div className="text-[11px] text-blue-700 font-medium">Renfort</div>
+                <div className="mt-1 font-mono text-base font-bold text-blue-900">
+                  +{managerSummary.recommendedAdditionalEtp} ETP
+                </div>
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-700 leading-relaxed">
+              {managerSummary.recruitmentJustification}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'exec-evaluation',
+        category: 'Performance Individuelle · Score /100',
+        title: 'Dashboard d’Évaluation Annuelle des Auditeurs',
+        natureDescription:
+          'Fiches synthétiques individuelles combinant taux d’exécution, écart horaire (+h / -h), points de revue (W/P) et conformité CRIPP.',
+        whatItExplains:
+          'Elles fournissent une lecture objective de la performance et génèrent des recommandations ciblées de formation.',
+        liveSummary: [
+          `${auditorDashboards.length} profil(s) d’auditeurs évalués sur les données initiales.`,
+        ],
+        interpretations: [
+          {
+            label: 'Score annuel ≥ 85/100 (Vert)',
+            tone: 'positive',
+            explanation:
+              'Maîtrise des délais, conformité CRIPP élevée et faible taux de notes de revue ouvertes.',
+          },
+          {
+            label: 'Score annuel < 70/100 (Ambre/Rouge)',
+            tone: 'warning',
+            explanation:
+              'Signale des dérives horaires ou points de revue récurrents nécessitant un plan de formation dédié.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 max-h-64 overflow-y-auto text-xs">
+            {auditorDashboards.map((dash) => (
+              <div
+                key={dash.auditor}
+                className="wf-theme-card rounded-lg border border-slate-200 bg-white p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white mr-1.5">
+                      {dash.auditor}
+                    </span>
+                    <span className="font-semibold text-slate-900">{dash.displayName}</span>
+                  </div>
+                  <span className="font-mono text-sm font-bold text-blue-700 tabular-nums">
+                    {dash.annualScore}/100
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-slate-600">
+                  <span>{dash.doneTasks}/{dash.totalTasks} tâches</span>
+                  <span className="font-mono">CRIPP {dash.crippConformityRate}%</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ),
+      },
+    ];
+  }, [allEnrichedTasks, auditorDashboards, initialGanttRows, managerSummary, workingDaysWindow]);
+
   return (
-    <div className="wf-themed-scope space-y-6">
+    <div
+      ref={containerRef}
+      data-demo-id="audit-plan-exec-root"
+      style={isFullscreen ? { backgroundColor: activeTheme.appBg } : undefined}
+      className={`wf-themed-scope space-y-6 ${
+        isFullscreen ? 'fixed inset-0 z-[75] overflow-y-auto p-6' : ''
+      }`}
+    >
       {/* En-tête KPI temps réel */}
       <section className="wf-theme-card rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-4 lg:flex-row lg:items-center">
@@ -395,9 +757,67 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
                 </button>
               );
             })}
+
+            <ThematicNavMenu
+              compact
+              align="right"
+              surfaceTone="light"
+              overrideDestination={showDescriptiveStats ? 'plan-stats' : 'plan-execution'}
+              onBeforeNavigate={() => {
+                if (isFullscreen) {
+                  void toggleFullscreen();
+                }
+              }}
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowDescriptiveStats(true)}
+              style={{
+                backgroundColor: activeTheme.primaryBtnBg,
+                color: activeTheme.primaryBtnText,
+                borderColor: activeTheme.primaryBtnBorder,
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold shadow-2xs transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Statistique descriptive</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowDashboardSettings(true)}
+              title="Configurer les composants affichés"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                Paramètres ({dashVisibleCount}/{dashTotalCount})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              aria-pressed={isFullscreen}
+              title={
+                isFullscreen
+                  ? 'Quitter le mode plein écran (Échap)'
+                  : 'Afficher en plein écran'
+              }
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{isFullscreen ? 'Quitter plein écran' : 'Plein écran'}</span>
+            </button>
           </div>
         </div>
 
+        {isWidgetVisible('kpiStrip') && (
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
             <div className="text-[11px] font-medium text-slate-500">Avancement Plan</div>
@@ -463,6 +883,7 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
             </div>
           </div>
         </div>
+        )}
       </section>
 
       {/* Barre de filtres transverses */}
@@ -1409,6 +1830,27 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
       {/* SOUS-VUE 4 : Dashboard par Auditeur, Évaluation annuelle, Points de revue & Formation */}
       {subTab === 'evaluation' && (
         <div className="space-y-6">
+          {!isWidgetVisible('auditorCards') ? (
+            <div className="wf-theme-card flex flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white p-10 text-center">
+              <SlidersHorizontal className="h-6 w-6 text-slate-400" aria-hidden="true" />
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Fiches Dashboard Auditeurs masquées
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Cochez « Fiches Dashboard Auditeurs » dans Paramètres pour les réafficher.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDashboardSettings(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Configurer les composants</span>
+              </button>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {auditorDashboards.map((dash) => (
               <article
@@ -1439,6 +1881,7 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
                   </div>
 
                   {/* Métriques performance + points de revue */}
+                  {isWidgetVisible('auditorMetrics') && (
                   <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
                     <div className="rounded-lg bg-slate-50 p-2.5">
                       <div className="flex items-center gap-1 text-[10px] text-slate-500">
@@ -1492,6 +1935,7 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
                       </div>
                     </div>
                   </div>
+                  )}
 
                   {/* Barre de progression évaluation */}
                   <div className="mt-3">
@@ -1514,6 +1958,7 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
                   </div>
 
                   {/* Plan de formation recommandé */}
+                  {isWidgetVisible('trainingAndCoaching') && (
                   <div className="mt-4 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-800">
                       <BookOpen className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
@@ -1530,9 +1975,11 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
                       ))}
                     </ul>
                   </div>
+                  )}
                 </div>
 
                 {/* Coaching & Team Building */}
+                {isWidgetVisible('trainingAndCoaching') && (
                 <div className="mt-4 rounded-lg border border-indigo-100 bg-indigo-50/60 p-2.5 text-[11px] text-indigo-900">
                   <div className="mb-0.5 flex items-center gap-1 font-semibold">
                     <Users className="h-3.5 w-3.5 text-indigo-700" aria-hidden="true" />
@@ -1540,9 +1987,11 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
                   </div>
                   {dash.teamBuildingFocus}
                 </div>
+                )}
               </article>
             ))}
           </div>
+          )}
         </div>
       )}
 
@@ -1569,6 +2018,36 @@ export const AuditPlanExecutionView: React.FC<AuditPlanExecutionViewProps> = ({
           onJumpToNode={onOpenNodeInWorkflow}
         />
       )}
+
+      <DescriptiveStatsCarouselModal
+        isOpen={showDescriptiveStats}
+        onClose={() => setShowDescriptiveStats(false)}
+        title="Pilotage Quotidien, Gantt 08h/j & Évaluation Auditeurs"
+        subtitle="Compréhension guidée des indicateurs initiaux, charges quotidiennes, recrutement +ETP et évaluations"
+        slides={executionDescriptiveSlides}
+        workflowThemeId={workflowThemeId}
+        initialSlideIndex={
+          subTab === 'gantt'
+            ? 1
+            : subTab === 'manager'
+            ? 2
+            : subTab === 'evaluation'
+            ? 3
+            : 0
+        }
+      />
+
+      <DashboardSettingsModal
+        isOpen={showDashboardSettings}
+        onClose={() => setShowDashboardSettings(false)}
+        title="Pilotage & Évaluation Auditeurs"
+        widgets={EXECUTION_DASHBOARD_WIDGETS}
+        visibleMap={visibleMap}
+        onToggleWidget={toggleWidget}
+        onSetAllVisible={setAllVisible}
+        onResetDefaults={resetDefaults}
+        workflowThemeId={workflowThemeId}
+      />
     </div>
   );
 };

@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
   ArrowDownUp,
   BarChart3,
+  BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -46,6 +47,17 @@ import {
 } from '../utils/workflowTreeOps';
 import { RecoInfoManagerPanel, RecoPanelViewMode } from './RecoInfoManagerPanel';
 import { getWorkflowTheme, WorkflowThemeId } from '../utils/workflowTheme';
+import {
+  DescriptiveStatsCarouselModal,
+  DescriptiveStatSlide,
+} from './DescriptiveStatsCarouselModal';
+import { DashboardSettingsModal } from './DashboardSettingsModal';
+import { ThematicNavMenu } from './ThematicNavMenu';
+import {
+  DashboardWidgetDef,
+  useDashboardFullscreen,
+  useDashboardWidgets,
+} from '../utils/dashboardVisibility';
 import * as d3 from 'd3';
 import {
   Bar as RechartsBar,
@@ -314,6 +326,9 @@ interface SuiviRecosAnalyticsDashboardProps {
   onShareSuiviRecos?: (
     scopeRootId: 'root-workflow' | 'root-team-workflow' | 'root-service-audit-risques'
   ) => void;
+  onOpenPlanDashboard?: () => void;
+  openStatsNonce?: number;
+  fullscreenNav?: React.ReactNode;
 }
 
 type SortKey = 'no' | 'risk' | 'statut' | 'delai' | 'docs' | 'mission';
@@ -342,6 +357,69 @@ const REPORT_PAGES: Array<{
   { id: 'details', label: 'Détail Recos', subtitle: 'Registre analytique & Revue Manager' },
 ];
 
+const SUIVI_RECOS_DASHBOARD_WIDGETS: DashboardWidgetDef[] = [
+  {
+    id: 'kpiStrip',
+    label: 'Indicateurs KPI & Jauge (5 cartes)',
+    description: 'Taux de mise en œuvre, critiques ouvertes, reports, collections et revue manager.',
+    group: 'Vue Exécutive',
+  },
+  {
+    id: 'statusDonut',
+    label: 'Répartition par Statut (Anneau)',
+    description: 'Graphique circulaire interactif des statuts de recommandation.',
+    group: 'Vue Exécutive',
+  },
+  {
+    id: 'riskMatrix',
+    label: 'Matrice Risque × Statut',
+    description: 'Tableau croisé interactif entre criticité et statut d’avancement.',
+    group: 'Vue Exécutive',
+  },
+  {
+    id: 'missionsProgress',
+    label: 'Avancement par Mission',
+    description: 'Taux de clôture comparatif sur les missions d’audit.',
+    group: 'Vue Exécutive',
+  },
+  {
+    id: 'timelineChart',
+    label: 'Chronologie des échéances & reports',
+    description: 'Répartition temporelle mensuelle des échéances initiales et reportées.',
+    group: 'Exécutive · Délais',
+  },
+  {
+    id: 'watchlistManager',
+    label: 'Watchlist Manager (Alertes critiques)',
+    description: 'Recommandations critiques ouvertes, preuves manquantes et relances.',
+    group: 'Exécutive · Manager',
+  },
+  {
+    id: 'docsChart',
+    label: 'Preuves & Collections documentaires',
+    description: 'Volume des justificatifs déposés dans les collections (0 à 4 docs).',
+    group: 'Délais & Preuves',
+  },
+  {
+    id: 'directionsChart',
+    label: 'Avancement par Direction',
+    description: 'Comparaison de l’apurement des recommandations par direction.',
+    group: 'Délais & Preuves',
+  },
+  {
+    id: 'auditorPerf',
+    label: 'Performance par Auditeur',
+    description: 'Taux de réalisation et revue manager par auditeur responsable.',
+    group: 'Délais & Preuves',
+  },
+  {
+    id: 'detailsTable',
+    label: 'Table détaillée des recommandations',
+    description: 'Registre analytique complet triable avec actions Info recos et Workflow.',
+    group: 'Exécutive · Détail',
+  },
+];
+
 export const SuiviRecosAnalyticsDashboard: React.FC<
   SuiviRecosAnalyticsDashboardProps
 > = ({
@@ -357,14 +435,60 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
   onOpenNodeInWorkflow,
   onUpdateRecoMeta,
   onShareSuiviRecos,
+  onOpenPlanDashboard,
+  openStatsNonce = 0,
+  fullscreenNav,
 }) => {
   const activeTheme = getWorkflowTheme(workflowThemeId);
   // Navigation, barre rétractable "Menu & Recherche" et volets latéraux optionnels
   const [activePage, setActivePage] = useState<ReportPageId>('executive');
   const [showMenuRecherche, setShowMenuRecherche] = useState(false);
+  const menuRechercheRef = useRef<HTMLDivElement | null>(null);
   const [showFiltersPane, setShowFiltersPane] = useState(false);
   const [showFieldsPane, setShowFieldsPane] = useState(false);
   const [focusVisual, setFocusVisual] = useState<FocusVisualId>(null);
+  const [showDescriptiveStats, setShowDescriptiveStats] = useState(false);
+
+  useEffect(() => {
+    if (openStatsNonce > 0) {
+      setShowDescriptiveStats(true);
+    }
+  }, [openStatsNonce]);
+  const [showDashboardSettings, setShowDashboardSettings] = useState(false);
+  const {
+    containerRef: dashContainerRef,
+    isFullscreen,
+    toggleFullscreen,
+  } = useDashboardFullscreen<HTMLDivElement>();
+  const {
+    visibleMap: dashVisibleMap,
+    isVisible: isDashWidgetVisible,
+    toggleWidget: toggleDashWidget,
+    setAllVisible: setAllDashWidgetsVisible,
+    resetDefaults: resetDashWidgetDefaults,
+    visibleCount: dashVisibleCount,
+    totalCount: dashTotalCount,
+  } = useDashboardWidgets('suivi-recos-analytics', SUIVI_RECOS_DASHBOARD_WIDGETS);
+
+  useEffect(() => {
+    if (!showMenuRecherche) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (menuRechercheRef.current && !menuRechercheRef.current.contains(e.target as Node)) {
+        setShowMenuRecherche(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMenuRecherche(false);
+      }
+    };
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showMenuRecherche]);
 
   // Slicers & Cross-Filters
   const [scopeRootId, setScopeRootId] = useState<
@@ -1133,6 +1257,658 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
   };
 
   const deltaVs2024 = kpis.implRate - stats2024.rate;
+
+  // Données initiales (baseExerciceRows sans filtre) pour le mode "Statistique descriptive"
+  const initialBaseStats = useMemo(() => {
+    const rows = baseExerciceRows;
+    const total = rows.length;
+    const realised = rows.filter((r) => r.liveStatut === 'Réalisé').length;
+    const implRate = total > 0 ? (realised / total) * 100 : 0;
+    const critAll = rows.filter((r) => r.riskLevel === 'Critique');
+    const critOpen = critAll.filter((r) => r.liveStatut !== 'Réalisé');
+    const critOpenRate = critAll.length > 0 ? (critOpen.length / critAll.length) * 100 : 0;
+    const reported = rows.filter((r) => r.hasReport).length;
+    const reportRate = total > 0 ? (reported / total) * 100 : 0;
+    const withDocs = rows.filter((r) => r.collectionDocCount > 0).length;
+    const docsRate = total > 0 ? (withDocs / total) * 100 : 0;
+    const reviewed = rows.filter((r) => r.managerReviewed).length;
+    const openNotes = rows.reduce((s, r) => s + r.openNotesCount, 0);
+
+    const statusOrder: RecoLiveStatut[] = [
+      'Réalisé',
+      'En attente',
+      'Reporté',
+      'Non réalisé',
+    ];
+    const donut = statusOrder.map((st) => {
+      const count = rows.filter((r) => r.liveStatut === st).length;
+      return {
+        statut: st,
+        count,
+        pct: total > 0 ? (count / total) * 100 : 0,
+        color: STATUT_COLORS[st],
+      };
+    });
+
+    const matrix: Record<RecoRiskLevel, Record<RecoLiveStatut, number>> = {
+      Critique: { 'Non réalisé': 0, Reporté: 0, 'En attente': 0, Réalisé: 0 },
+      Majeur: { 'Non réalisé': 0, Reporté: 0, 'En attente': 0, Réalisé: 0 },
+      Modéré: { 'Non réalisé': 0, Reporté: 0, 'En attente': 0, Réalisé: 0 },
+    };
+    rows.forEach((r) => {
+      matrix[r.riskLevel][r.liveStatut] += 1;
+    });
+
+    const mMap = new Map<
+      string,
+      {
+        mission: string;
+        total: number;
+        realise: number;
+        enAttente: number;
+        reporte: number;
+        nonRealise: number;
+        critOpen: number;
+      }
+    >();
+    rows.forEach((r) => {
+      const cur = mMap.get(r.missionLabel) || {
+        mission: r.missionLabel,
+        total: 0,
+        realise: 0,
+        enAttente: 0,
+        reporte: 0,
+        nonRealise: 0,
+        critOpen: 0,
+      };
+      cur.total += 1;
+      if (r.liveStatut === 'Réalisé') cur.realise += 1;
+      else if (r.liveStatut === 'En attente') cur.enAttente += 1;
+      else if (r.liveStatut === 'Reporté') cur.reporte += 1;
+      else cur.nonRealise += 1;
+      if (r.riskLevel === 'Critique' && r.liveStatut !== 'Réalisé') cur.critOpen += 1;
+      mMap.set(r.missionLabel, cur);
+    });
+    const missionsList = Array.from(mMap.values()).sort(
+      (a, b) => b.critOpen - a.critOpen || b.nonRealise - a.nonRealise
+    );
+
+    const initM = new Array(12).fill(0) as number[];
+    const repM = new Array(12).fill(0) as number[];
+    const realM = new Array(12).fill(0) as number[];
+    rows.forEach((r) => {
+      const mInit = parseMonthIndex(r.record.delai);
+      if (mInit !== null) {
+        initM[mInit] += 1;
+        if (r.liveStatut === 'Réalisé') realM[mInit] += 1;
+      }
+      if (r.hasReport) {
+        const mRep = parseMonthIndex(r.record.reportDelai);
+        if (mRep !== null) repM[mRep] += 1;
+      }
+    });
+
+    const docsDist = [0, 0, 0, 0, 0];
+    rows.forEach((r) => {
+      const idx = Math.min(4, Math.max(0, r.collectionDocCount));
+      docsDist[idx] += 1;
+    });
+
+    const dMap = new Map<
+      string,
+      { direction: string; total: number; realise: number; open: number; critOpen: number }
+    >();
+    rows.forEach((r) => {
+      const cur = dMap.get(r.record.direction) || {
+        direction: r.record.direction,
+        total: 0,
+        realise: 0,
+        open: 0,
+        critOpen: 0,
+      };
+      cur.total += 1;
+      if (r.liveStatut === 'Réalisé') cur.realise += 1;
+      else cur.open += 1;
+      if (r.riskLevel === 'Critique' && r.liveStatut !== 'Réalisé') cur.critOpen += 1;
+      dMap.set(r.record.direction, cur);
+    });
+    const dirsList = Array.from(dMap.values()).sort(
+      (a, b) => b.critOpen - a.critOpen || b.open - a.open
+    );
+
+    return {
+      total,
+      realised,
+      implRate,
+      critTotal: critAll.length,
+      critOpenCount: critOpen.length,
+      critOpenRate,
+      reported,
+      reportRate,
+      withDocs,
+      docsRate,
+      reviewed,
+      openNotes,
+      donut,
+      matrix,
+      missionsList,
+      timeline: { initM, repM, realM },
+      docsDist,
+      dirsList,
+    };
+  }, [baseExerciceRows]);
+
+  const descriptiveStatsSlides: DescriptiveStatSlide[] = useMemo(() => {
+    if (!showDescriptiveStats) return [];
+    const base = initialBaseStats;
+    const baseDelta = base.implRate - stats2024.rate;
+    const gRad = 56;
+    const gArc = Math.PI * gRad;
+    const gFill = (Math.min(100, Math.max(0, base.implRate)) / 100) * gArc;
+    const tAngle = Math.PI * (1 - 0.75);
+    const tX = 72 + gRad * Math.cos(tAngle);
+    const tY = 74 - gRad * Math.sin(tAngle);
+
+    return [
+      {
+        id: 'recos-kpis',
+        category: 'JAUGE & INDICATEURS EXÉCUTIFS',
+        title: 'Taux de Mise en Œuvre & Indicateurs Clés',
+        natureDescription:
+          'Jauge semi-circulaire comparant la performance à la cible de 75 % et cartes KPI sur le portefeuille initial.',
+        whatItExplains:
+          'Mesure l’avancement global des recommandations, l’exposition critique non clôturée, les reports et la complétude probante.',
+        liveSummary: [
+          `Taux de réalisation : ${base.implRate.toFixed(1).replace('.', ',')} % (${base.realised}/${base.total} clôturées) vs Réf. 2024 (${stats2024.rate.toFixed(1).replace('.', ',')} %).`,
+          `${base.critOpenCount} recommandation(s) Critique(s) ouverte(s) sur ${base.critTotal}.`,
+          `${base.withDocs} / ${base.total} collections disposent d’au moins 1 justificatif (${base.docsRate.toFixed(0)} %).`,
+        ],
+        interpretations: [
+          {
+            label: 'Écart positif vs 2024 (+pts) / Taux ≥ 75 %',
+            tone: 'positive',
+            explanation:
+              'Progression favorable par rapport à l’exercice précédent et atteinte de l’objectif Comité d’Audit.',
+          },
+          {
+            label: 'Écart négatif vs 2024 (-pts) ou Critiques ouvertes > 0',
+            tone: 'critical',
+            explanation:
+              'Ralentissement de la clôture ou exposition résiduelle sur des recommandations critiques nécessitant une relance.',
+          },
+          {
+            label: 'Reports de délai & Notes ouvertes',
+            tone: 'warning',
+            explanation:
+              'Un taux élevé de reports traduit un glissement des échéances initiales ; les notes ouvertes indiquent des points de revue manager en suspens.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="wf-theme-card rounded-xl border border-[#E1DFDD] bg-white p-4 sm:col-span-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#605E5C]">
+                <span>Taux de mise en œuvre (données initiales)</span>
+                <span className="font-mono">Cible 75 %</span>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-4">
+                <svg viewBox="0 0 144 82" className="h-20 w-36 shrink-0">
+                  <path
+                    d="M 16 74 A 56 56 0 0 1 128 74"
+                    fill="none"
+                    stroke="var(--app-border, #EDEBE9)"
+                    strokeWidth="12"
+                  />
+                  <path
+                    d="M 16 74 A 56 56 0 0 1 128 74"
+                    fill="none"
+                    stroke={base.implRate >= 70 ? '#107C10' : '#118DFF'}
+                    strokeWidth="12"
+                    strokeDasharray={`${gFill} ${gArc}`}
+                  />
+                  <circle cx={tX} cy={tY} r="3" fill="var(--app-text, #252423)" />
+                  <text
+                    x="72"
+                    y="68"
+                    textAnchor="middle"
+                    fontSize="15"
+                    fontWeight="700"
+                    fill="var(--app-text, #252423)"
+                  >
+                    {base.implRate.toFixed(1).replace('.', ',')}%
+                  </text>
+                </svg>
+                <div className="space-y-1 text-right text-xs text-[#605E5C]">
+                  <div className="font-mono text-lg font-bold text-[#252423]">
+                    {base.realised} / {base.total} clôturées
+                  </div>
+                  <div>
+                    Delta vs 2024 :{' '}
+                    <strong
+                      className={
+                        baseDelta >= 0 ? 'text-[#107C10]' : 'text-[#CA5010]'
+                      }
+                    >
+                      {baseDelta >= 0 ? `+${baseDelta.toFixed(1)}` : baseDelta.toFixed(1)} pts
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="wf-theme-card rounded-xl border border-[#E1DFDD] bg-white p-4">
+              <div className="text-xs font-semibold text-[#605E5C]">Critiques ouvertes</div>
+              <div className="mt-2 font-mono text-2xl font-bold text-[#A4262C]">
+                {base.critOpenCount}{' '}
+                <span className="text-xs font-normal text-[#605E5C]">
+                  / {base.critTotal} ({base.critOpenRate.toFixed(0)} %)
+                </span>
+              </div>
+            </div>
+            <div className="wf-theme-card rounded-xl border border-[#E1DFDD] bg-white p-4">
+              <div className="text-xs font-semibold text-[#605E5C]">Reports de délai</div>
+              <div className="mt-2 font-mono text-2xl font-bold text-[#252423]">
+                {base.reported}{' '}
+                <span className="text-xs font-normal text-[#CA5010]">
+                  ({base.reportRate.toFixed(1).replace('.', ',')} %)
+                </span>
+              </div>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'recos-donut',
+        category: 'GRAPHIQUE CIRCULAIRE',
+        title: 'Répartition par Statut des Recommandations',
+        natureDescription:
+          'Graphique en anneau ventilant les recommandations initiales selon les 4 états du workflow.',
+        whatItExplains:
+          'Permet d’apprécier la part des recommandations définitivement soldées face à celles en attente, reportées ou non réalisées.',
+        liveSummary: base.donut.map(
+          (s) => `${s.statut} : ${s.count} reco(s) (${s.pct.toFixed(1).replace('.', ',')} %)`
+        ),
+        interpretations: [
+          {
+            label: 'Réalisé (Vert)',
+            tone: 'positive',
+            explanation:
+              'Action menée à terme et validée. Représente le taux effectif de clôture.',
+          },
+          {
+            label: 'En attente (Bleu)',
+            tone: 'negative',
+            explanation:
+              'Travaux engagés ou en attente de revue/preuve complémentaire.',
+          },
+          {
+            label: 'Reporté (Orange)',
+            tone: 'warning',
+            explanation:
+              'Échéance initiale non tenue et décalée à une nouvelle date de report.',
+          },
+          {
+            label: 'Non réalisé (Rouge)',
+            tone: 'critical',
+            explanation:
+              'Aucune avancée probante à date : constitue la priorité de relance.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-[#E1DFDD] bg-white p-5">
+            <h3 className="text-sm font-semibold text-[#252423]">
+              Répartition par Statut ({base.total} recos initiales)
+            </h3>
+            <div className="mt-4 flex flex-col items-center gap-6 sm:flex-row">
+              <div className="relative h-48 w-48 shrink-0">
+                <RechartsResponsiveContainer width="100%" height="100%">
+                  <RechartsPieChart>
+                    <RechartsPie
+                      data={base.donut.filter((d) => d.count > 0)}
+                      dataKey="count"
+                      nameKey="statut"
+                      innerRadius={54}
+                      outerRadius={82}
+                      paddingAngle={2}
+                      isAnimationActive={false}
+                    >
+                      {base.donut
+                        .filter((d) => d.count > 0)
+                        .map((seg) => (
+                          <RechartsCell key={seg.statut} fill={seg.color} />
+                        ))}
+                    </RechartsPie>
+                    <RechartsTooltip />
+                  </RechartsPieChart>
+                </RechartsResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="font-mono text-2xl font-bold text-[#252423]">
+                    {base.total}
+                  </span>
+                  <span className="text-[10px] text-[#605E5C]">Recos total</span>
+                </div>
+              </div>
+              <div className="w-full flex-1 space-y-2">
+                {base.donut.map((seg) => (
+                  <div
+                    key={seg.statut}
+                    className="flex items-center justify-between rounded border border-[#EDEBE9] bg-[#FAF9F8] px-3 py-2 text-xs"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span
+                        className="h-3 w-3 shrink-0"
+                        style={{ backgroundColor: seg.color }}
+                      />
+                      <span className="font-medium text-[#252423]">{seg.statut}</span>
+                    </span>
+                    <span className="font-mono font-semibold text-[#252423]">
+                      {seg.count} ({seg.pct.toFixed(1).replace('.', ',')} %)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'recos-matrix',
+        category: 'MATRICE DE CRITICITÉ (HEATMAP)',
+        title: 'Matrice Risque × Statut',
+        natureDescription:
+          'Tableau thermique croisant les 3 niveaux de risque (Critique, Majeur, Modéré) et les 4 statuts d’avancement.',
+        whatItExplains:
+          'Identifie l’exposition résiduelle la plus grave : la concentration en haut à gauche (Critique × Non réalisé) appelle une escalade immédiate.',
+        liveSummary: [
+          `Critique × Non réalisé : ${base.matrix.Critique['Non réalisé']} reco(s).`,
+          `Critique × Reporté : ${base.matrix.Critique.Reporté} reco(s).`,
+          `Critique × Réalisé : ${base.matrix.Critique.Réalisé} reco(s).`,
+        ],
+        interpretations: [
+          {
+            label: 'Cases rouges (Critique × Non réalisé / Reporté)',
+            tone: 'critical',
+            explanation:
+              'Risque majeur non couvert pour l’entreprise. Exige un plan d’action immédiat.',
+          },
+          {
+            label: 'Cases vertes (Réalisé)',
+            tone: 'positive',
+            explanation:
+              'Risques maîtrisés grâce à la mise en œuvre effective des recommandations.',
+          },
+          {
+            label: 'Valeur 0',
+            tone: 'neutral',
+            explanation:
+              'Aucune recommandation dans cette combinaison risque/statut.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-[#E1DFDD] bg-white p-5">
+            <h3 className="mb-3 text-sm font-semibold text-[#252423]">
+              Matrice Risque × Statut (Données initiales)
+            </h3>
+            <table className="w-full border-collapse text-center text-xs">
+              <thead>
+                <tr className="border-b border-[#E1DFDD] text-[11px] font-semibold text-[#605E5C]">
+                  <th className="py-2 pr-2 text-left">Criticité</th>
+                  {STATUT_ORDER.map((st) => (
+                    <th key={st} className="px-1.5 py-2">
+                      {st}
+                    </th>
+                  ))}
+                  <th className="py-2 pl-2 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F3F2F1]">
+                {RISK_ORDER.map((rk) => {
+                  const rowTotal = STATUT_ORDER.reduce(
+                    (s, st) => s + base.matrix[rk][st],
+                    0
+                  );
+                  return (
+                    <tr key={rk}>
+                      <td className="py-2 pr-2 text-left font-semibold text-[#252423]">
+                        {rk}
+                      </td>
+                      {STATUT_ORDER.map((st) => {
+                        const cnt = base.matrix[rk][st];
+                        const cellCls =
+                          cnt === 0
+                            ? 'bg-[#FAF9F8] text-[#A19F9D]'
+                            : st === 'Non réalisé'
+                            ? rk === 'Critique'
+                              ? 'bg-[#D13438] text-white'
+                              : 'bg-[#FDE7E9] text-[#A4262C]'
+                            : st === 'Reporté'
+                            ? rk === 'Critique'
+                              ? 'bg-[#E66C37] text-white'
+                              : 'bg-[#FFF4CE] text-[#8A5000]'
+                            : st === 'En attente'
+                            ? 'bg-[#EFF6FC] text-[#005A9E]'
+                            : 'bg-[#107C10] text-white';
+                        return (
+                          <td key={st} className="p-1">
+                            <div
+                              data-semantic-cell={cnt > 0 ? 'true' : undefined}
+                              className={`flex h-11 items-center justify-center rounded-xs font-mono text-sm font-bold ${cellCls}`}
+                            >
+                              {cnt}
+                            </div>
+                          </td>
+                        );
+                      })}
+                      <td className="py-2 pl-2 text-right font-mono font-bold text-[#252423]">
+                        {rowTotal}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ),
+      },
+      {
+        id: 'recos-missions',
+        category: 'BARRES EMPILÉES PAR MISSION',
+        title: 'Avancement par Mission d’Audit',
+        natureDescription:
+          'Histogramme horizontal empilé classant les missions selon le nombre de recommandations critiques encore ouvertes.',
+        whatItExplains:
+          'Permet d’identifier rapidement quelles missions d’audit concentrent le plus de points non soldés.',
+        liveSummary: [
+          `${base.missionsList.length} mission(s) analysée(s) sur l’exercice.`,
+          base.missionsList[0]
+            ? `Mission la plus exposée : « ${base.missionsList[0].mission} » (${base.missionsList[0].critOpen} critique(s) ouverte(s)).`
+            : 'Aucune mission disponible.',
+        ],
+        interpretations: [
+          {
+            label: 'Segment vert dominant',
+            tone: 'positive',
+            explanation:
+              'La majorité des recommandations de la mission sont réalisées et clôturées.',
+          },
+          {
+            label: 'Segments rouge / orange étendus',
+            tone: 'critical',
+            explanation:
+              'Accumulation de retards ou de recommandations non réalisées sur cette mission.',
+          },
+        ],
+        renderVisual: () => {
+          const data = base.missionsList.map((m) => ({
+            ...m,
+            shortName:
+              m.mission.length > 28 ? `${m.mission.slice(0, 27)}…` : m.mission,
+          }));
+          return (
+            <div className="wf-theme-card rounded-xl border border-[#E1DFDD] bg-white p-4">
+              <h3 className="mb-2 text-sm font-semibold text-[#252423]">
+                Avancement par Mission ({base.missionsList.length})
+              </h3>
+              <div style={{ width: '100%', height: Math.max(240, data.length * 36) }}>
+                <RechartsResponsiveContainer width="100%" height="100%">
+                  <RechartsBarChart
+                    data={data}
+                    layout="vertical"
+                    margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
+                  >
+                    <RechartsCartesianGrid stroke="#EDEBE9" strokeDasharray="3 3" horizontal={false} />
+                    <RechartsXAxis type="number" allowDecimals={false} tick={{ fontSize: 10 }} />
+                    <RechartsYAxis
+                      type="category"
+                      dataKey="shortName"
+                      width={175}
+                      tick={{ fontSize: 10 }}
+                    />
+                    <RechartsTooltip />
+                    <RechartsBar dataKey="realise" stackId="s" fill={STATUT_COLORS['Réalisé']} isAnimationActive={false} />
+                    <RechartsBar dataKey="enAttente" stackId="s" fill={STATUT_COLORS['En attente']} isAnimationActive={false} />
+                    <RechartsBar dataKey="reporte" stackId="s" fill={STATUT_COLORS['Reporté']} isAnimationActive={false} />
+                    <RechartsBar dataKey="nonRealise" stackId="s" fill={STATUT_COLORS['Non réalisé']} isAnimationActive={false} />
+                  </RechartsBarChart>
+                </RechartsResponsiveContainer>
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'recos-timeline',
+        category: 'CHRONOLOGIE MENSUELLE MIXTE',
+        title: 'Chronologie Échéances vs Reports',
+        natureDescription:
+          'Graphique combiné (barres mensuelles + courbe) comparant les échéances initiales, les reports accordés et les clôtures effectives.',
+        whatItExplains:
+          'Met en évidence les mois de pic d’échéances et la dérive temporelle lorsque les reports s’accumulent après la date initiale.',
+        liveSummary: [
+          `Total échéances initiales recensées : ${base.timeline.initM.reduce((a, b) => a + b, 0)}.`,
+          `Total reports accordés : ${base.timeline.repM.reduce((a, b) => a + b, 0)}.`,
+        ],
+        interpretations: [
+          {
+            label: 'Barres orange > Barres bleues sur un mois',
+            tone: 'warning',
+            explanation:
+              'Concentration de reports accordés sur ce mois : glissement calendaire important.',
+          },
+          {
+            label: 'Courbe verte proche des barres bleues',
+            tone: 'positive',
+            explanation:
+              'Bon taux de respect des échéances initiales (clôture dans le mois prévu).',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-[#E1DFDD] bg-white p-4">
+            <h3 className="mb-2 text-sm font-semibold text-[#252423]">
+              Chronologie Échéances vs Reports (Données initiales)
+            </h3>
+            <div className="h-64 w-full">
+              <ChartJsMixed
+                type="bar"
+                data={{
+                  labels: MONTH_SHORT,
+                  datasets: [
+                    {
+                      type: 'bar' as const,
+                      label: 'Échéance initiale',
+                      data: base.timeline.initM,
+                      backgroundColor: '#118DFF',
+                      borderRadius: 3,
+                    },
+                    {
+                      type: 'bar' as const,
+                      label: 'Report accordé',
+                      data: base.timeline.repM,
+                      backgroundColor: '#E66C37',
+                      borderRadius: 3,
+                    },
+                    {
+                      type: 'line' as const,
+                      label: 'Réalisées',
+                      data: base.timeline.realM,
+                      borderColor: '#107C10',
+                      backgroundColor: 'rgba(16, 124, 16, 0.10)',
+                      tension: 0.3,
+                      fill: true,
+                    },
+                  ],
+                }}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  animation: false,
+                }}
+              />
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'recos-docs-directions',
+        category: 'JUSTIFICATIFS & EXPOSITION DIRECTIONS',
+        title: 'Couverture des Preuves (0 à 4 docs) & Directions',
+        natureDescription:
+          'Distribution D3 du nombre de pièces justificatives déposées par recommandation et exposition par direction.',
+        whatItExplains:
+          'Vérifie la solidité documentaire des clôtures et identifie les directions ayant le plus grand volume de recommandations ouvertes.',
+        liveSummary: [
+          `${base.docsDist[0]} recommandation(s) sans justificatif (0 doc).`,
+          `${base.docsDist[4]} recommandation(s) avec dossier complet (4 documents).`,
+        ],
+        interpretations: [
+          {
+            label: '0 document (Rouge)',
+            tone: 'critical',
+            explanation:
+              'Absence totale de preuve. Une recommandation marquée « Réalisé » avec 0 document doit faire l’objet d’une alerte.',
+          },
+          {
+            label: '3 à 4 documents (Violet / Vert)',
+            tone: 'positive',
+            explanation:
+              'Dossier probant et complet permettant une validation sereine par la Direction de l’Audit.',
+          },
+        ],
+        renderVisual: () => {
+          const palette = ['#D13438', '#E66C37', '#118DFF', '#744DA9', '#107C10'];
+          const maxC = Math.max(1, ...base.docsDist);
+          return (
+            <div className="wf-theme-card rounded-xl border border-[#E1DFDD] bg-white p-4 space-y-2.5">
+              <h3 className="text-sm font-semibold text-[#252423]">
+                Couverture des Preuves (Données initiales · {base.total} recos)
+              </h3>
+              {base.docsDist.map((cnt, docNb) => {
+                const pct = base.total > 0 ? Math.round((cnt / base.total) * 100) : 0;
+                const wPct = Math.max(cnt > 0 ? 4 : 0, (cnt / maxC) * 100);
+                return (
+                  <div key={docNb} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#252423]">
+                        {docNb} document{docNb > 1 ? 's' : ''}
+                        {docNb === 0 ? ' (sans justificatif)' : ''}
+                      </span>
+                      <span className="font-mono font-semibold text-[#323130]">
+                        {cnt} ({pct} %)
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full overflow-hidden rounded bg-[#F3F2F1]">
+                      <div
+                        className="h-full rounded"
+                        style={{ width: `${wPct}%`, backgroundColor: palette[docNb] }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        },
+      },
+    ];
+  }, [showDescriptiveStats, initialBaseStats, stats2024.rate]);
 
   // Radial Gauge SVG calculation (0% -> 100% over 180° semi-circle)
   const gaugeRadius = 56;
@@ -2194,9 +2970,21 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
   );
 
   return (
-    <div className="wf-dashboard-shell flex flex-col overflow-hidden rounded-xl border border-[#E1DFDD] bg-[#F3F2F1] text-[#252423] shadow-xs">
+    <div
+      ref={dashContainerRef}
+      data-demo-id="recos-analytics-root"
+      className={`wf-dashboard-shell flex flex-col bg-[#F3F2F1] text-[#252423] shadow-xs ${
+        isFullscreen
+          ? 'fixed inset-0 z-[75] overflow-y-auto rounded-none border-0'
+          : 'overflow-visible rounded-xl border border-[#E1DFDD]'
+      }`}
+    >
       {/* EN-TÊTE SOBRE 1 LIGNE : TITRE + MENU & RECHERCHE DÉPLIANT */}
-      <header className="wf-dashboard-header border-b border-[#E1DFDD] bg-white px-5 py-3.5">
+      <header
+        className={`wf-dashboard-header border-b border-[#E1DFDD] bg-white px-5 py-3.5 ${
+          isFullscreen ? '' : 'rounded-t-xl'
+        }`}
+      >
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span
@@ -2223,7 +3011,7 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap shrink-0 items-center gap-2">
             {exportToast && (
               <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-[#107C10]/30 bg-[#DFF6DD] px-2.5 py-1 text-[11px] font-medium text-[#107C10]">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2233,340 +3021,526 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
 
             <button
               type="button"
-              aria-expanded={showMenuRecherche}
-              onClick={() => setShowMenuRecherche((v) => !v)}
+              onClick={() => setShowDescriptiveStats(true)}
+              style={{
+                backgroundColor: 'var(--wf-primary, #8B0000)',
+                color: 'var(--wf-primary-text, #FFFFFF)',
+                borderColor: 'var(--wf-primary-border, #8B0000)',
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Statistique descriptive</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowDashboardSettings(true)}
+              aria-label="Paramètres des composants du dashboard"
+              title="Cocher ou décocher les composants du tableau de bord"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs font-medium text-[#252423] hover:bg-[#FAF9F8] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">Paramètres</span>
+              <span className="font-mono text-[10px] opacity-75 tabular-nums">
+                {dashVisibleCount}/{dashTotalCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              aria-pressed={isFullscreen}
+              aria-label={isFullscreen ? 'Quitter le mode plein écran' : 'Passer en mode plein écran'}
+              title={isFullscreen ? 'Quitter plein écran (Échap)' : 'Afficher le dashboard en plein écran'}
               style={
-                showMenuRecherche ||
-                activeFilterChips.length > 0 ||
-                showFiltersPane ||
-                showFieldsPane
+                isFullscreen
                   ? {
-                      borderColor: 'var(--wf-primary, #8B0000)',
-                      backgroundColor: 'var(--wf-badge-bg, #FFE4E6)',
-                      color: 'var(--wf-badge-text, #881337)',
+                      backgroundColor: 'var(--wf-primary, #8B0000)',
+                      color: 'var(--wf-primary-text, #FFFFFF)',
+                      borderColor: 'var(--wf-primary-border, #8B0000)',
                     }
                   : undefined
               }
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                showMenuRecherche ||
-                activeFilterChips.length > 0 ||
-                showFiltersPane ||
-                showFieldsPane
-                  ? ''
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isFullscreen
+                  ? 'hover:opacity-90'
                   : 'border-[#C8C6C4] bg-white text-[#252423] hover:bg-[#FAF9F8]'
               }`}
             >
-              <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Menu &amp; Recherche</span>
-              {activeFilterChips.length > 0 && (
-                <span
-                  className="rounded px-1.5 font-mono text-[10px] font-semibold tabular-nums"
-                  style={{
-                    backgroundColor: 'var(--wf-primary, #8B0000)',
-                    color: 'var(--wf-primary-text, #FFFFFF)',
-                  }}
-                >
-                  {activeFilterChips.length}
-                </span>
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${
-                  showMenuRecherche ? 'rotate-180' : ''
-                }`}
-                aria-hidden="true"
-              />
+              <span className="hidden sm:inline">
+                {isFullscreen ? 'Quitter plein écran' : 'Plein écran'}
+              </span>
             </button>
-          </div>
-        </div>
 
-        {/* SECTION RÉTRACTABLE "MENU & RECHERCHE" : RECHERCHE, SOURCES, SEGMENTS & ACTIONS */}
-        {showMenuRecherche && (
-          <div className="mt-3.5 space-y-3 border-t border-[#EDEBE9] pt-3.5">
-            {/* Ligne 1 : Recherche plein texte + Source Workflow + Exercice */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative min-w-[240px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#605E5C]"
+            <div ref={menuRechercheRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={showMenuRecherche}
+                onClick={() => setShowMenuRecherche((v) => !v)}
+                style={
+                  showMenuRecherche ||
+                  activeFilterChips.length > 0 ||
+                  showFiltersPane ||
+                  showFieldsPane
+                    ? {
+                        borderColor: 'var(--wf-primary, #8B0000)',
+                        backgroundColor: 'var(--wf-badge-bg, #FFE4E6)',
+                        color: 'var(--wf-badge-text, #881337)',
+                      }
+                    : undefined
+                }
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  showMenuRecherche ||
+                  activeFilterChips.length > 0 ||
+                  showFiltersPane ||
+                  showFieldsPane
+                    ? ''
+                    : 'border-[#C8C6C4] bg-white text-[#252423] hover:bg-[#FAF9F8]'
+                }`}
+              >
+                <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Menu &amp; Recherche</span>
+                {activeFilterChips.length > 0 && (
+                  <span
+                    className="rounded px-1.5 font-mono text-[10px] font-semibold tabular-nums"
+                    style={{
+                      backgroundColor: 'var(--wf-primary, #8B0000)',
+                      color: 'var(--wf-primary-text, #FFFFFF)',
+                    }}
+                  >
+                    {activeFilterChips.length}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    showMenuRecherche ? 'rotate-180' : ''
+                  }`}
                   aria-hidden="true"
                 />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Rechercher par référence, intitulé, constat, mission, direction, responsable..."
-                  aria-label="Rechercher dans le suivi des recommandations"
-                  className="w-full rounded-md border border-[#C8C6C4] bg-[#FAF9F8] py-1.5 pr-7 pl-8 text-xs text-[#252423] placeholder:text-[#A19F9D] focus:border-[#005A9E] focus:bg-white focus:outline-none"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Effacer la recherche"
-                    className="absolute top-1/2 right-2 -translate-y-1/2 text-[#605E5C] hover:text-[#252423] cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
+              </button>
 
-              <div className="inline-flex items-center rounded-md border border-[#E1DFDD] bg-[#F3F2F1] p-0.5 text-xs shrink-0">
-                {(
-                  [
-                    { id: 'root-workflow', label: 'Workflow (Personnel)' },
-                    { id: 'root-team-workflow', label: 'Team Workflow' },
-                    { id: 'root-service-audit-risques', label: 'Service audit & risques' },
-                  ] as const
-                ).map((sc) => (
-                  <button
-                    key={sc.id}
-                    type="button"
-                    onClick={() => setScopeRootId(sc.id)}
-                    className={`rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      scopeRootId === sc.id
-                        ? 'bg-white text-[#252423] shadow-2xs border-b-2 border-[#F2C811]'
-                        : 'text-[#605E5C] hover:text-[#252423]'
-                    }`}
-                  >
-                    {sc.label}
-                  </button>
-                ))}
-              </div>
+              {showMenuRecherche && (
+                <div
+                  role="menu"
+                  aria-label="Menu et recherche du suivi des recommandations"
+                  className="absolute right-0 top-full z-50 mt-1.5 w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-[#E1DFDD] bg-white text-xs text-[#252423] shadow-2xl"
+                >
+                  {/* Recherche en tête de liste */}
+                  <div className="border-b border-[#EDEBE9] p-2.5">
+                    <div className="relative">
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#605E5C]"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Rechercher réf., intitulé, constat, mission..."
+                        aria-label="Rechercher dans le suivi des recommandations"
+                        className="w-full rounded-md border border-[#C8C6C4] bg-[#FAF9F8] py-1.5 pr-7 pl-8 text-xs text-[#252423] placeholder:text-[#A19F9D] focus:border-[#005A9E] focus:bg-white focus:outline-none"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          aria-label="Effacer la recherche"
+                          className="absolute top-1/2 right-2 -translate-y-1/2 text-[#605E5C] hover:text-[#252423] cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
 
-              <div className="inline-flex items-center rounded-md border border-[#E1DFDD] bg-[#F3F2F1] p-0.5 text-xs shrink-0">
-                {(
-                  [
-                    { id: '2025', label: `2025 (${stats2025.total})` },
-                    { id: '2024', label: `2024 (${stats2024.total})` },
-                    { id: 'all', label: `Tous (${allScopeRows.length})` },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setExerciceFilter(opt.id);
-                      setMissionFilter('all');
-                    }}
-                    className={`rounded px-2.5 py-1 font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                      exerciceFilter === opt.id
-                        ? 'bg-[#252423] text-[#F2C811]'
-                        : 'text-[#605E5C] hover:text-[#252423]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+                  {/* Liste verticale ordonnée */}
+                  <div className="max-h-[min(560px,72vh)] overflow-y-auto divide-y divide-[#EDEBE9]">
+                    {/* Périmètre & Exercice */}
+                    <div className="py-1.5 space-y-1.5">
+                      <div className="px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#605E5C]">
+                        Périmètre &amp; Exercice
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-3 py-1">
+                        <span className="w-24 shrink-0 text-[11px] font-medium text-[#605E5C]">
+                          Source
+                        </span>
+                        <select
+                          aria-label="Source Workflow"
+                          value={scopeRootId}
+                          onChange={(e) =>
+                            setScopeRootId(
+                              e.target.value as
+                                | 'root-workflow'
+                                | 'root-team-workflow'
+                                | 'root-service-audit-risques'
+                            )
+                          }
+                          className="min-w-0 flex-1 rounded-md border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                        >
+                          <option value="root-workflow">Workflow (Personnel)</option>
+                          <option value="root-team-workflow">Team Workflow</option>
+                          <option value="root-service-audit-risques">
+                            Service audit &amp; risques
+                          </option>
+                        </select>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-3 py-1">
+                        <span className="w-24 shrink-0 text-[11px] font-medium text-[#605E5C]">
+                          Exercice
+                        </span>
+                        <select
+                          aria-label="Filtrer par Exercice"
+                          value={exerciceFilter}
+                          onChange={(e) => {
+                            setExerciceFilter(e.target.value as 'all' | '2025' | '2024');
+                            setMissionFilter('all');
+                          }}
+                          className="min-w-0 flex-1 rounded-md border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                        >
+                          <option value="2025">2025 ({stats2025.total})</option>
+                          <option value="2024">2024 ({stats2024.total})</option>
+                          <option value="all">Tous ({allScopeRows.length})</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Filtres par segments */}
+                    <div className="py-1.5 space-y-1.5">
+                      <div className="px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#605E5C]">
+                        Filtres analytiques
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-3 py-1">
+                        <span className="w-24 shrink-0 text-[11px] font-medium text-[#605E5C]">
+                          Direction
+                        </span>
+                        <select
+                          aria-label="Filtrer par Direction"
+                          value={directionFilter}
+                          onChange={(e) => setDirectionFilter(e.target.value)}
+                          className="min-w-0 flex-1 rounded-md border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                        >
+                          <option value="all">Toutes ({availableDirections.length})</option>
+                          {availableDirections.map((d) => (
+                            <option key={d} value={d}>
+                              {d} ({directionCounts.get(d) ?? 0})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-3 py-1">
+                        <span className="w-24 shrink-0 text-[11px] font-medium text-[#605E5C]">
+                          Criticité
+                        </span>
+                        <select
+                          aria-label="Filtrer par Criticité"
+                          value={riskFilter}
+                          onChange={(e) => setRiskFilter(e.target.value as RecoRiskLevel | 'all')}
+                          className="min-w-0 flex-1 rounded-md border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                        >
+                          <option value="all">Tous Risques</option>
+                          {RISK_ORDER.map((rk) => (
+                            <option key={rk} value={rk}>
+                              {rk} ({riskCounts[rk]})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-3 py-1">
+                        <span className="w-24 shrink-0 text-[11px] font-medium text-[#605E5C]">
+                          Statut
+                        </span>
+                        <select
+                          aria-label="Filtrer par Statut"
+                          value={statutFilter}
+                          onChange={(e) => setStatutFilter(e.target.value as RecoLiveStatut | 'all')}
+                          className="min-w-0 flex-1 rounded-md border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                        >
+                          <option value="all">Tous Statuts</option>
+                          {STATUT_ORDER.map((st) => (
+                            <option key={st} value={st}>
+                              {st} ({statutBaseCounts[st]})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-3 py-1">
+                        <span className="w-24 shrink-0 text-[11px] font-medium text-[#605E5C]">
+                          Auditeur
+                        </span>
+                        <select
+                          aria-label="Filtrer par Auditeur"
+                          value={auditorFilter}
+                          onChange={(e) => setAuditorFilter(e.target.value)}
+                          className="min-w-0 flex-1 rounded-md border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                        >
+                          <option value="all">Tous ({availableAuditors.length})</option>
+                          {availableAuditors.map((aud) => (
+                            <option key={aud} value={aud}>
+                              {aud}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-3 py-1">
+                        <span className="w-24 shrink-0 text-[11px] font-medium text-[#605E5C]">
+                          Preuves
+                        </span>
+                        <select
+                          aria-label="Filtrer par Preuves Collection"
+                          value={docCountFilter}
+                          onChange={(e) =>
+                            setDocCountFilter(e.target.value as 'all' | '0' | '1-4')
+                          }
+                          className="min-w-0 flex-1 rounded-md border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                        >
+                          <option value="all">Toutes les collections</option>
+                          <option value="0">0 document (sans preuve)</option>
+                          <option value="1-4">1 à 4 documents déposés</option>
+                        </select>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-3 py-1">
+                        <span className="w-24 shrink-0 text-[11px] font-medium text-[#605E5C]">
+                          Revue Manager
+                        </span>
+                        <select
+                          aria-label="Filtrer par Revue Manager"
+                          value={reviewFilter}
+                          onChange={(e) =>
+                            setReviewFilter(e.target.value as 'all' | 'reviewed' | 'pending')
+                          }
+                          className="min-w-0 flex-1 rounded-md border border-[#C8C6C4] bg-white px-2 py-1 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
+                        >
+                          <option value="all">Toutes</option>
+                          <option value="reviewed">Validée par Manager</option>
+                          <option value="pending">À revoir</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Actions du tableau de bord */}
+                    <div className="py-1">
+                      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#605E5C]">
+                        Actions &amp; Outils
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          handleRefreshModel();
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[#FAF9F8] cursor-pointer"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5 shrink-0 text-[#005A9E]" aria-hidden="true" />
+                        <span>Actualiser</span>
+                      </button>
+
+                      {activeFilterChips.length > 0 && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            resetAllFilters();
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-medium hover:bg-[#FAF9F8] cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <RotateCcw className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                            <span>Réinitialiser les filtres</span>
+                          </span>
+                          <span className="font-mono text-[11px] text-[#605E5C] tabular-nums">
+                            {activeFilterChips.length}
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowFiltersPane((v) => !v);
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-[#FAF9F8] cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Filter className="h-3.5 w-3.5 shrink-0 text-[#605E5C]" aria-hidden="true" />
+                          <span className={showFiltersPane ? 'font-semibold' : ''}>
+                            Filtres latéraux
+                          </span>
+                        </span>
+                        {showFiltersPane && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-[#107C10]" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowFieldsPane((v) => !v);
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-[#FAF9F8] cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Database className="h-3.5 w-3.5 shrink-0 text-[#605E5C]" aria-hidden="true" />
+                          <span className={showFieldsPane ? 'font-semibold' : ''}>Champs</span>
+                        </span>
+                        {showFieldsPane && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-[#107C10]" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      {(filteredRows[0] ?? allScopeRows[0]) && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            const target = filteredRows[0] ?? allScopeRows[0];
+                            if (!target) return;
+                            setInspectedInitialView('source-file');
+                            setInspectedNodeId(target.node.id);
+                            setShowMenuRecherche(false);
+                          }}
+                          title="Afficher le détail complet des 22 colonnes sources du fichier Suivi Recos"
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[#FAF9F8] cursor-pointer"
+                        >
+                          <Table2 className="h-3.5 w-3.5 shrink-0 text-[#005A9E]" aria-hidden="true" />
+                          <span>Détail source</span>
+                        </button>
+                      )}
+
+                      {onShareSuiviRecos && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setShowMenuRecherche(false);
+                            onShareSuiviRecos(scopeRootId);
+                          }}
+                          title="Partager ce suivi des recommandations par URL (opérationnels / équipe sans compte)"
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left font-medium text-[#107C10] hover:bg-[#FAF9F8] cursor-pointer"
+                        >
+                          <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Partager</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          handleExportCsv();
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[#FAF9F8] cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5 shrink-0 text-[#605E5C]" aria-hidden="true" />
+                        <span>Exporter CSV</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          handleExportJson();
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[#FAF9F8] cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5 shrink-0 text-[#605E5C]" aria-hidden="true" />
+                        <span>Exporter JSON Comité</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowDescriptiveStats(true);
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[#FAF9F8] cursor-pointer"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#605E5C]" aria-hidden="true" />
+                        <span>Statistique descriptive</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowDashboardSettings(true);
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-[#FAF9F8] cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[#605E5C]" aria-hidden="true" />
+                          <span>Paramètres du Dashboard</span>
+                        </span>
+                        <span className="font-mono text-[10px] text-[#605E5C] tabular-nums">
+                          {dashVisibleCount}/{dashTotalCount}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          void toggleFullscreen();
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[#FAF9F8] cursor-pointer"
+                      >
+                        {isFullscreen ? (
+                          <Minimize2 className="h-3.5 w-3.5 shrink-0 text-[#605E5C]" aria-hidden="true" />
+                        ) : (
+                          <Maximize2 className="h-3.5 w-3.5 shrink-0 text-[#605E5C]" aria-hidden="true" />
+                        )}
+                        <span>{isFullscreen ? 'Quitter plein écran' : 'Mode plein écran'}</span>
+                      </button>
+
+                      {onOpenPlanDashboard && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setShowMenuRecherche(false);
+                            onOpenPlanDashboard();
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[#FAF9F8] cursor-pointer"
+                        >
+                          <BarChart3 className="h-3.5 w-3.5 shrink-0 text-[#005A9E]" aria-hidden="true" />
+                          <span>Dashboard Plan d&apos;audit</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Ligne 2 : Segments de filtrage */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
-              <div>
-                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
-                  Direction
-                </label>
-                <select
-                  aria-label="Filtrer par Direction"
-                  value={directionFilter}
-                  onChange={(e) => setDirectionFilter(e.target.value)}
-                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
-                >
-                  <option value="all">Toutes ({availableDirections.length})</option>
-                  {availableDirections.map((d) => (
-                    <option key={d} value={d}>
-                      {d} ({directionCounts.get(d) ?? 0})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
-                  Criticité
-                </label>
-                <select
-                  aria-label="Filtrer par Criticité"
-                  value={riskFilter}
-                  onChange={(e) => setRiskFilter(e.target.value as RecoRiskLevel | 'all')}
-                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
-                >
-                  <option value="all">Tous Risques</option>
-                  {RISK_ORDER.map((rk) => (
-                    <option key={rk} value={rk}>
-                      {rk} ({riskCounts[rk]})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
-                  Statut
-                </label>
-                <select
-                  aria-label="Filtrer par Statut"
-                  value={statutFilter}
-                  onChange={(e) => setStatutFilter(e.target.value as RecoLiveStatut | 'all')}
-                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
-                >
-                  <option value="all">Tous Statuts</option>
-                  {STATUT_ORDER.map((st) => (
-                    <option key={st} value={st}>
-                      {st} ({statutBaseCounts[st]})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
-                  Auditeur
-                </label>
-                <select
-                  aria-label="Filtrer par Auditeur"
-                  value={auditorFilter}
-                  onChange={(e) => setAuditorFilter(e.target.value)}
-                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
-                >
-                  <option value="all">Tous ({availableAuditors.length})</option>
-                  {availableAuditors.map((aud) => (
-                    <option key={aud} value={aud}>
-                      {aud}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
-                  Preuves Collection
-                </label>
-                <select
-                  aria-label="Filtrer par Preuves Collection"
-                  value={docCountFilter}
-                  onChange={(e) => setDocCountFilter(e.target.value as 'all' | '0' | '1-4')}
-                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
-                >
-                  <option value="all">Toutes les collections</option>
-                  <option value="0">0 document (sans preuve)</option>
-                  <option value="1-4">1 à 4 documents déposés</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[10px] font-semibold text-[#605E5C]">
-                  Revue Manager
-                </label>
-                <select
-                  aria-label="Filtrer par Revue Manager"
-                  value={reviewFilter}
-                  onChange={(e) => setReviewFilter(e.target.value as 'all' | 'reviewed' | 'pending')}
-                  className="w-full rounded-md border border-[#C8C6C4] bg-white px-2.5 py-1.5 text-xs text-[#252423] focus:border-[#005A9E] focus:outline-none"
-                >
-                  <option value="all">Toutes</option>
-                  <option value="reviewed">Validée par Manager</option>
-                  <option value="pending">À revoir</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Ligne 3 : Actions du tableau de bord */}
-            <div className="flex flex-wrap items-center gap-2 border-t border-[#F3F2F1] pt-2.5">
-              <button
-                type="button"
-                onClick={handleRefreshModel}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#E1DFDD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#323130] hover:bg-[#FAF9F8] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <RefreshCw className="h-3.5 w-3.5 text-[#005A9E]" aria-hidden="true" />
-                Actualiser
-              </button>
-
-              {activeFilterChips.length > 0 && (
-                <button
-                  type="button"
-                  onClick={resetAllFilters}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#F2C811] bg-[#FFF9DB] px-2.5 py-1.5 text-xs font-semibold text-[#252423] hover:bg-[#FFF2B2] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Réinitialiser ({activeFilterChips.length})
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setShowFiltersPane((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                  showFiltersPane
-                    ? 'border-[#252423] bg-[#252423] text-white'
-                    : 'border-[#E1DFDD] bg-white text-[#323130] hover:bg-[#FAF9F8]'
-                }`}
-              >
-                <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-                Filtres latéraux
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowFieldsPane((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                  showFieldsPane
-                    ? 'border-[#252423] bg-[#252423] text-white'
-                    : 'border-[#E1DFDD] bg-white text-[#323130] hover:bg-[#FAF9F8]'
-                }`}
-              >
-                <Database className="h-3.5 w-3.5" aria-hidden="true" />
-                Champs
-              </button>
-
-              {(filteredRows[0] ?? allScopeRows[0]) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = filteredRows[0] ?? allScopeRows[0];
-                    if (!target) return;
-                    setInspectedInitialView('source-file');
-                    setInspectedNodeId(target.node.id);
-                  }}
-                  title="Afficher le détail complet des 22 colonnes sources du fichier Suivi Recos"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#005A9E] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#005A9E] hover:bg-[#F3F9FD] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Détail source
-                </button>
-              )}
-
-              {onShareSuiviRecos && (
-                <button
-                  type="button"
-                  onClick={() => onShareSuiviRecos(scopeRootId)}
-                  title="Partager ce suivi des recommandations par URL (opérationnels / équipe sans compte)"
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#107C10] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5A0B] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Partager
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#E1DFDD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#323130] hover:bg-[#FAF9F8] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                CSV
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportJson}
-                className="wf-brand-btn inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                JSON Comité
-              </button>
-            </div>
+            <ThematicNavMenu
+              compact
+              align="right"
+              surfaceTone="light"
+              overrideDestination={showDescriptiveStats ? 'recos-stats' : 'recos-analytics'}
+              onBeforeNavigate={() => {
+                if (isFullscreen) {
+                  void toggleFullscreen();
+                }
+              }}
+            />
           </div>
-        )}
+        </div>
       </header>
 
       {/* BARRE DES FILTRES CROISÉS ACTIFS */}
@@ -2628,7 +3602,34 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
               {/* PAGE 1 : VUE EXÉCUTIVE AÉRÉE */}
               {activePage === 'executive' && (
                 <div className="space-y-6">
+                  {dashVisibleCount === 0 && (
+                    <div className="wf-theme-card flex flex-col items-center justify-center gap-3 rounded-lg border border-[#E1DFDD] bg-white px-6 py-12 text-center">
+                      <SlidersHorizontal className="h-7 w-7 text-[#605E5C]" aria-hidden="true" />
+                      <div>
+                        <h2 className="text-sm font-semibold text-[#252423]">
+                          Tous les composants du dashboard sont masqués
+                        </h2>
+                        <p className="mt-1 text-xs text-[#605E5C]">
+                          Ouvrez les Paramètres pour réactiver les indicateurs et graphiques souhaités.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowDashboardSettings(true)}
+                        style={{
+                          backgroundColor: 'var(--wf-primary, #8B0000)',
+                          color: 'var(--wf-primary-text, #FFFFFF)',
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold hover:opacity-90 cursor-pointer"
+                      >
+                        <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Paramètres des composants</span>
+                      </button>
+                    </div>
+                  )}
+
                   {/* LIGNE KPI : JAUGE + 4 CARTES KPI */}
+                  {isDashWidgetVisible('kpiStrip') && (
                   <section
                     aria-label="Indicateurs KPI de suivi des recommandations"
                     className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
@@ -2814,25 +3815,52 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                       </div>
                     </button>
                   </section>
+                  )}
 
                   {/* GRILLE VISUELS LIGNE 1 : STATUT & MATRICE RISQUE (2 COLONNES AÉRÉES) */}
+                  {(isDashWidgetVisible('statusDonut') || isDashWidgetVisible('riskMatrix')) && (
                   <section
                     aria-label="Répartition Statut et Matrice Risque"
-                    className="grid grid-cols-1 gap-5 lg:grid-cols-2"
+                    className={`grid grid-cols-1 gap-5 ${
+                      isDashWidgetVisible('statusDonut') && isDashWidgetVisible('riskMatrix')
+                        ? 'lg:grid-cols-2'
+                        : ''
+                    }`}
                   >
-                    <div>{renderDonutVisual(false)}</div>
-                    <div>{renderMatrixVisual(false)}</div>
+                    {isDashWidgetVisible('statusDonut') && <div>{renderDonutVisual(false)}</div>}
+                    {isDashWidgetVisible('riskMatrix') && <div>{renderMatrixVisual(false)}</div>}
                   </section>
+                  )}
 
                   {/* GRILLE VISUELS LIGNE 2 : AVANCEMENT PAR MISSION (PLEINE LARGEUR VERS LE BAS) */}
+                  {isDashWidgetVisible('missionsProgress') && (
                   <section aria-label="Avancement par Mission">
                     {renderMissionsVisual(false)}
                   </section>
+                  )}
 
                   {/* GRILLE VISUELS LIGNE 3 : CHRONOLOGIE & WATCHLIST MANAGER */}
+                  {(isDashWidgetVisible('timelineChart') || isDashWidgetVisible('watchlistManager')) && (
                   <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                    <div className="lg:col-span-7">{renderTimelineVisual(false)}</div>
-                    <div className="flex flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs lg:col-span-5">
+                    {isDashWidgetVisible('timelineChart') && (
+                      <div
+                        className={
+                          isDashWidgetVisible('watchlistManager')
+                            ? 'lg:col-span-7'
+                            : 'lg:col-span-12'
+                        }
+                      >
+                        {renderTimelineVisual(false)}
+                      </div>
+                    )}
+                    {isDashWidgetVisible('watchlistManager') && (
+                    <div
+                      className={`flex flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs ${
+                        isDashWidgetVisible('timelineChart')
+                          ? 'lg:col-span-5'
+                          : 'lg:col-span-12'
+                      }`}
+                    >
                       <div className="flex items-center justify-between border-b border-[#EDEBE9] px-5 py-3.5">
                         <div>
                           <h2 className="text-sm font-semibold text-[#252423]">
@@ -2885,22 +3913,56 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                         )}
                       </div>
                     </div>
+                    )}
                   </section>
+                  )}
 
-                  {renderDetailsTableSection()}
+                  {isDashWidgetVisible('detailsTable') && renderDetailsTableSection()}
                 </div>
               )}
 
               {/* PAGE 2 : DÉLAIS, DIRECTIONS & PREUVES */}
               {activePage === 'trends' && (
                 <div className="space-y-6">
+                  {(isDashWidgetVisible('timelineChart') || isDashWidgetVisible('docsChart')) && (
                   <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                    <div className="lg:col-span-7">{renderTimelineVisual(false)}</div>
-                    <div className="lg:col-span-5">{renderDocsVisual(false)}</div>
+                    {isDashWidgetVisible('timelineChart') && (
+                      <div
+                        className={
+                          isDashWidgetVisible('docsChart') ? 'lg:col-span-7' : 'lg:col-span-12'
+                        }
+                      >
+                        {renderTimelineVisual(false)}
+                      </div>
+                    )}
+                    {isDashWidgetVisible('docsChart') && (
+                      <div
+                        className={
+                          isDashWidgetVisible('timelineChart') ? 'lg:col-span-5' : 'lg:col-span-12'
+                        }
+                      >
+                        {renderDocsVisual(false)}
+                      </div>
+                    )}
                   </div>
+                  )}
+                  {(isDashWidgetVisible('directionsChart') || isDashWidgetVisible('auditorPerf')) && (
                   <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                    <div className="lg:col-span-7">{renderDirectionsVisual(false)}</div>
-                    <div className="flex flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs lg:col-span-5">
+                    {isDashWidgetVisible('directionsChart') && (
+                      <div
+                        className={
+                          isDashWidgetVisible('auditorPerf') ? 'lg:col-span-7' : 'lg:col-span-12'
+                        }
+                      >
+                        {renderDirectionsVisual(false)}
+                      </div>
+                    )}
+                    {isDashWidgetVisible('auditorPerf') && (
+                    <div
+                      className={`flex flex-col rounded-lg border border-[#E1DFDD] bg-white shadow-2xs ${
+                        isDashWidgetVisible('directionsChart') ? 'lg:col-span-5' : 'lg:col-span-12'
+                      }`}
+                    >
                       <div className="border-b border-[#EDEBE9] px-5 py-3.5">
                         <h2 className="text-sm font-semibold text-[#252423]">
                           Performance par Auditeur
@@ -2941,7 +4003,9 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
                         })}
                       </div>
                     </div>
+                    )}
                   </div>
+                  )}
                 </div>
               )}
 
@@ -3129,7 +4193,30 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
               )}
 
               {/* PAGE 4 : TABLE DÉTAILLÉE */}
-              {activePage === 'details' && renderDetailsTableSection()}
+              {activePage === 'details' && (
+                isDashWidgetVisible('detailsTable') ? (
+                  renderDetailsTableSection()
+                ) : (
+                  <div className="wf-theme-card flex flex-col items-center justify-center gap-3 rounded-lg border border-[#E1DFDD] bg-white px-6 py-12 text-center">
+                    <SlidersHorizontal className="h-7 w-7 text-[#605E5C]" aria-hidden="true" />
+                    <p className="text-xs text-[#605E5C]">
+                      La table détaillée des recommandations est actuellement masquée dans vos paramètres.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowDashboardSettings(true)}
+                      style={{
+                        backgroundColor: 'var(--wf-primary, #8B0000)',
+                        color: 'var(--wf-primary-text, #FFFFFF)',
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold hover:opacity-90 cursor-pointer"
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Paramètres des composants</span>
+                    </button>
+                  </div>
+                )
+              )}
             </>
           )}
         </div>
@@ -3462,6 +4549,27 @@ export const SuiviRecosAnalyticsDashboard: React.FC<
           </div>
         </div>
       )}
+
+      <DescriptiveStatsCarouselModal
+        isOpen={showDescriptiveStats}
+        onClose={() => setShowDescriptiveStats(false)}
+        title="Suivi des Recommandations d'Audit"
+        subtitle="Compréhension guidée des indicateurs, graphes, écarts et statuts initiaux"
+        slides={descriptiveStatsSlides}
+        workflowThemeId={workflowThemeId}
+      />
+
+      <DashboardSettingsModal
+        isOpen={showDashboardSettings}
+        onClose={() => setShowDashboardSettings(false)}
+        title="Dashboard Suivi des Recommandations"
+        widgets={SUIVI_RECOS_DASHBOARD_WIDGETS}
+        visibleMap={dashVisibleMap}
+        onToggleWidget={toggleDashWidget}
+        onSetAllVisible={setAllDashWidgetsVisible}
+        onResetDefaults={resetDashWidgetDefaults}
+        workflowThemeId={workflowThemeId}
+      />
     </div>
   );
 };

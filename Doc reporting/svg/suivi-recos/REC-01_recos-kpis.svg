@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" font-family="Arial,Helvetica,sans-serif" data-code="REC-01" data-id="recos-kpis">
+  <rect width="860" height="320" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <g id="REC-01-header">
+    <text x="20" y="30" font-size="15" font-weight="700" fill="#0F172A">[REC-01] Taux de Mise en Œuvre &amp; Indicateurs Clés</text>
+    <text x="840" y="30" text-anchor="end" font-size="11" fill="#64748B">Portefeuille : 90 recos</text>
+  </g>
+  <g id="REC-01-jauge">
+    <rect x="20" y="46" width="268" height="126" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="34" y="68" font-size="12" font-weight="600" fill="#64748B">Taux de mise en œuvre</text>
+    <text x="274" y="68" text-anchor="end" font-size="11" font-weight="700" fill="#1E293B">Cible 75 %</text>
+    <path d="M 50 110 A 42 42 0 0 1 134 110" fill="none" stroke="#E2E8F0" stroke-width="10" stroke-linecap="round"/>
+    <path d="M 50 110 A 42 42 0 0 1 86.21 68.4" fill="none" stroke="#0284C7" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="121.7" cy="80.3" r="4" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.5"/>
+    <text x="92" y="108" text-anchor="middle" font-size="14" font-weight="800" fill="#0F172A">45,6 %</text>
+    <text x="274" y="102" text-anchor="end" font-size="16" font-weight="800" fill="#0F172A">41 / 90</text>
+    <text x="274" y="118" text-anchor="end" font-size="11" fill="#64748B">clôturées</text>
+    <text x="34" y="156" font-size="11" font-weight="700" fill="#EA580C">↘ Réf. 2024 : 73,2 % (-27,7 pts)</text>
+  </g>
+  <g id="REC-01-critiques">
+    <rect x="300" y="46" width="268" height="126" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="316" y="68" font-size="12" font-weight="600" fill="#64748B">Critiques ouvertes</text>
+    <text x="316" y="114" font-size="28" font-weight="800" fill="#DC2626">17</text>
+    <text x="360" y="114" font-size="14" font-weight="600" fill="#64748B">/ 36 (47,2 %)</text>
+    <text x="316" y="156" font-size="11" fill="#64748B">Exposition critique résiduelle</text>
+  </g>
+  <g id="REC-01-reports">
+    <rect x="580" y="46" width="260" height="126" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="596" y="68" font-size="12" font-weight="600" fill="#64748B">Reports d'échéance effectifs</text>
+    <text x="596" y="114" font-size="28" font-weight="800" fill="#0F172A">12</text>
+    <text x="640" y="114" font-size="14" font-weight="700" fill="#EA580C">(13,3 %)</text>
+    <text x="596" y="156" font-size="11" fill="#64748B">78 mentions « Néant »</text>
+  </g>
+  <g id="REC-01-docs">
+    <rect x="20" y="184" width="404" height="118" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="36" y="208" font-size="12" font-weight="600" fill="#64748B">Collections documentaires justifiées</text>
+    <text x="36" y="252" font-size="26" font-weight="800" fill="#0F172A">73 / 90</text>
+    <text x="168" y="252" font-size="14" font-weight="700" fill="#7C3AED">(81,1 %)</text>
+    <text x="36" y="284" font-size="11" font-weight="700" fill="#DC2626">17 collection(s) à 0 document</text>
+  </g>
+  <g id="REC-01-revue">
+    <rect x="436" y="184" width="404" height="118" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="452" y="208" font-size="12" font-weight="600" fill="#64748B">Revue Manager &amp; Notes ouvertes</text>
+    <text x="452" y="252" font-size="26" font-weight="800" fill="#0F172A">41 / 90</text>
+    <text x="584" y="252" font-size="14" font-weight="700" fill="#0284C7">(45,6 %)</text>
+    <text x="452" y="284" font-size="11" font-weight="700" fill="#EA580C">35 note(s) ouverte(s)</text>
+  </g>
+</svg>

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boutons Principaux — Design System E-audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --app-bg: #F4E5E7;
+      --surface: #FFFFFF;
+      --surface-muted: #FAF1F2;
+      --border: #E2C2C7;
+      --text: #2A0A0E;
+      --muted: #6D3B42;
+      --topbar: #5F0B14;
+      --primary: #8B0000;
+      --ctx-bg: #0F172A;
+      --ctx-border: #334155;
+      --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #F1F5F9;
+      color: #0F172A;
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+    .ds-header {
+      background: #5F0B14;
+      color: #FFFFFF;
+      padding: 14px 28px;
+      border-bottom: 2px solid #FB7185;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .ds-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ds-brand-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .ds-brand-sub { font-size: 12px; color: #FECDD3; margin: 0; }
+    .ds-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .ds-tab-btn {
+      background: rgba(255,255,255,0.14);
+      color: #FFFFFF;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ds-tab-btn.active, .ds-tab-btn:hover { background: #8B0000; border-color: #FDA4AF; }
+    .ds-main { max-width: 1420px; margin: 24px auto; padding: 0 24px 48px; }
+    .ds-meta-strip {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .ds-meta-strip h1 { margin: 0 0 4px; font-size: 20px; color: #0F172A; }
+    .ds-meta-strip p { margin: 0; font-size: 13px; color: #475569; }
+    .ds-kicker { font-size: 11px; font-weight: 700; color: #8B0000; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .motion-bar { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .motion-label { font-size: 11px; font-weight: 600; color: #334155; }
+    .motion-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      color: #1E293B;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .artboard-panel {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.06);
+    }
+    .artboard-bar {
+      background: #F8FAFC;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #475569;
+    }
+    .artboard-canvas { padding: 24px; background: #F4E5E7; overflow-x: auto; }
+    .svg-canvas { padding: 20px; background: #E2E8F0; overflow-x: auto; display: none; text-align: center; }
+    .svg-canvas svg { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); background: #FFFFFF; }
+    /* Shared E-audit HTML UI Styles */
+    .ea-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 12px; padding: 16px; }
+    .ea-btn { display: inline-flex; align-items: center; gap: 7px; font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+    .ea-btn-primary { background: #8B0000; color: #FFFFFF; border-color: #F87171; }
+    .ea-btn-secondary { background: #FFFFFF; color: #2A0A0E; border-color: #E2C2C7; }
+    .ea-btn-dark { background: #0F172A; color: #F8FAFC; border-color: #334155; }
+    .ea-step-block { background: #FFFFFF; border: 1.5px solid #8B0000; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(95,11,20,0.08); }
+    .ea-step-topbar { background: #5F0B14; color: #FFFFFF; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid #FB7185; }
+    .ea-step-topbar-title { font-size: 15px; font-weight: 700; }
+    .ea-step-topbar-sub { font-size: 12px; color: #FECDD3; margin-top: 2px; }
+    .ea-step-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; background: #FAF1F2; }
+    .ea-table-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 10px; overflow: hidden; }
+    .ea-table-titlebar { background: #FAF1F2; border-bottom: 1px solid #E2C2C7; padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .ea-table-title { font-size: 12.5px; font-weight: 700; color: #5F0B14; }
+    .ea-table-meta { font-family: var(--font-mono); font-size: 11px; color: #6D3B42; }
+    .ea-table-scroll { overflow-x: auto; }
+    .ea-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .ea-table th { background: var(--ea-thead, #8B0000); color: #FFFFFF; text-align: left; padding: 8px 11px; font-weight: 600; font-size: 11.5px; border-right: 1px solid rgba(255,255,255,0.16); white-space: nowrap; }
+    .ea-table td { padding: 8px 11px; border-top: 1px solid #E2C2C7; border-right: 1px solid #F1DCE0; vertical-align: top; color: #1E293B; }
+    .ea-table tr:nth-child(even) td { background: #FCF7F8; }
+    .ea-table td.cell-key { background: #FAF1F2; font-weight: 700; color: #5F0B14; width: 210px; }
+    .ea-table td.cell-alert { color: #B91C1C; font-weight: 600; }
+    .ea-table td.cell-ok { color: #047857; font-weight: 600; }
+    .ctx-menu-box { width: 310px; background: #0F172A; color: #E2E8F0; border: 1px solid #334155; border-radius: 12px; padding: 6px 0; box-shadow: 0 18px 40px rgba(2,6,23,0.45); font-size: 12px; }
+    .ctx-header { padding: 7px 14px; border-bottom: 1px solid #1E293B; color: #94A3B8; font-size: 11px; font-weight: 600; }
+    .ctx-item { padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .ctx-item:hover { background: #1E293B; color: #FFFFFF; }
+    .ctx-subbox { margin: 4px 8px 6px; background: #020617; border: 1px solid #1E293B; border-radius: 8px; padding: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    
+  </style>
+</head>
+<body>
+  <header class="ds-header">
+    <div class="ds-brand">
+      <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="16" fill="#FACC15" stroke="#B91C1C" stroke-width="1.5"/>
+        <circle cx="18" cy="18" r="10" fill="none" stroke="#B91C1C" stroke-width="3.5" stroke-dasharray="18 8"/>
+        <circle cx="18" cy="8" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="27" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="9" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+      </svg>
+      <div>
+        <p class="ds-brand-title">E-audit Design System · 01 · Boutons</p>
+        <p class="ds-brand-sub">Boutons Principaux · Figma-ready HTML + SVG Motion Layers</p>
+      </div>
+    </div>
+    <div class="ds-actions">
+      <button type="button" class="ds-tab-btn active" id="btn-mode-html" onclick="switchMode('html')">Vue HTML Interactive</button>
+      <button type="button" class="ds-tab-btn" id="btn-mode-svg" onclick="switchMode('svg')">Vue Vectorielle SVG</button>
+      <a class="ds-tab-btn" href="boutons_principaux.svg" download>Télécharger .svg</a>
+    </div>
+  </header>
+  <main class="ds-main">
+    <section class="ds-meta-strip">
+      <div>
+        <div class="ds-kicker">01 · Boutons</div>
+        <h1>Boutons Principaux</h1>
+        <p>Variantes primaire, survol, secondaire, validation SQLite, volet sombre et action critique.</p>
+        <div class="motion-bar"><span class="motion-label">Calques Motion (Remotion / Three.js / Paper.js / GSAP) :</span><code class="motion-chip">btn-primary-default</code><code class="motion-chip">btn-primary-hover</code><code class="motion-chip">btn-secondary-outline</code><code class="motion-chip">btn-emerald-validate</code><code class="motion-chip">btn-dark-inspector</code><code class="motion-chip">btn-danger-reset</code></div>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:11.5px;color:#475569;text-align:right;">
+        <div>Viewport : <strong>1080 × 340px</strong></div>
+        <div>Thème signature : <strong>Rouge Bordeaux (#8B0000)</strong></div>
+      </div>
+    </section>
+
+    <section class="artboard-panel">
+      <div class="artboard-bar">
+        <span>Artboard · Boutons Principaux</span>
+        <span style="font-family:var(--font-mono);">XML / CSS Tokens · Tabular Numerals</span>
+      </div>
+      <div id="view-html" class="artboard-canvas">
+        <div class="grid-3"><div class="ea-card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:11.5px;font-weight:700;color:#6D3B42;">Primaire actif</div>
+        <div><button class="ea-btn" style="background:#8B0000;border-color:#F87171;color:#FFFFFF;width:100%;justify-content:center;">Nouvelle mission</button></div>
+      </div><div class="ea-card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:11.5px;font-weight:700;color:#6D3B42;">Survol (Hover)</div>
+        <div><button class="ea-btn" style="background:#A10D0D;border-color:#FB7185;color:#FFFFFF;width:100%;justify-content:center;">Envoyer vers n8n</button></div>
+      </div><div class="ea-card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:11.5px;font-weight:700;color:#6D3B42;">Secondaire bordé</div>
+        <div><button class="ea-btn" style="background:#FFFFFF;border-color:#E2C2C7;color:#5F0B14;width:100%;justify-content:center;">Importer Word</button></div>
+      </div><div class="ea-card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:11.5px;font-weight:700;color:#6D3B42;">Confirmation</div>
+        <div><button class="ea-btn" style="background:#059669;border-color:#34D399;color:#FFFFFF;width:100%;justify-content:center;">Valider &amp; Sauver SQLite</button></div>
+      </div><div class="ea-card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:11.5px;font-weight:700;color:#6D3B42;">Surface sombre</div>
+        <div><button class="ea-btn" style="background:#0F172A;border-color:#334155;color:#F8FAFC;width:100%;justify-content:center;">Ouvrir Volet Workflows</button></div>
+      </div><div class="ea-card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:11.5px;font-weight:700;color:#6D3B42;">Action critique</div>
+        <div><button class="ea-btn" style="background:#991B1B;border-color:#FCA5A5;color:#FFFFFF;width:100%;justify-content:center;">Suppression client</button></div>
+      </div></div>
+      </div>
+      <div id="view-svg" class="svg-canvas">
+        <?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 340" width="1080" height="340" data-design-system="E-audit" data-category="01 · Boutons" data-motion-engine="remotion-three-paper-gsap">
+  <title>Boutons Principaux</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1080" height="340" fill="#F4E5E7"/>
+  <text x="40" y="44" font-family="Plus Jakarta Sans, sans-serif" font-size="18" font-weight="700" fill="#2A0A0E">Boutons Principaux E-audit · États &amp; Variantes</text><g id="card-btn-primary-default" data-motion-node="card-btn-primary-default">
+        <rect x="40" y="74" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="58" y="99" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Primaire actif</text>
+        <g id="btn-primary-default" data-motion-node="btn-primary-default" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="58" y="116" width="264" height="38" rx="8" fill="#8B0000" stroke="#F87171" stroke-width="1"/>
+      <g transform="translate(69, 128) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></g>
+      <text x="86" y="139" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Nouvelle mission</text>
+    </g>
+      </g><g id="card-btn-primary-hover" data-motion-node="card-btn-primary-hover">
+        <rect x="380" y="74" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="398" y="99" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Survol (Hover)</text>
+        <g id="btn-primary-hover" data-motion-node="btn-primary-hover" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="398" y="116" width="264" height="38" rx="8" fill="#A10D0D" stroke="#FB7185" stroke-width="1"/>
+      <g transform="translate(409, 128) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></g>
+      <text x="426" y="139" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Envoyer vers n8n</text>
+    </g>
+      </g><g id="card-btn-secondary-outline" data-motion-node="card-btn-secondary-outline">
+        <rect x="720" y="74" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="738" y="99" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Secondaire bordé</text>
+        <g id="btn-secondary-outline" data-motion-node="btn-secondary-outline" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="738" y="116" width="264" height="38" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+      <g transform="translate(749, 128) scale(0.583)" fill="none" stroke="#5F0B14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></g>
+      <text x="766" y="139" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#5F0B14" text-anchor="start">Importer Word</text>
+    </g>
+      </g><g id="card-btn-emerald-validate" data-motion-node="card-btn-emerald-validate">
+        <rect x="40" y="190" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="58" y="215" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Confirmation</text>
+        <g id="btn-emerald-validate" data-motion-node="btn-emerald-validate" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="58" y="232" width="264" height="38" rx="8" fill="#059669" stroke="#34D399" stroke-width="1"/>
+      <g transform="translate(69, 244) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></g>
+      <text x="86" y="255" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Valider &amp; Sauver SQLite</text>
+    </g>
+      </g><g id="card-btn-dark-inspector" data-motion-node="card-btn-dark-inspector">
+        <rect x="380" y="190" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="398" y="215" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Surface sombre</text>
+        <g id="btn-dark-inspector" data-motion-node="btn-dark-inspector" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="398" y="232" width="264" height="38" rx="8" fill="#0F172A" stroke="#334155" stroke-width="1"/>
+      <g transform="translate(409, 244) scale(0.583)" fill="none" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></g>
+      <text x="426" y="255" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#F8FAFC" text-anchor="start">Ouvrir Volet Workflows</text>
+    </g>
+      </g><g id="card-btn-danger-reset" data-motion-node="card-btn-danger-reset">
+        <rect x="720" y="190" width="310" height="96" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <text x="738" y="215" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#6D3B42">Action critique</text>
+        <g id="btn-danger-reset" data-motion-node="btn-danger-reset" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="738" y="232" width="264" height="38" rx="8" fill="#991B1B" stroke="#FCA5A5" stroke-width="1"/>
+      <g transform="translate(749, 244) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></g>
+      <text x="766" y="255" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Suppression client</text>
+    </g>
+      </g>
+</svg>
+
+      </div>
+    </section>
+  </main>
+  <script>
+    function switchMode(mode) {
+      var h = document.getElementById('view-html');
+      var s = document.getElementById('view-svg');
+      var bh = document.getElementById('btn-mode-html');
+      var bs = document.getElementById('btn-mode-svg');
+      if (mode === 'svg') {
+        h.style.display = 'none'; s.style.display = 'block';
+        bh.classList.remove('active'); bs.classList.add('active');
+      } else {
+        s.style.display = 'none'; h.style.display = 'block';
+        bs.classList.remove('active'); bh.classList.add('active');
+      }
+    }
+    
+  </script>
+</body>
+</html>

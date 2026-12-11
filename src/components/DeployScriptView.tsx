@@ -48,7 +48,7 @@ export const DeployScriptView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div data-demo-id="deploy-script-root" className="space-y-8">
       <section
         id="adaptations-tech"
         className="rounded-xl border border-slate-200 bg-white"

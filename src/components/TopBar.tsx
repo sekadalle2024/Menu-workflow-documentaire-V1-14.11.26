@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, Palette } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Palette, Sparkles } from 'lucide-react';
 import { ActiveWorkspaceTab } from '../types/dossier';
 import {
   getWorkflowTheme,
   WORKFLOW_THEMES,
   WorkflowThemeId,
 } from '../utils/workflowTheme';
+import { NavDestinationId, ThematicNavMenu } from './ThematicNavMenu';
 
 interface TopBarProps {
   activeTab: ActiveWorkspaceTab;
@@ -14,11 +15,18 @@ interface TopBarProps {
   onTogglePanel: () => void;
   workflowThemeId: WorkflowThemeId;
   onSelectWorkflowTheme: (themeId: WorkflowThemeId) => void;
+  onOpenProductDemo?: () => void;
+  activeNavDestination?: NavDestinationId;
+  onSelectNavDestination?: (dest: NavDestinationId) => void;
 }
 
 const TAB_LABELS: Record<ActiveWorkspaceTab, string> = {
   workspace: 'Espace Mission',
   'suivi-recos-analytics': 'Analytics Recos',
+  'audit-plan-dashboard': "Dashboard Plan d'audit",
+  'audit-plan-gantt': "Gantt Plan d'audit",
+  'audit-plan-avancement': "Avancement Plan d'audit",
+  'export-etats': "États d'avancement & Exports",
   recos: 'Tableau Recos',
   'audit-plan': "Plan d'Audit & Temps",
   schema: 'PostgreSQL & Drive',
@@ -32,6 +40,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   onTogglePanel,
   workflowThemeId,
   onSelectWorkflowTheme,
+  onOpenProductDemo,
+  activeNavDestination,
+  onSelectNavDestination,
 }) => {
   const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
@@ -60,10 +71,11 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [isThemeMenuOpen]);
 
-  const isLightHeader = activeTheme.id === 'blanc';
+  const isLightHeader = activeTheme.isLight;
 
   return (
     <header
+      data-demo-id="topbar-shell"
       className="sticky top-0 z-30 border-b-[3px] backdrop-blur-sm transition-colors duration-200"
       style={{
         backgroundColor: activeTheme.topBarBg,
@@ -89,6 +101,16 @@ export const TopBar: React.FC<TopBarProps> = ({
             />
             <span>E-audit Workflow</span>
           </a>
+
+          {onSelectNavDestination && (
+            <ThematicNavMenu
+              workflowThemeId={workflowThemeId}
+              activeDestination={activeNavDestination}
+              onSelectDestination={onSelectNavDestination}
+              align="left"
+              surfaceTone={isLightHeader ? 'light' : 'dark'}
+            />
+          )}
 
           {activeTab !== 'workspace' && (
             <div
@@ -126,9 +148,28 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          {onOpenProductDemo && (
+            <button
+              type="button"
+              data-demo-id="btn-product-demo"
+              onClick={onOpenProductDemo}
+              title="Lancer la visite guidée interactive Product Demo Tour"
+              className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium shadow-2xs transition-colors hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+              style={{
+                backgroundColor: activeTheme.topBarBtnBg,
+                color: activeTheme.topBarBtnText,
+                borderColor: activeTheme.topBarBtnBorder,
+              }}
+            >
+              <Sparkles className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+              <span className="hidden md:inline">Démo produit</span>
+            </button>
+          )}
+
           <div ref={themeMenuRef} className="relative">
             <button
               type="button"
+              data-demo-id="btn-topbar-themes"
               onClick={() => setIsThemeMenuOpen((prev) => !prev)}
               aria-expanded={isThemeMenuOpen}
               aria-haspopup="menu"

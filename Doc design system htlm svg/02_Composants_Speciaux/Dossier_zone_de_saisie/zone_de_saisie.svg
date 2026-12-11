@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1016 204" width="1016" height="204" data-design-system="E-audit" data-category="02 · Zone de Saisie" data-motion-engine="remotion-three-paper-gsap">
+  <title>Zone de Saisie Chat Composer</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1016" height="204" fill="#F4E5E7"/>
+  <g id="composer-zone-saisie" data-motion-node="composer-zone-saisie" data-motion-hint="slide-up">
+      <rect x="28" y="28" width="960" height="148" rx="18" fill="#FFFFFF" stroke="#8B0000" stroke-width="1.6" filter="url(#ea-shadow-sm)"/>
+      <g id="composer-chips" data-motion-node="composer-chips">
+        <rect x="48" y="44" width="248" height="26" rx="6" fill="#FFE4E6" stroke="#FDA4AF"/>
+        <text x="60" y="61" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="600" fill="#881337">📄 AA200-Caisse &amp; Banque 2026 · ×</text>
+        <rect x="306" y="44" width="210" height="26" rx="6" fill="#F5F3FF" stroke="#C4B5FD"/>
+        <text x="318" y="61" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="600" fill="#5B21B6">📚 Collection Trésorerie · ×</text>
+      </g>
+      <text x="48" y="98" font-family="Plus Jakarta Sans, sans-serif" font-size="13" fill="#6D3B42">Saisissez votre commande d’audit ou sélectionnez via Démarrer…</text>
+      <line x1="48" y1="116" x2="968" y2="116" stroke="#F1DCE0"/>
+      <g id="composer-btn-demarrer" data-motion-node="composer-btn-demarrer" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="48" y="126" width="95" height="34" rx="8" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+      <g transform="translate(59, 136) scale(0.583)" fill="none" stroke="#5F0B14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></g>
+      <text x="76" y="147" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#5F0B14" text-anchor="start">Démarrer</text>
+    </g>
+      <g id="composer-btn-keys" data-motion-node="composer-btn-keys" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="168" y="126" width="95" height="34" rx="8" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+      <g transform="translate(179, 136) scale(0.583)" fill="none" stroke="#5F0B14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></g>
+      <text x="196" y="147" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#5F0B14" text-anchor="start">Clés API</text>
+    </g>
+      <g id="composer-btn-attach" data-motion-node="composer-btn-attach" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="282" y="126" width="142" height="34" rx="8" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+      <g transform="translate(293, 136) scale(0.583)" fill="none" stroke="#5F0B14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></g>
+      <text x="310" y="147" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#5F0B14" text-anchor="start">Joindre fichier</text>
+    </g>
+      <g id="composer-btn-send" data-motion-node="composer-btn-send" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="844" y="126" width="124" height="34" rx="8" fill="#8B0000" stroke="#8B0000" stroke-width="1"/>
+      <g transform="translate(855, 136) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></g>
+      <text x="872" y="147" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Envoyer</text>
+    </g>
+    </g>
+</svg>

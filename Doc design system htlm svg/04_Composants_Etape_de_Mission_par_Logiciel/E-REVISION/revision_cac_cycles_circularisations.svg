@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1128 746" width="1128" height="746" data-design-system="E-audit" data-category="04 · E-REVISION" data-motion-engine="remotion-three-paper-gsap">
+  <title>E-REVISION · Dossier CAC · Seuil de Signification, Circularisations &amp; Revue Analytique</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1128" height="746" fill="#F4E5E7"/>
+  <g id="step-block-revision-cac-cycles-circularisations" data-motion-node="step-block-revision-cac-cycles-circularisations" data-motion-role="mission-step-block" data-table-count="4">
+    <rect x="24" y="20" width="1080" height="702" rx="14" fill="#FAF1F2" stroke="#1D4ED8" stroke-width="1.6" filter="url(#ea-shadow-sm)"/>
+    <path d="M38 20 H1090 Q1104 20 1104 34 V92 H24 V34 Q24 20 38 20 Z" fill="#0F3A68"/>
+    <text x="46" y="50" font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Dossier CAC · Seuil de Signification, Circularisations &amp; Revue Analytique</text>
+    <text x="46" y="72" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">Commissariat aux Comptes SYSCOHADA · Normes ISA 320, 505 &amp; 520 · 4 tables · 4 tables groupées en 1 bloc</text>
+    <g id="step-block-revision-cac-cycles-circularisations-word" data-motion-node="step-block-revision-cac-cycles-circularisations-word" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="810" y="38" width="120" height="32" rx="8" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.32)" stroke-width="1"/>
+      <g transform="translate(821, 47) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></g>
+      <text x="838" y="58" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Word (.docx)</text>
+    </g>
+    <g id="step-block-revision-cac-cycles-circularisations-xlsx" data-motion-node="step-block-revision-cac-cycles-circularisations-xlsx" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="940" y="38" width="136" height="32" rx="8" fill="#059669" stroke="#34D399" stroke-width="1"/>
+      <g transform="translate(951, 47) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></g>
+      <text x="968" y="58" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Excel (.xlsx)</text>
+    </g>
+    <g id="revision-cac-cycles-circularisations-t0-table-1-identification-dossier-cac" data-motion-node="revision-cac-cycles-circularisations-t0-table-1-identification-dossier-cac" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="114" width="1016" height="142" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 114 H1060 Q1068 114 1068 122 V144 H52 V122 Q52 114 60 114 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="133" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 1 · Identification Dossier CAC</text>
+    <text x="1056" y="133" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">3 lignes · 2 col.</text>
+    <rect x="52" y="144" width="329.1267605633803" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="162" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Rubrique</text><rect x="381.1267605633803" y="144" width="686.8732394366197" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="389.1267605633803" y="162" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Description</text>
+    <g id="revision-cac-cycles-circularisations-t0-table-1-identification-dossier-cac-row-0" data-motion-node="revision-cac-cycles-circularisations-t0-table-1-identification-dossier-cac-row-0" data-motion-hint="stagger-row"><rect x="52" y="172" width="329.1267605633803" height="28" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="188" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#5F0B14" text-anchor="start"><tspan x="60" dy="0">Mandat</tspan></text><rect x="381.1267605633803" y="172" width="686.8732394366197" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="389.1267605633803" y="188" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="389.1267605633803" dy="0">Commissariat aux Comptes Exercice 2026</tspan></text></g><g id="revision-cac-cycles-circularisations-t0-table-1-identification-dossier-cac-row-1" data-motion-node="revision-cac-cycles-circularisations-t0-table-1-identification-dossier-cac-row-1" data-motion-hint="stagger-row"><rect x="52" y="200" width="329.1267605633803" height="28" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="216" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#5F0B14" text-anchor="start"><tspan x="60" dy="0">Référentiel</tspan></text><rect x="381.1267605633803" y="200" width="686.8732394366197" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="389.1267605633803" y="216" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="389.1267605633803" dy="0">SYSCOHADA Révisé &amp; Normes ISA</tspan></text></g><g id="revision-cac-cycles-circularisations-t0-table-1-identification-dossier-cac-row-2" data-motion-node="revision-cac-cycles-circularisations-t0-table-1-identification-dossier-cac-row-2" data-motion-hint="stagger-row"><rect x="52" y="228" width="329.1267605633803" height="28" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="244" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#5F0B14" text-anchor="start"><tspan x="60" dy="0">Signataire</tspan></text><rect x="381.1267605633803" y="228" width="686.8732394366197" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="389.1267605633803" y="244" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="389.1267605633803" dy="0">Cabinet Associé CAC</tspan></text></g>
+  </g>
+<g id="revision-cac-cycles-circularisations-t1-table-2-calcul-du-seuil-de-signification-isa-320" data-motion-node="revision-cac-cycles-circularisations-t1-table-2-calcul-du-seuil-de-signification-isa-320" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="272" width="1016" height="142" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 272 H1060 Q1068 272 1068 280 V302 H52 V280 Q52 272 60 272 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="291" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 2 · Calcul du Seuil de Signification (ISA 320)</text>
+    <text x="1056" y="291" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">3 lignes · 4 col.</text>
+    <rect x="52" y="302" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Agrégat financier</text><rect x="306" y="302" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="314" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Montant (FCFA)</text><rect x="560" y="302" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="568" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Taux retenu</text><rect x="814" y="302" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="822" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Seuil calculé</text>
+    <g id="revision-cac-cycles-circularisations-t1-table-2-calcul-du-seuil-de-signification-isa-320-row-0" data-motion-node="revision-cac-cycles-circularisations-t1-table-2-calcul-du-seuil-de-signification-isa-320-row-0" data-motion-hint="stagger-row"><rect x="52" y="330" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Résultat Net Comptable</tspan></text><rect x="306" y="330" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">1 850 000 000</tspan></text><rect x="560" y="330" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="568" dy="0">5,0 %</tspan></text><rect x="814" y="330" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="822" dy="0">92 500 000</tspan></text></g><g id="revision-cac-cycles-circularisations-t1-table-2-calcul-du-seuil-de-signification-isa-320-row-1" data-motion-node="revision-cac-cycles-circularisations-t1-table-2-calcul-du-seuil-de-signification-isa-320-row-1" data-motion-hint="stagger-row"><rect x="52" y="358" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="374" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Seuil de Planification (75%)</tspan></text><rect x="306" y="358" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="374" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">92 500 000</tspan></text><rect x="560" y="358" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="374" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="568" dy="0">75,0 %</tspan></text><rect x="814" y="358" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="374" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="822" dy="0">69 375 000</tspan></text></g><g id="revision-cac-cycles-circularisations-t1-table-2-calcul-du-seuil-de-signification-isa-320-row-2" data-motion-node="revision-cac-cycles-circularisations-t1-table-2-calcul-du-seuil-de-signification-isa-320-row-2" data-motion-hint="stagger-row"><rect x="52" y="386" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="402" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Seuil Remontée Anomalies (5%)</tspan></text><rect x="306" y="386" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="402" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">92 500 000</tspan></text><rect x="560" y="386" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="402" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="568" dy="0">5,0 %</tspan></text><rect x="814" y="386" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="402" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="822" dy="0">4 625 000</tspan></text></g>
+  </g>
+<g id="revision-cac-cycles-circularisations-t2-table-3-suivi-des-circularisations-isa-505" data-motion-node="revision-cac-cycles-circularisations-t2-table-3-suivi-des-circularisations-isa-505" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="430" width="1016" height="114" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 430 H1060 Q1068 430 1068 438 V460 H52 V438 Q52 430 60 430 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="449" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 3 · Suivi des Circularisations (ISA 505)</text>
+    <text x="1056" y="449" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">2 lignes · 4 col.</text>
+    <rect x="52" y="460" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="478" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Tiers circularisé</text><rect x="306" y="460" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="314" y="478" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Envoyées</text><rect x="560" y="460" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="568" y="478" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Réponses reçues</text><rect x="814" y="460" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="822" y="478" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Écart détecté</text>
+    <g id="revision-cac-cycles-circularisations-t2-table-3-suivi-des-circularisations-isa-505-row-0" data-motion-node="revision-cac-cycles-circularisations-t2-table-3-suivi-des-circularisations-isa-505-row-0" data-motion-hint="stagger-row"><rect x="52" y="488" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="504" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Banques &amp; BCEAO</tspan></text><rect x="306" y="488" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="504" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">8</tspan></text><rect x="560" y="488" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="504" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="568" dy="0">8 (100 %)</tspan></text><rect x="814" y="488" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="504" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="822" dy="0">0 FCFA</tspan></text></g><g id="revision-cac-cycles-circularisations-t2-table-3-suivi-des-circularisations-isa-505-row-1" data-motion-node="revision-cac-cycles-circularisations-t2-table-3-suivi-des-circularisations-isa-505-row-1" data-motion-hint="stagger-row"><rect x="52" y="516" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="532" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Clients Grands Comptes</tspan></text><rect x="306" y="516" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="532" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">25</tspan></text><rect x="560" y="516" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="532" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="568" dy="0">21 (84 %)</tspan></text><rect x="814" y="516" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="532" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="822" dy="0">1 250 000 FCFA (en cours)</tspan></text></g>
+  </g>
+<g id="revision-cac-cycles-circularisations-t3-table-4-revue-analytique-cycles-cles-isa-520" data-motion-node="revision-cac-cycles-circularisations-t3-table-4-revue-analytique-cycles-cles-isa-520" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="560" width="1016" height="114" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 560 H1060 Q1068 560 1068 568 V590 H52 V568 Q52 560 60 560 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="579" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 4 · Revue Analytique Cycles Clés (ISA 520)</text>
+    <text x="1056" y="579" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">2 lignes · 4 col.</text>
+    <rect x="52" y="590" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="608" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Cycle</text><rect x="306" y="590" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="314" y="608" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">N-1 (FCFA)</text><rect x="560" y="590" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="568" y="608" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">N (FCFA)</text><rect x="814" y="590" width="254" height="28" fill="#1D4ED8" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="822" y="608" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Variation (%)</text>
+    <g id="revision-cac-cycles-circularisations-t3-table-4-revue-analytique-cycles-cles-isa-520-row-0" data-motion-node="revision-cac-cycles-circularisations-t3-table-4-revue-analytique-cycles-cles-isa-520-row-0" data-motion-hint="stagger-row"><rect x="52" y="618" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="634" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Produit Net Bancaire</tspan></text><rect x="306" y="618" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="634" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">14 200 M</tspan></text><rect x="560" y="618" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="634" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="568" dy="0">15 620 M</tspan></text><rect x="814" y="618" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="634" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="822" dy="0">+10,0 %</tspan></text></g><g id="revision-cac-cycles-circularisations-t3-table-4-revue-analytique-cycles-cles-isa-520-row-1" data-motion-node="revision-cac-cycles-circularisations-t3-table-4-revue-analytique-cycles-cles-isa-520-row-1" data-motion-hint="stagger-row"><rect x="52" y="646" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="662" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Frais Généraux</tspan></text><rect x="306" y="646" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="662" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">6 850 M</tspan></text><rect x="560" y="646" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="662" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="568" dy="0">7 120 M</tspan></text><rect x="814" y="646" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="662" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="822" dy="0">+3,9 %</tspan></text></g>
+  </g>
+  </g>
+</svg>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 124" width="960" height="124" data-design-system="E-audit" data-category="02 · Sous-Composants" data-motion-engine="remotion-three-paper-gsap">
+  <title>Barres de Recherche &amp; Filtres</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="960" height="124" fill="#F4E5E7"/>
+  <g id="search-bar-box" data-motion-node="search-bar-box">
+      <rect x="30" y="30" width="900" height="62" rx="12" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <rect x="46" y="43" width="380" height="36" rx="8" fill="#FAF1F2" stroke="#E2C2C7"/>
+      <text x="72" y="65" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#6D3B42">Rechercher nœud, référence, cycle ou mission…</text>
+      <rect x="440" y="43" width="145" height="36" rx="8" fill="#5F0B14"/>
+      <text x="512" y="65" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="middle">Exercice 2026</text>
+      <rect x="597" y="43" width="155" height="36" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+      <text x="674" y="65" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#334155" text-anchor="middle">Statut : Tous</text>
+      <rect x="764" y="43" width="150" height="36" rx="8" fill="#8B0000"/>
+      <text x="839" y="65" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="middle">Filtrer / Trier</text>
+    </g>
+</svg>

@@ -1,4 +1,17 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
+import { BarChart3, BookOpen, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react';
+import { DashboardSettingsModal } from '../../components/DashboardSettingsModal';
+import {
+  DescriptiveStatsCarouselModal,
+  DescriptiveStatSlide,
+} from '../../components/DescriptiveStatsCarouselModal';
+import { ThematicNavMenu } from '../../components/ThematicNavMenu';
+import {
+  DashboardWidgetDef,
+  useDashboardFullscreen,
+  useDashboardWidgets,
+} from '../../utils/dashboardVisibility';
+import { getWorkflowTheme, type WorkflowThemeId } from '../../utils/workflowTheme';
 import {
   CYCLES,
   DIRECTIONS,
@@ -20,6 +33,8 @@ export interface RecosDashboardProps {
   recos?: Reco[];
   today?: Date;
   className?: string;
+  onOpenAnalyticsDashboard?: () => void;
+  fullscreenNav?: React.ReactNode;
 }
 
 interface FilterState {
@@ -36,6 +51,78 @@ interface EnrichedReco extends Reco {
 }
 
 const VALID_THEME_IDS = new Set<string>(THEMES.map((t) => t.value));
+
+const RECOS_DASHBOARD_WIDGETS: DashboardWidgetDef[] = [
+  {
+    id: 'kpis',
+    label: 'Indicateurs clés (5 KPIs)',
+    group: 'Synthèse',
+    description: 'Nombre de recommandations, taux de réalisation, retards, critiques ouvertes et reports.',
+  },
+  {
+    id: 'statusDonut',
+    label: 'Répartition par statut (Anneau)',
+    group: 'Graphiques',
+    description: 'Diagramme en anneau interactif et légende cliquable par statut.',
+  },
+  {
+    id: 'riskMatrix',
+    label: 'Matrice Risque × Statut',
+    group: 'Graphiques',
+    description: 'Tableau croisé interactif entre niveau de risque et statut de mise en œuvre.',
+  },
+  {
+    id: 'cycleBars',
+    label: 'Avancement par cycle',
+    group: 'Graphiques',
+    description: 'Barres empilées filtrables par cycle d’audit.',
+  },
+  {
+    id: 'directionBars',
+    label: 'Avancement par direction',
+    group: 'Graphiques',
+    description: 'Barres empilées filtrables par direction responsable.',
+  },
+  {
+    id: 'monthlyBars',
+    label: 'Échéances par mois',
+    group: 'Graphiques',
+    description: 'Calendrier mensuel des échéances initiales ou reportées.',
+  },
+  {
+    id: 'detailsTable',
+    label: 'Détail des recommandations',
+    group: 'Données',
+    description: 'Tableau détaillé complet des recommandations filtrées.',
+  },
+];
+
+function mapRecosThemeToWorkflowTheme(theme: ThemeId): WorkflowThemeId {
+  switch (theme) {
+    case 'dark':
+      return 'sombre';
+    case 'ocean':
+      return 'bleu';
+    case 'foret':
+      return 'vert';
+    case 'prune':
+      return 'violet';
+    case 'light':
+      return 'blanc';
+    case 'graphite':
+    case 'bordeaux':
+    case 'gris-fonce':
+    case 'claire':
+    case 'marron':
+    case 'gris-clair':
+    case 'noir':
+    case 'gris-moyen':
+    case 'noir-fonce':
+      return theme;
+    default:
+      return 'clair';
+  }
+}
 
 function parseIsoLocal(iso: string): Date {
   const parts = iso.split('-');
@@ -103,9 +190,24 @@ export const RecosDashboard: React.FC<RecosDashboardProps> = ({
   recos = RECOS_DEMO,
   today,
   className = '',
+  onOpenAnalyticsDashboard,
+  fullscreenNav,
 }) => {
   const uid = useId();
   const [theme, setTheme] = useState<ThemeId>(() => readStoredTheme());
+  const [showDescriptiveStats, setShowDescriptiveStats] = useState(false);
+  const [showDashboardSettings, setShowDashboardSettings] = useState(false);
+  const { containerRef, isFullscreen, toggleFullscreen } =
+    useDashboardFullscreen<HTMLDivElement>();
+  const {
+    visibleMap,
+    isVisible: isWidgetVisible,
+    toggleWidget,
+    setAllVisible,
+    resetDefaults,
+    visibleCount: dashVisibleCount,
+    totalCount: dashTotalCount,
+  } = useDashboardWidgets('recos-dashboard', RECOS_DASHBOARD_WIDGETS);
   const [filters, setFilters] = useState<FilterState>({
     statut: '',
     risque: '',
@@ -430,11 +532,264 @@ export const RecosDashboard: React.FC<RecosDashboardProps> = ({
     });
   };
 
+  const initialDescriptiveSlides = useMemo<DescriptiveStatSlide[]>(() => {
+    const total = enrichedRecos.length;
+    const denom = total || 1;
+    let done = 0;
+    let late = 0;
+    let critOpen = 0;
+    let reported = 0;
+    enrichedRecos.forEach((r) => {
+      if (r.statut === 'R') done += 1;
+      if (r.late) late += 1;
+      if (r.risque === 'C' && r.statut !== 'R') critOpen += 1;
+      if (r.report && r.report.trim().length > 0) reported += 1;
+    });
+    const pctDone = Math.round((done / denom) * 100);
+
+    const statusCounts = STATUT_ORDER.map((st) => ({
+      statut: st,
+      label: STATUT_LABELS[st],
+      color: STATUT_COLORS[st],
+      count: enrichedRecos.filter((r) => r.statut === st).length,
+    }));
+
+    const initMatrix: Record<Risque, Record<Statut, number>> = {
+      C: { R: 0, A: 0, P: 0, N: 0 },
+      J: { R: 0, A: 0, P: 0, N: 0 },
+      O: { R: 0, A: 0, P: 0, N: 0 },
+    };
+    enrichedRecos.forEach((r) => {
+      initMatrix[r.risque][r.statut] += 1;
+    });
+
+    const initCycles = cycleKeys
+      .map((k) => ({
+        key: k,
+        name: getCycleName(k),
+        total: enrichedRecos.filter((r) => r.cycle === k).length,
+        done: enrichedRecos.filter((r) => r.cycle === k && r.statut === 'R').length,
+      }))
+      .filter((c) => c.total > 0);
+
+    const initDirections = directionKeys
+      .map((k) => ({
+        key: k,
+        name: getDirectionName(k),
+        total: enrichedRecos.filter((r) => r.direction === k).length,
+        done: enrichedRecos.filter((r) => r.direction === k && r.statut === 'R').length,
+      }))
+      .filter((d) => d.total > 0);
+
+    return [
+      {
+        id: 'rd-kpi',
+        category: 'Indicateurs clés · Vue exécutive',
+        title: 'Bandeau des 5 Indicateurs Recos',
+        natureDescription:
+          'Cinq cartes de synthèse calculées sur les données initiales non filtrées du référentiel des recommandations.',
+        whatItExplains:
+          'Elles mesurent le stock total, le taux de réalisation (%), le nombre de retards sur échéance, les critiques encore ouvertes et les reports de délai.',
+        liveSummary: [
+          `${total} recommandation(s) au total · ${done} réalisée(s) soit ${pctDone}%.`,
+          `${late} en retard (échéance dépassée non réalisée) · ${critOpen} critique(s) ouverte(s) · ${reported} report(s).`,
+        ],
+        interpretations: [
+          {
+            label: 'Taux de réalisation positif (+%)',
+            tone: 'positive',
+            explanation: 'Plus le pourcentage approche 100%, plus les plans d’action sont apurés.',
+          },
+          {
+            label: 'En retard / Critiques ouvertes (> 0)',
+            tone: 'critical',
+            explanation: 'Exposition directe à des faiblesses majeures ou critiques non corrigées dans les délais.',
+          },
+          {
+            label: 'Reports (> 0)',
+            tone: 'warning',
+            explanation: 'Indique des prolongations de délai initial : un volume élevé signale des blocages récurrents.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 text-xs">
+            <div className="rounded-lg border border-slate-200 bg-white p-3 text-slate-900">
+              <div className="text-[11px] text-slate-500">Recommandations</div>
+              <div className="mt-1 font-mono text-xl font-bold">{total}</div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white p-3 text-slate-900">
+              <div className="text-[11px] text-slate-500">Taux de réalisation</div>
+              <div className="mt-1 font-mono text-xl font-bold text-emerald-700">{pctDone}%</div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white p-3 text-slate-900">
+              <div className="text-[11px] text-slate-500">En retard</div>
+              <div className="mt-1 font-mono text-xl font-bold text-red-600">{late}</div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white p-3 text-slate-900">
+              <div className="text-[11px] text-slate-500">Critiques ouvertes</div>
+              <div className="mt-1 font-mono text-xl font-bold text-red-700">{critOpen}</div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white p-3 text-slate-900">
+              <div className="text-[11px] text-slate-500">Reports</div>
+              <div className="mt-1 font-mono text-xl font-bold text-amber-600">{reported}</div>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'rd-donut',
+        category: 'Répartition par statut · Anneau',
+        title: 'Répartition par statut',
+        natureDescription:
+          'Ventilation des recommandations initiales entre Réalisé, En attente, Reporté et Non réalisé.',
+        whatItExplains:
+          'Elle montre la proportion exacte de chaque statut et met en évidence les constats restant à traiter.',
+        liveSummary: statusCounts.map(
+          (s) => `${s.label} : ${s.count} (${Math.round((s.count / denom) * 100)}%)`
+        ),
+        interpretations: [
+          {
+            label: 'Réalisé',
+            tone: 'positive',
+            explanation: 'Recommandation mise en œuvre et clôturée.',
+          },
+          {
+            label: 'En attente / Reporté',
+            tone: 'warning',
+            explanation: 'Traitement en cours ou échéance décalée.',
+          },
+          {
+            label: 'Non réalisé',
+            tone: 'critical',
+            explanation: 'Absence de mise en œuvre : escalade requise.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-900 space-y-2">
+            {statusCounts.map((s) => (
+              <div key={s.statut} className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-3 py-2">
+                <span className="flex items-center gap-2 font-medium">
+                  <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: s.color }} />
+                  {s.label}
+                </span>
+                <span className="font-mono font-semibold tabular-nums">
+                  {s.count} ({Math.round((s.count / denom) * 100)}%)
+                </span>
+              </div>
+            ))}
+          </div>
+        ),
+      },
+      {
+        id: 'rd-matrix',
+        category: 'Analyse bivariée · Matrice',
+        title: 'Matrice Risque × Statut',
+        natureDescription:
+          'Tableau croisé des niveaux de risque (Critique, Majeur, Modéré) et des statuts de réalisation.',
+        whatItExplains:
+          'Il isole les points critiques non réalisés afin de prioriser les relances de la Direction Générale.',
+        liveSummary: [
+          `Critiques non réalisées : ${initMatrix.C.N + initMatrix.C.P + initMatrix.C.A} sur ${initMatrix.C.N + initMatrix.C.P + initMatrix.C.A + initMatrix.C.R}.`,
+        ],
+        interpretations: [
+          {
+            label: 'Ligne Critique × Non réalisé / Reporté',
+            tone: 'critical',
+            explanation: 'Zone de risque maximal exigeant une action corrective immédiate.',
+          },
+          {
+            label: 'Colonne Réalisé',
+            tone: 'positive',
+            explanation: 'Risque maîtrisé par exécution effective de la recommandation.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-900 overflow-x-auto">
+            <table className="w-full border-separate border-spacing-1.5">
+              <thead>
+                <tr className="text-[11px] text-slate-500">
+                  <th className="text-left">Risque</th>
+                  {STATUT_ORDER.map((st) => (
+                    <th key={st} className="text-center">{STATUT_LABELS[st]}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {RISQUE_ORDER.map((rk) => (
+                  <tr key={rk}>
+                    <td className="font-medium">{RISQUE_LABELS[rk]}</td>
+                    {STATUT_ORDER.map((st) => (
+                      <td
+                        key={st}
+                        className="rounded py-1.5 text-center font-mono font-bold text-white"
+                        style={{
+                          backgroundColor: RISQUE_COLORS[rk],
+                          opacity: initMatrix[rk][st] > 0 ? 0.9 : 0.2,
+                        }}
+                      >
+                        {initMatrix[rk][st]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ),
+      },
+      {
+        id: 'rd-cycles-directions',
+        category: 'Ventilation organisationnelle · Barres empilées',
+        title: 'Avancement par Cycle et par Direction',
+        natureDescription:
+          'Barres de volume ventilées par statut pour chaque cycle d’audit et chaque direction responsable.',
+        whatItExplains:
+          'Elles comparent la charge et le taux d’apurement entre processus et entités.',
+        liveSummary: [
+          `${initCycles.length} cycle(s) et ${initDirections.length} direction(s) analysés.`,
+        ],
+        interpretations: [
+          {
+            label: 'Dominante verte sur un cycle/direction',
+            tone: 'positive',
+            explanation: 'Forte maturité de clôture sur ce périmètre.',
+          },
+          {
+            label: 'Dominante rouge/orange',
+            tone: 'critical',
+            explanation: 'Concentration de retards ou reports sur cette entité.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-900 space-y-2 max-h-60 overflow-y-auto">
+            {initDirections.map((d) => (
+              <div key={d.key} className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+                <span className="truncate font-medium">{d.name}</span>
+                <span className="shrink-0 font-mono tabular-nums">
+                  {d.done}/{d.total} réalisées ({Math.round((d.done / (d.total || 1)) * 100)}%)
+                </span>
+              </div>
+            ))}
+          </div>
+        ),
+      },
+    ];
+  }, [cycleKeys, directionKeys, enrichedRecos]);
+
   const themeAttr = theme === '' ? undefined : theme;
+  const modalThemeId = mapRecosThemeToWorkflowTheme(theme);
+  const showRow1 =
+    isWidgetVisible('statusDonut') ||
+    isWidgetVisible('riskMatrix') ||
+    isWidgetVisible('cycleBars');
+  const showRow2 =
+    isWidgetVisible('directionBars') || isWidgetVisible('monthlyBars');
 
   return (
     <div
-      className={`rd ${className}`.trim()}
+      ref={containerRef}
+      data-demo-id="recos-dashboard-root"
+      className={`rd ${isFullscreen ? 'fixed inset-0 z-[75] overflow-y-auto' : ''} ${className}`.trim()}
       data-theme={themeAttr}
     >
       <header className="rd-header">
@@ -444,6 +799,67 @@ export const RecosDashboard: React.FC<RecosDashboardProps> = ({
             {recos.length} recommandations suivies · situation au{' '}
             {refDate.toLocaleDateString('fr-FR')}
           </small>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <ThematicNavMenu
+            compact
+            align="right"
+            surfaceTone={getWorkflowTheme(modalThemeId).isDarkSurface ? 'dark' : 'light'}
+            overrideDestination={showDescriptiveStats ? 'recos-stats' : 'recos-table'}
+            onBeforeNavigate={() => {
+              if (isFullscreen) {
+                void toggleFullscreen();
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="rd-btn inline-flex items-center gap-1.5 font-semibold whitespace-nowrap shrink-0"
+            onClick={() => setShowDescriptiveStats(true)}
+          >
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Statistique descriptive</span>
+          </button>
+          {onOpenAnalyticsDashboard && (
+            <button
+              type="button"
+              className="rd-btn inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              onClick={onOpenAnalyticsDashboard}
+            >
+              <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Dashboard Analytics</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="rd-btn inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            onClick={() => setShowDashboardSettings(true)}
+            title="Configurer les composants affichés"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              Paramètres ({dashVisibleCount}/{dashTotalCount})
+            </span>
+          </button>
+          <button
+            type="button"
+            className="rd-btn inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            onClick={() => void toggleFullscreen()}
+            aria-pressed={isFullscreen}
+            title={
+              isFullscreen
+                ? 'Quitter le mode plein écran (Échap)'
+                : 'Afficher le dashboard en plein écran'
+            }
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{isFullscreen ? 'Quitter plein écran' : 'Plein écran'}</span>
+          </button>
         </div>
 
         <label className="rd-field rd-theme-field" htmlFor={`${uid}-theme`}>
@@ -573,42 +989,66 @@ export const RecosDashboard: React.FC<RecosDashboardProps> = ({
       </header>
 
       <main className="rd-main">
+        {dashVisibleCount === 0 && (
+          <section className="rd-card flex flex-col items-center justify-center gap-3 py-10 text-center">
+            <SlidersHorizontal className="h-6 w-6 opacity-60" aria-hidden="true" />
+            <div>
+              <h2 className="rd-h2 mb-1">Aucun composant dashboard affiché</h2>
+              <p className="text-xs opacity-75">
+                Ouvrez la fenêtre Paramètres pour sélectionner les blocs à afficher.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="rd-btn inline-flex items-center gap-1.5"
+              onClick={() => setShowDashboardSettings(true)}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Configurer les composants</span>
+            </button>
+          </section>
+        )}
+
         {/* 5 indicateurs */}
-        <section className="rd-kpis" aria-label="Indicateurs clés">
-          <div className="rd-card rd-kpi">
-            <span className="rd-kpi-label">Recommandations</span>
-            <b className="rd-kpi-val">{kpis.totalFiltered}</b>
-            <span className="rd-kpi-sub">dans la sélection</span>
-          </div>
+        {isWidgetVisible('kpis') && (
+          <section className="rd-kpis" aria-label="Indicateurs clés">
+            <div className="rd-card rd-kpi">
+              <span className="rd-kpi-label">Recommandations</span>
+              <b className="rd-kpi-val">{kpis.totalFiltered}</b>
+              <span className="rd-kpi-sub">dans la sélection</span>
+            </div>
 
-          <div className="rd-card rd-kpi">
-            <span className="rd-kpi-label">Taux de réalisation</span>
-            <b className="rd-kpi-val">{kpis.pctDone}%</b>
-            <span className="rd-kpi-sub">{kpis.done} réalisées</span>
-          </div>
+            <div className="rd-card rd-kpi">
+              <span className="rd-kpi-label">Taux de réalisation</span>
+              <b className="rd-kpi-val">{kpis.pctDone}%</b>
+              <span className="rd-kpi-sub">{kpis.done} réalisées</span>
+            </div>
 
-          <div className="rd-card rd-kpi">
-            <span className="rd-kpi-label">En retard</span>
-            <b className="rd-kpi-val">{kpis.late}</b>
-            <span className="rd-kpi-sub">échéance dépassée, non réalisées</span>
-          </div>
+            <div className="rd-card rd-kpi">
+              <span className="rd-kpi-label">En retard</span>
+              <b className="rd-kpi-val">{kpis.late}</b>
+              <span className="rd-kpi-sub">échéance dépassée, non réalisées</span>
+            </div>
 
-          <div className="rd-card rd-kpi">
-            <span className="rd-kpi-label">Critiques ouvertes</span>
-            <b className="rd-kpi-val">{kpis.critOpen}</b>
-            <span className="rd-kpi-sub">risque critique non réalisé</span>
-          </div>
+            <div className="rd-card rd-kpi">
+              <span className="rd-kpi-label">Critiques ouvertes</span>
+              <b className="rd-kpi-val">{kpis.critOpen}</b>
+              <span className="rd-kpi-sub">risque critique non réalisé</span>
+            </div>
 
-          <div className="rd-card rd-kpi">
-            <span className="rd-kpi-label">Reports</span>
-            <b className="rd-kpi-val">{kpis.reported}</b>
-            <span className="rd-kpi-sub">délai prolongé</span>
-          </div>
-        </section>
+            <div className="rd-card rd-kpi">
+              <span className="rd-kpi-label">Reports</span>
+              <b className="rd-kpi-val">{kpis.reported}</b>
+              <span className="rd-kpi-sub">délai prolongé</span>
+            </div>
+          </section>
+        )}
 
         {/* Ligne 1 : Anneau statuts, Matrice Risque x Statut, Avancement par cycle */}
-        <section className="rd-grid" aria-label="Analyse par statut, risque et cycle">
-          <div className="rd-card">
+        {showRow1 && (
+          <section className="rd-grid" aria-label="Analyse par statut, risque et cycle">
+            {isWidgetVisible('statusDonut') && (
+              <div className="rd-card">
             <h2 className="rd-h2">Répartition par statut</h2>
             <div className="rd-dn">
               <div
@@ -657,7 +1097,9 @@ export const RecosDashboard: React.FC<RecosDashboardProps> = ({
               </div>
             </div>
           </div>
+            )}
 
+          {isWidgetVisible('riskMatrix') && (
           <div className="rd-card">
             <h2 className="rd-h2">Risque × statut</h2>
             <div className="rd-hm">
@@ -699,7 +1141,9 @@ export const RecosDashboard: React.FC<RecosDashboardProps> = ({
               ))}
             </div>
           </div>
+          )}
 
+          {isWidgetVisible('cycleBars') && (
           <div className="rd-card">
             <h2 className="rd-h2">Avancement par cycle</h2>
             <div>
@@ -741,10 +1185,14 @@ export const RecosDashboard: React.FC<RecosDashboardProps> = ({
               })}
             </div>
           </div>
+          )}
         </section>
+        )}
 
         {/* Ligne 2 : Avancement par direction et Échéances par mois */}
+        {showRow2 && (
         <section className="rd-grid-wide" aria-label="Analyse par direction et échéances">
+          {isWidgetVisible('directionBars') && (
           <div className="rd-card">
             <h2 className="rd-h2">Avancement par direction</h2>
             <div>
@@ -786,7 +1234,9 @@ export const RecosDashboard: React.FC<RecosDashboardProps> = ({
               })}
             </div>
           </div>
+          )}
 
+          {isWidgetVisible('monthlyBars') && (
           <div className="rd-card">
             <h2 className="rd-h2">
               Échéances par mois (délai initial ou reporté)
@@ -824,9 +1274,12 @@ export const RecosDashboard: React.FC<RecosDashboardProps> = ({
               )}
             </div>
           </div>
+          )}
         </section>
+        )}
 
         {/* Tableau détaillé */}
+        {isWidgetVisible('detailsTable') && (
         <section className="rd-card" aria-label="Détail des recommandations">
           <h2 className="rd-h2">
             Détail des recommandations{' '}
@@ -889,7 +1342,29 @@ export const RecosDashboard: React.FC<RecosDashboardProps> = ({
             </table>
           </div>
         </section>
+        )}
       </main>
+
+      <DescriptiveStatsCarouselModal
+        isOpen={showDescriptiveStats}
+        onClose={() => setShowDescriptiveStats(false)}
+        title="Tableau Recos"
+        subtitle="Compréhension guidée des indicateurs initiaux, statuts et matrices risque × statut"
+        slides={initialDescriptiveSlides}
+        statsDestinationId="recos-stats"
+      />
+
+      <DashboardSettingsModal
+        isOpen={showDashboardSettings}
+        onClose={() => setShowDashboardSettings(false)}
+        title="Suivi des Recommandations"
+        widgets={RECOS_DASHBOARD_WIDGETS}
+        visibleMap={visibleMap}
+        onToggleWidget={toggleWidget}
+        onSetAllVisible={setAllVisible}
+        onResetDefaults={resetDefaults}
+        workflowThemeId={modalThemeId}
+      />
     </div>
   );
 };

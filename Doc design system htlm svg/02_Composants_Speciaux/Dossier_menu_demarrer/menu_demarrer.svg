@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 370" width="580" height="370" data-design-system="E-audit" data-category="02 · Menu Démarrer" data-motion-engine="remotion-three-paper-gsap">
+  <title>Menu Démarrer (Générateur Templates)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="580" height="370" fill="#F4E5E7"/>
+  <g id="menu-demarrer-popover" data-motion-node="menu-demarrer-popover" data-motion-hint="scale-up">
+      <rect x="30" y="24" width="520" height="322" rx="14" fill="#FFFFFF" stroke="#8B0000" stroke-width="1.5" filter="url(#ea-shadow-lg)"/>
+      <rect x="30" y="24" width="520" height="48" rx="14" fill="#5F0B14"/>
+      <text x="50" y="53" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Menu Démarrer · Modèles de Commandes E-audit</text><g id="tpl-prep-prog" data-motion-node="tpl-prep-prog">
+        <rect x="46" y="86" width="488" height="42" rx="8" fill="#FAF1F2" stroke="#E2C2C7"/>
+        <text x="62" y="104" font-family="Plus Jakarta Sans, sans-serif" font-size="11.8" font-weight="700" fill="#2A0A0E">1. Préparation · Programme de travail Trésorerie</text>
+        <text x="62" y="119" font-family="JetBrains Mono, monospace" font-size="10" fill="#6D3B42">Type 1 · 2 tables · Norme 13.6</text>
+      </g><g id="tpl-real-aa200" data-motion-node="tpl-real-aa200">
+        <rect x="46" y="136" width="488" height="42" rx="8" fill="#FAF1F2" stroke="#E2C2C7"/>
+        <text x="62" y="154" font-family="Plus Jakarta Sans, sans-serif" font-size="11.8" font-weight="700" fill="#2A0A0E">2. Réalisation · Feuille couverture AA200 Caisse</text>
+        <text x="62" y="169" font-family="JetBrains Mono, monospace" font-size="10" fill="#6D3B42">Type 2 · 9 tables · Norme 14.1</text>
+      </g><g id="tpl-concl-frap" data-motion-node="tpl-concl-frap">
+        <rect x="46" y="186" width="488" height="42" rx="8" fill="#FAF1F2" stroke="#E2C2C7"/>
+        <text x="62" y="204" font-family="Plus Jakarta Sans, sans-serif" font-size="11.8" font-weight="700" fill="#2A0A0E">3. Conclusion · FRAP 5C Écart de caisse Treichville</text>
+        <text x="62" y="219" font-family="JetBrains Mono, monospace" font-size="10" fill="#6D3B42">Type 3 · 6 tables · Norme 14.3</text>
+      </g><g id="tpl-recos-cpt" data-motion-node="tpl-recos-cpt">
+        <rect x="46" y="236" width="488" height="42" rx="8" fill="#FAF1F2" stroke="#E2C2C7"/>
+        <text x="62" y="254" font-family="Plus Jakarta Sans, sans-serif" font-size="11.8" font-weight="700" fill="#2A0A0E">4. Révision · Recos contrôle des comptes (571)</text>
+        <text x="62" y="269" font-family="JetBrains Mono, monospace" font-size="10" fill="#6D3B42">Type 3 · 6 tables · ISA 330</text>
+      </g><g id="tpl-demo-full" data-motion-node="tpl-demo-full">
+        <rect x="46" y="286" width="488" height="42" rx="8" fill="#8B0000" stroke="#8B0000"/>
+        <text x="62" y="304" font-family="Plus Jakarta Sans, sans-serif" font-size="11.8" font-weight="700" fill="#FFFFFF">Charger la session démo complète (Banque Atlantique)</text>
+        <text x="62" y="319" font-family="JetBrains Mono, monospace" font-size="10" fill="#FECDD3">Action globale · 12 Natures</text>
+      </g></g>
+</svg>

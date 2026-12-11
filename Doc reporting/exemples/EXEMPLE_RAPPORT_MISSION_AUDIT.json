@@ -1,0 +1,89 @@
+{
+  "schema_version": "1.0.0",
+  "report_id": "rapport-dynamique-mission-audit-2026",
+  "metadata": {
+    "dashboard_id": "mission-audit",
+    "titre": "Rapport Exécutif — Avancement Documentaire & Gantt des Branches Workflow",
+    "sous_titre": "Analyse transversale des 2 956 documents [MSN-01 à MSN-03]",
+    "date_generation": "2026-12-06T17:20:00Z",
+    "source_donnees": "dashboard_mission_audit_statistiques_descriptives.json",
+    "composant_variable_utilisee": "TOUS",
+    "composants_retenus_codes": ["MSN-01", "MSN-02", "MSN-03"],
+    "composants_retenus_numeros": [1, 2, 3],
+    "nombre_chapitres_dynamiques": 2,
+    "visuels_dashboard_integres": true,
+    "nombre_visuels_integres": 3,
+    "logique_structuration": "Chapitre 1 regroupe le bandeau qualité/complétude (MSN-01) et l'entonnoir de statuts (MSN-02) ; Chapitre 2 ventile cet avancement sur les 9 branches par millésime et espace (MSN-03)."
+  },
+  "synthese_executive": {
+    "verdict_global": "SOUS VIGILANCE CRITIQUE",
+    "points_cles": [
+      "30 % de validation globale (892 / 2 956 documents) avec un goulot de 1 526 documents À faire (51,6 %) et 2 300 contenus vierges.",
+      "94 notes de revue Manager ouvertes (0 levées) et 1 062 échéances échues non validées pèsent sur le cycle de supervision (2 198 docs sans revue manager).",
+      "Avancement homogène entre Workflow et Team Workflow mais décroissant par exercice : 68 % en 2024, 38 % en 2025, 20 % en 2026 (branches SAR à 0 document)."
+    ]
+  },
+  "chapitres": [
+    {
+      "numero_chapitre": 1,
+      "titre_chapitre": "Complétude Documentaire, Goulots de Production & Supervision Manager",
+      "axe_thematique": "Entonnoir de validation et alertes de qualité documentaire",
+      "composants_lies": [
+        { "code_svg": "MSN-01", "numero": 1, "id": "travaux-kpi", "nature_statistique_descriptive": "INDICATEURS GLOBAUX · TOUS WORKFLOWS", "titre": "Bandeau KPI d’avancement des travaux" },
+        { "code_svg": "MSN-02", "numero": 2, "id": "travaux-statuts", "nature_statistique_descriptive": "DISTRIBUTION DES ÉTATS · BARRE SEGMENTÉE", "titre": "Répartition des statuts de mission" }
+      ],
+      "visuels_dashboard": [
+        { "id_visuel": "vis_msn_01", "titre": "[MSN-01] Bandeau KPI d'avancement des travaux", "codes_svg": ["MSN-01"], "composants_numeros": [1], "type_visuel": "6 cartes KPI" },
+        { "id_visuel": "vis_msn_02", "titre": "[MSN-02] Répartition des statuts de mission (2 956 docs)", "codes_svg": ["MSN-02"], "composants_numeros": [2], "type_visuel": "Barre segmentée 100 %" }
+      ],
+      "justification_regroupement_par_metriques": "Les 306 documents En revue et 1 526 À faire de MSN-02 expliquent directement les 2 198 dossiers sans revue Manager et les 2 300 contenus Word vierges révélés par MSN-01.",
+      "tableaux_et_metriques_consolides": {
+        "repartition_statuts": [
+          { "statut": "Validés", "effectif": 892, "part_pct": "30,2 %", "observation": "Dossiers clôturés" },
+          { "statut": "En revue", "effectif": 306, "part_pct": "10,4 %", "observation": "File d'attente Manager (+10 pts potentiels)" },
+          { "statut": "En cours", "effectif": 232, "part_pct": "7,8 %", "observation": "Rédaction engagée" },
+          { "statut": "À faire", "effectif": 1526, "part_pct": "51,6 %", "observation": "Reliquat à initialiser" }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": ["Aucun document n'est bloqué par verrouillage PIN (0 élément verrouillé)."],
+        "points_vigilance": ["306 documents En revue attendent une validation Manager qui permettrait de dépasser 40 % de taux validé."],
+        "alertes_critiques": ["1 062 échéances échues non validées et 94 notes de revue ouvertes nécessitent un apurement immédiat."]
+      },
+      "decisions_et_actions_chapitre": [
+        "Solder les 306 dossiers En revue et traiter les 94 notes de revue Manager ouvertes sous 10 jours."
+      ]
+    },
+    {
+      "numero_chapitre": 2,
+      "titre_chapitre": "Maturité Comparée des Exercices 2024–2026 & Espaces Workflow",
+      "axe_thematique": "Progression par branche d'arborescence",
+      "composants_lies": [
+        { "code_svg": "MSN-03", "numero": 3, "id": "travaux-gantt-branches", "nature_statistique_descriptive": "GANTT D’AVANCEMENT · BARRES PAR BRANCHE", "titre": "Gantt d’avancement par branche workflow" }
+      ],
+      "visuels_dashboard": [
+        { "id_visuel": "vis_msn_03", "titre": "[MSN-03] Gantt d'avancement par branche workflow (9 branches)", "codes_svg": ["MSN-03"], "composants_numeros": [3], "type_visuel": "Gantt horizontal par branche" }
+      ],
+      "justification_regroupement_par_metriques": "MSN-03 éclaire le poids exact de l'exercice 2026 (938 docs par espace à 20 % validés) dans le stock global À faire identifié au Chapitre 1.",
+      "tableaux_et_metriques_consolides": {
+        "branches_actives": [
+          { "branche": "Workflow · Exercice 2024", "valides": 122, "total": 180, "taux_pct": "68 %" },
+          { "branche": "Workflow · Exercice 2025", "valides": 136, "total": 360, "taux_pct": "38 %" },
+          { "branche": "Workflow · Exercice 2026", "valides": 188, "total": 938, "taux_pct": "20 %" },
+          { "branche": "Team Workflow · Exercices 2024–2026", "valides": 446, "total": 1478, "taux_pct": "30 %" }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": ["L'exercice 2024 atteint 68 % de validation dans chacun des deux espaces actifs (122/180)."],
+        "points_vigilance": ["Les branches Service Audit & Risques (sar-ex-2025 à 2027) sont vierges à 0 document."],
+        "alertes_critiques": ["L'exercice 2026 concentre 1 112 documents À faire sur les 1 526 totaux (556 × 2 espaces)."]
+      },
+      "decisions_et_actions_chapitre": [
+        "Finaliser la clôture du reliquat 2024 (37 docs/espace) puis accélérer la revue des 42 docs En revue de 2025."
+      ]
+    }
+  ],
+  "plan_actions_consolide": [
+    { "priorite": "P1 — Immédiat (J+7)", "chapitres_sources": ["Chapitre 1 (MSN-01, MSN-02)"], "constat_chiffre": "306 docs En revue · 94 notes ouvertes · 1 062 échéances échues", "action_requise": "Vague de revue Manager et clôture des 94 notes ouvertes", "impact_attendu": "Passage du taux validé de 30 % à 40,6 %", "responsable": "Managers d'Audit" }
+  ]
+}

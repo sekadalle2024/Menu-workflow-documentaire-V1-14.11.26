@@ -1,0 +1,289 @@
+{
+  "schema_version": "1.0.0",
+  "report_id": "simu-n8n-plan-audit-pln01-03-05-07",
+  "metadata": {
+    "dashboard_id": "plan-audit",
+    "titre": "Simulation Agent n8n — Plan d'Audit 2026 : Pilotage, Criticité, Surcharges & Gantt",
+    "sous_titre": "Réponse simulée du workflow n8n pour [Composant = PLN-01, PLN-03, PLN-05, PLN-07]",
+    "date_generation": "2026-12-06T18:16:04.354Z",
+    "source_donnees": "dashboard_plan_audit_statistiques_descriptives.json",
+    "composant_variable_utilisee": "PLN-01, PLN-03, PLN-05, PLN-07",
+    "composants_retenus_codes": [
+      "PLN-01",
+      "PLN-03",
+      "PLN-05",
+      "PLN-07"
+    ],
+    "composants_retenus_numeros": [
+      1,
+      3,
+      5,
+      7
+    ],
+    "nombre_chapitres_dynamiques": 2,
+    "visuels_dashboard_integres": true,
+    "nombre_visuels_integres": 4,
+    "logique_structuration": "Regroupement dynamique opéré par l'Agent Analyst n8n : Chapitre 1 associe le bandeau KPI global (PLN-01) et la matrice Criticité × Statut (PLN-03) pour quantifier l'écart de +0,25 j ; Chapitre 2 croise la charge auditeurs 08h/j (PLN-05) avec le Gantt annuel (PLN-07) pour identifier les ressources et missions responsables des retards."
+  },
+  "synthese_executive": {
+    "verdict_global": "SOUS VIGILANCE CRITIQUE",
+    "points_cles": [
+      "Avancement pondéré à 70 % sur 12 missions (279/444 tâches clôturées) et 1147h/1480h consommées (77.5 %).",
+      "Écart moyen positif de +0,25 j porté par 4 missions En retard : 1 Critique (IND-26-05 Achats, +4j), 1 Élevée (IND-26-03 Qualité, +3j) et 2 Moyennes.",
+      "3 auditeurs sur 5 enregistrent des journées >08h/j (TAK 3 j, OHA 2 j, MGR 1 j) et deux profils dépassent leur prévu horaire (SEK +16,8h, MGR +11,6h)."
+    ]
+  },
+  "chapitres": [
+    {
+      "numero_chapitre": 1,
+      "titre_chapitre": "Pilotage Exécutif du Plan & Cartographie Criticité × Retard",
+      "axe_thematique": "Gouvernance globale et exposition critique sur échéances",
+      "composants_lies": [
+        {
+          "code_svg": "PLN-01",
+          "numero": 1,
+          "id": "kpi-pilotage",
+          "nature_statistique_descriptive": "INDICATEURS CLÉS · VUE EXÉCUTIVE",
+          "titre": "Bandeau KPI de Pilotage du Plan annuel"
+        },
+        {
+          "code_svg": "PLN-03",
+          "numero": 3,
+          "id": "matrice-risque-statut",
+          "nature_statistique_descriptive": "ANALYSE BIVARIÉE · TABLEAU DE CONTINGENCE",
+          "titre": "Matrice Criticité × Statut Planning"
+        }
+      ],
+      "visuels_dashboard": [
+        {
+          "id_visuel": "simu_pln_01",
+          "titre": "[PLN-01] Bandeau KPI de Pilotage du Plan annuel",
+          "codes_svg": [
+            "PLN-01"
+          ],
+          "composants_numeros": [
+            1
+          ],
+          "type_visuel": "Cartes KPI & jauge"
+        },
+        {
+          "id_visuel": "simu_pln_03",
+          "titre": "[PLN-03] Matrice Criticité × Statut Planning",
+          "codes_svg": [
+            "PLN-03"
+          ],
+          "composants_numeros": [
+            3
+          ],
+          "type_visuel": "Tableau de contingence"
+        }
+      ],
+      "justification_regroupement_par_metriques": "PLN-01 signale un écart calendaire moyen de +0,25 j (4 missions en retard vs 4 en avance) et PLN-03 démontre que ces retards touchent directement 1 mission Critique et 1 mission Élevée.",
+      "tableaux_et_metriques_consolides": {
+        "matrice_criticite_statut": [
+          {
+            "criticite": "Critique",
+            "en_retard": 1,
+            "normal": 2,
+            "en_avance": 1,
+            "total": 4
+          },
+          {
+            "criticite": "Élevé",
+            "en_retard": 1,
+            "normal": 1,
+            "en_avance": 3,
+            "total": 5
+          },
+          {
+            "criticite": "Moyen",
+            "en_retard": 2,
+            "normal": 1,
+            "en_avance": 0,
+            "total": 3
+          }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": [
+          "Consommation globale maîtrisée à 77.5 % (1147h/1480h) pour 70 % d'avancement ; 3 missions Élevées et 1 Critique sont En avance."
+        ],
+        "points_vigilance": [
+          "2 missions de criticité Moyenne sont En retard sur 3 au total."
+        ],
+        "alertes_critiques": [
+          "La cellule Critique × En retard (1 mission) demande un arbitrage immédiat."
+        ]
+      },
+      "decisions_et_actions_chapitre": [
+        "Réallouer des heures issues des 4 missions En avance vers les 2 dossiers Critique/Élevé en retard."
+      ]
+    },
+    {
+      "numero_chapitre": 2,
+      "titre_chapitre": "Surcharges Auditeurs (08h/j) & Positionnement Gantt des Retards 2026",
+      "axe_thematique": "Capacité opérationnelle et séquencement annuel",
+      "composants_lies": [
+        {
+          "code_svg": "PLN-05",
+          "numero": 5,
+          "id": "charge-auditeurs",
+          "nature_statistique_descriptive": "CAPACITÉ DES RESSOURCES · RÉFÉRENTIEL 08H/J",
+          "titre": "Charge & Performance Auditeurs (08h/j)"
+        },
+        {
+          "code_svg": "PLN-07",
+          "numero": 7,
+          "id": "gantt-etats-avancement",
+          "nature_statistique_descriptive": "GANTT & ÉTATS D’AVANCEMENT · NIVEAUX 1 & 2",
+          "titre": "Gantt Planning & États d’avancement des missions"
+        }
+      ],
+      "visuels_dashboard": [
+        {
+          "id_visuel": "simu_pln_05",
+          "titre": "[PLN-05] Charge & Performance Auditeurs (08h/j)",
+          "codes_svg": [
+            "PLN-05"
+          ],
+          "composants_numeros": [
+            5
+          ],
+          "type_visuel": "Barres de charge 08h/j"
+        },
+        {
+          "id_visuel": "simu_pln_07",
+          "titre": "[PLN-07] Gantt Planning & États d'avancement",
+          "codes_svg": [
+            "PLN-07"
+          ],
+          "composants_numeros": [
+            7
+          ],
+          "type_visuel": "Frise Gantt Jan-Déc 2026"
+        }
+      ],
+      "justification_regroupement_par_metriques": "Les journées >08h/j de TAK (3 j), OHA (2 j) et MGR (1 j) dans PLN-05 s'expliquent par la simultanéité de missions sur la frise PLN-07 où IND-26-05 (+4j), IND-26-03 (+3j), IND-26-11 (+3j) et IND-26-08 (+2j) concentrent les glissements.",
+      "tableaux_et_metriques_consolides": {
+        "charge_auditeurs": [
+          {
+            "auditor": "OHA",
+            "missions": 9,
+            "heures_planifiees": 504,
+            "heures_pointees": 500.7,
+            "ecart_heures": -3.3,
+            "jours_surcharge_gt_8h": 2,
+            "taux_utilisation_pct": 99
+          },
+          {
+            "auditor": "SEK",
+            "missions": 6,
+            "heures_planifiees": 288,
+            "heures_pointees": 304.8,
+            "ecart_heures": 16.8,
+            "jours_surcharge_gt_8h": 0,
+            "taux_utilisation_pct": 100
+          },
+          {
+            "auditor": "JFK",
+            "missions": 8,
+            "heures_planifiees": 408,
+            "heures_pointees": 394.8,
+            "ecart_heures": -13.2,
+            "jours_surcharge_gt_8h": 0,
+            "taux_utilisation_pct": 97
+          },
+          {
+            "auditor": "TAK",
+            "missions": 9,
+            "heures_planifiees": 552,
+            "heures_pointees": 518,
+            "ecart_heures": -34,
+            "jours_surcharge_gt_8h": 3,
+            "taux_utilisation_pct": 94
+          },
+          {
+            "auditor": "MGR",
+            "missions": 4,
+            "heures_planifiees": 264,
+            "heures_pointees": 275.6,
+            "ecart_heures": 11.6,
+            "jours_surcharge_gt_8h": 1,
+            "taux_utilisation_pct": 100
+          }
+        ],
+        "missions_en_glissement_gantt": [
+          {
+            "code": "IND-26-03",
+            "direction": "Direction Qualité & Méthodes",
+            "risque": "Élevé",
+            "avancement_pct": 100,
+            "ecart_jours": "+3j",
+            "heures": "198h / 120h"
+          },
+          {
+            "code": "IND-26-05",
+            "direction": "Direction Achats Industriels",
+            "risque": "Critique",
+            "avancement_pct": 86,
+            "ecart_jours": "+4j",
+            "heures": "188h / 120h"
+          },
+          {
+            "code": "IND-26-08",
+            "direction": "Direction Ressources Humaines Usine",
+            "risque": "Moyen",
+            "avancement_pct": 63,
+            "ecart_jours": "+2j",
+            "heures": "168.8h / 120h"
+          },
+          {
+            "code": "IND-26-11",
+            "direction": "Direction Supply Chain & Logistique",
+            "risque": "Moyen",
+            "avancement_pct": 16,
+            "ecart_jours": "+3j",
+            "heures": "150.4h / 120h"
+          }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": [
+          "JFK maintient -13,2h d'écart sans aucune journée en surcharge ; IND-26-06 OT/SCADA finit à 100 % avec -3j d'avance."
+        ],
+        "points_vigilance": [
+          "SEK (+16,8h) et MGR (+11,6h) affichent un dépassement horaire net positif."
+        ],
+        "alertes_critiques": [
+          "IND-26-05 (Achats, Critique) cumule +4j de retard et 188h pointées sur 120h budgétées à 86 % d'avancement."
+        ]
+      },
+      "decisions_et_actions_chapitre": [
+        "Clôturer en priorité IND-26-05 et lisser les tâches T3/T4 pour supprimer les chevauchements >08h/j de TAK et OHA."
+      ]
+    }
+  ],
+  "plan_actions_consolide": [
+    {
+      "priorite": "P1 — Immédiat (J+7)",
+      "chapitres_sources": [
+        "Chapitre 1 (PLN-01, PLN-03)",
+        "Chapitre 2 (PLN-07)"
+      ],
+      "constat_chiffre": "IND-26-05 Critique à 86 % (+4j)",
+      "action_requise": "Point de déblocage Manager & Achats Industriels",
+      "impact_attendu": "Apurement du retard Critique",
+      "responsable": "Chef de mission & MGR"
+    },
+    {
+      "priorite": "P2 — Court terme (J+15)",
+      "chapitres_sources": [
+        "Chapitre 2 (PLN-05, PLN-07)"
+      ],
+      "constat_chiffre": "TAK 3j >08h · OHA 2j >08h · SEK +16,8h",
+      "action_requise": "Lissage hebdomadaire du Gantt 08h/j sur IND-26-08 et IND-26-11",
+      "impact_attendu": "Retour à 0 jour de surcharge",
+      "responsable": "Responsable Planification Audit"
+    }
+  ]
+}

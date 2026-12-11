@@ -4,6 +4,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   BarChart3,
+  BookOpen,
   Briefcase,
   Building2,
   CalendarPlus,
@@ -15,6 +16,7 @@ import {
   Clock,
   CopyPlus,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   Filter,
   FolderKanban,
@@ -23,7 +25,9 @@ import {
   Layers,
   ListTodo,
   Mail,
+  Maximize2,
   Menu,
+  Minimize2,
   Palette,
   Plus,
   RefreshCw,
@@ -32,6 +36,7 @@ import {
   Send,
   Share2,
   ShieldAlert,
+  SlidersHorizontal,
   SquarePen,
   Target,
   Trash2,
@@ -105,6 +110,17 @@ import {
   WORKFLOW_THEMES,
   WorkflowThemeId,
 } from '../utils/workflowTheme';
+import {
+  DescriptiveStatsCarouselModal,
+  DescriptiveStatSlide,
+} from './DescriptiveStatsCarouselModal';
+import { DashboardSettingsModal } from './DashboardSettingsModal';
+import { NavDestinationId, ThematicNavMenu } from './ThematicNavMenu';
+import {
+  DashboardWidgetDef,
+  useDashboardFullscreen,
+  useDashboardWidgets,
+} from '../utils/dashboardVisibility';
 
 export type AuditPlanPanelMode =
   | 'integrer'
@@ -128,6 +144,7 @@ interface AuditPlanWorkflowPanelProps {
   scopeNodeId?: string;
   initialMode?: AuditPlanPanelMode;
   initialModeNonce?: number;
+  openStatsNonce?: number;
   initialMissionId?: string;
   initialStepId?: string;
   userSignature: string;
@@ -245,7 +262,14 @@ interface AuditPlanWorkflowPanelProps {
     scopeNodeId?: string
   ) => void;
   onShareNodeById?: (nodeId: string) => void;
+  onOpenFullPage?: (
+    mode: AuditPlanPanelMode,
+    missionId?: string,
+    stepId?: string
+  ) => void;
+  onModeChange?: (mode: AuditPlanPanelMode) => void;
   compact?: boolean;
+  fullscreenNav?: React.ReactNode;
 }
 
 const MONTHS_SHORT = [
@@ -261,6 +285,57 @@ const MONTHS_SHORT = [
   'Oct',
   'Nov',
   'Déc',
+];
+
+const PLAN_DASHBOARD_WIDGETS: DashboardWidgetDef[] = [
+  {
+    id: 'kpiBar',
+    label: 'Bandeau KPI synthétique (4 cartes)',
+    description: 'Missions & risques critiques, budget / heures pointées, tâches 08h/j et écart moyen.',
+    group: 'En-tête',
+  },
+  {
+    id: 'filterToolbar',
+    label: 'Barre de filtrage Criticité & actions',
+    description: 'Filtres rapides par criticité, raccourcis Gantt et export Excel.',
+    group: 'Contrôles',
+  },
+  {
+    id: 'statusDonut',
+    label: 'Répartition par Statut Planning',
+    description: 'Graphique en anneau interactif (En avance, Normal, En retard).',
+    group: 'Ligne 1',
+  },
+  {
+    id: 'riskMatrix',
+    label: 'Matrice Criticité × Statut Planning',
+    description: 'Tableau croisé interactif filtrant les missions par risque et statut.',
+    group: 'Ligne 1',
+  },
+  {
+    id: 'budgetChart',
+    label: 'Budget vs Heures Pointées par Mission',
+    description: 'Histogramme comparatif des heures budgétées et pointées (08h/j).',
+    group: 'Ligne 2',
+  },
+  {
+    id: 'auditorWorkload',
+    label: 'Charge & Performance Auditeurs (08h/j)',
+    description: 'Suivi de la charge horaire par auditeur et alertes de surcharge (>08h/j).',
+    group: 'Ligne 2',
+  },
+  {
+    id: 'directionSummary',
+    label: 'Avancement par Direction auditée',
+    description: 'Tableau de synthèse des missions, heures et retards par direction.',
+    group: 'Ligne 3',
+  },
+  {
+    id: 'missionsPortfolio',
+    label: 'Portefeuille des missions',
+    description: 'Liste détaillée des missions filtrées avec accès direct au Gantt.',
+    group: 'Ligne 3',
+  },
 ];
 
 function dayOfYearForYear(isoDate: string, year = '2026'): number {
@@ -315,6 +390,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
   scopeNodeId,
   initialMode = 'integrer',
   initialModeNonce = 0,
+  openStatsNonce = 0,
   initialMissionId,
   initialStepId,
   userSignature,
@@ -344,7 +420,10 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
   onAddPlanRubrique,
   onSortPlanMissions,
   onShareNodeById,
+  onOpenFullPage,
+  onModeChange,
   compact = false,
+  fullscreenNav,
 }) => {
   const [localThemeId, setLocalThemeId] = useState<WorkflowThemeId>(() =>
     loadSavedWorkflowTheme()
@@ -397,6 +476,22 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
   };
 
   const [mode, setMode] = useState<AuditPlanPanelMode>(initialMode);
+  const [showDescriptiveStats, setShowDescriptiveStats] = useState(false);
+  const [showDashboardSettings, setShowDashboardSettings] = useState(false);
+  const {
+    containerRef: panelContainerRef,
+    isFullscreen,
+    toggleFullscreen,
+  } = useDashboardFullscreen<HTMLElement>();
+  const {
+    visibleMap: dashVisibleMap,
+    isVisible: isDashWidgetVisible,
+    toggleWidget: toggleDashWidget,
+    setAllVisible: setAllDashWidgetsVisible,
+    resetDefaults: resetDashWidgetDefaults,
+    visibleCount: dashVisibleCount,
+    totalCount: dashTotalCount,
+  } = useDashboardWidgets('audit-plan-dashboard', PLAN_DASHBOARD_WIDGETS);
   const [dashboardRiskFilter, setDashboardRiskFilter] = useState<
     'all' | AuditPlanMissionMeta['risque']
   >('all');
@@ -406,6 +501,25 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
   } | null>(null);
   const [localBanner, setLocalBanner] = useState<string | null>(actionBanner || null);
   const [showMenuRecherche, setShowMenuRecherche] = useState(false);
+  const menuRechercheRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showMenuRecherche) return;
+    const onMouseDown = (ev: MouseEvent) => {
+      if (menuRechercheRef.current && !menuRechercheRef.current.contains(ev.target as Node)) {
+        setShowMenuRecherche(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setShowMenuRecherche(false);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showMenuRecherche]);
   const [expandedAccordionIds, setExpandedAccordionIds] = useState<Set<string>>(
     () => new Set(['col-mission'])
   );
@@ -547,10 +661,21 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
     initialMissionId || missions[0]?.node.id || ''
   );
 
+  const applyUserMode = (nextMode: AuditPlanPanelMode) => {
+    setMode(nextMode);
+    onModeChange?.(nextMode);
+  };
+
   useEffect(() => {
     setMode(initialMode);
     setShowMenuRecherche(false);
   }, [initialMode, initialModeNonce, initialMissionId, initialStepId]);
+
+  useEffect(() => {
+    if (openStatsNonce > 0) {
+      setShowDescriptiveStats(true);
+    }
+  }, [openStatsNonce]);
 
   useEffect(() => {
     setLocalBanner(actionBanner || null);
@@ -995,6 +1120,926 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
       .sort((a, b) => b.count - a.count || b.lateCount - a.lateCount);
   }, [dashboardMissions]);
 
+  const initialDashStatusSlices = useMemo(
+    () => [
+      {
+        status: 'en-avance' as AuditPlanScheduleStatus,
+        label: 'En avance',
+        count: missions.filter((m) => m.meta.statutProgression === 'en-avance').length,
+        color: '#0284C7',
+      },
+      {
+        status: 'normal' as AuditPlanScheduleStatus,
+        label: 'Normal',
+        count: missions.filter((m) => m.meta.statutProgression === 'normal').length,
+        color: '#16A34A',
+      },
+      {
+        status: 'en-retard' as AuditPlanScheduleStatus,
+        label: 'En retard',
+        count: missions.filter((m) => m.meta.statutProgression === 'en-retard').length,
+        color: '#DC2626',
+      },
+    ],
+    [missions]
+  );
+
+  const initialDashWorkloadMatrix = useMemo(
+    () => computeAuditorWorkloadMatrix(missions),
+    [missions]
+  );
+
+  const initialDashDirectionSummary = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        direction: string;
+        count: number;
+        lateCount: number;
+        aheadCount: number;
+        totalProg: number;
+        budgetHours: number;
+        actualHours: number;
+      }
+    >();
+    missions.forEach((m) => {
+      const key = m.meta.direction || 'Non affectée';
+      const cur = map.get(key) || {
+        direction: key,
+        count: 0,
+        lateCount: 0,
+        aheadCount: 0,
+        totalProg: 0,
+        budgetHours: 0,
+        actualHours: 0,
+      };
+      cur.count += 1;
+      if (m.meta.statutProgression === 'en-retard') cur.lateCount += 1;
+      if (m.meta.statutProgression === 'en-avance') cur.aheadCount += 1;
+      cur.totalProg += m.meta.progressionPct;
+      cur.budgetHours = round2(cur.budgetHours + m.meta.budgetHeures);
+      cur.actualHours = round2(cur.actualHours + m.actualTaskHours);
+      map.set(key, cur);
+    });
+    return Array.from(map.values())
+      .map((d) => ({
+        ...d,
+        avgProg: d.count > 0 ? Math.round(d.totalProg / d.count) : 0,
+      }))
+      .sort((a, b) => b.count - a.count || b.lateCount - a.lateCount);
+  }, [missions]);
+
+  const descriptiveStatsSlides = useMemo<DescriptiveStatSlide[]>(() => {
+    const totalMissions = missions.length;
+    const hoursDelta = round2(metrics.totalActualHours - metrics.totalBudgetHours);
+    const hoursRatioPct =
+      metrics.totalBudgetHours > 0
+        ? Math.round((metrics.totalActualHours / metrics.totalBudgetHours) * 100)
+        : 0;
+    const tasksPct =
+      metrics.totalTasks > 0
+        ? Math.round((metrics.doneTasks / metrics.totalTasks) * 100)
+        : 0;
+
+    const topDirection = initialDashDirectionSummary[0];
+    const overloadedAuditorsCount = initialDashWorkloadMatrix.filter(
+      (a) => a.overloadedDays.length > 0
+    ).length;
+
+    return [
+      {
+        id: 'kpi-pilotage',
+        category: 'Indicateurs clés · Vue exécutive',
+        title: 'Bandeau KPI de Pilotage du Plan annuel',
+        natureDescription:
+          'Bandeau de 4 cartes synthétiques calculées en temps réel à partir des données initiales non filtrées du plan d’audit.',
+        whatItExplains:
+          'Il résume en un coup d’œil la volumétrie des missions et risques critiques, la consommation horaire par rapport au budget, l’avancement des tâches auditeurs (base 08h/j) et l’écart moyen de planning.',
+        liveSummary: [
+          `${metrics.nbMissions} mission(s) actives au plan initial dont ${metrics.criticalCount} classée(s) à risque Critique.`,
+          `${metrics.totalActualHours}h pointées sur ${metrics.totalBudgetHours}h budgétées (${hoursRatioPct}% du budget consommé, écart net de ${hoursDelta > 0 ? `+${hoursDelta}h` : `${hoursDelta}h`}).`,
+          `${metrics.doneTasks} / ${metrics.totalTasks} tâches auditeurs clôturées (${tasksPct}%), avec un écart moyen de ${metrics.avgVarianceDays > 0 ? `+${metrics.avgVarianceDays} j` : `${metrics.avgVarianceDays} j`}.`,
+        ],
+        interpretations: [
+          {
+            label: 'Écart moyen positif (+j) · Ex. +0,25 j',
+            tone: 'critical',
+            explanation:
+              'Signale un glissement calendaire moyen (retard) sur les échéances planifiées. Plus la valeur positive est élevée, plus les missions dérapent par rapport aux dates de fin cibles.',
+          },
+          {
+            label: 'Écart moyen négatif (-j) · Ex. -1,5 j',
+            tone: 'negative',
+            explanation:
+              'Indique une avance calendaire moyenne : les missions progressent plus vite que le calendrier de référence prévu.',
+          },
+          {
+            label: 'Écart nul (0 j) · Équilibre nominal',
+            tone: 'positive',
+            explanation:
+              'La moyenne des missions suit exactement la trajectoire prévue au plan annuel (statut Normal).',
+          },
+          {
+            label: 'Heures pointées vs Budget',
+            tone: 'warning',
+            explanation:
+              'Si Heures pointées > Budget à mi-parcours, un risque de dépassement horaire existe ; si le ratio reste inférieur à l’avancement %, la productivité est favorable.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Missions &amp; Risques critiques
+                </div>
+                <div className="mt-2 flex items-baseline gap-2.5">
+                  <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+                    {metrics.nbMissions}
+                  </span>
+                  <span className="text-xs font-semibold text-red-700 tabular-nums">
+                    {metrics.criticalCount} critiques
+                  </span>
+                </div>
+              </div>
+
+              <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Budget / Heures pointées
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+                    {metrics.totalActualHours}h
+                  </span>
+                  <span className="font-mono text-xs text-slate-500 tabular-nums">
+                    / {metrics.totalBudgetHours}h ({hoursRatioPct}%)
+                  </span>
+                </div>
+              </div>
+
+              <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Tâches auditeurs (08h/j)
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+                    {metrics.doneTasks}/{metrics.totalTasks}
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    clôturées ({tasksPct}%)
+                  </span>
+                </div>
+              </div>
+
+              <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Écart moyen planning
+                </div>
+                <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                  <span
+                    className={`font-mono text-2xl font-bold tabular-nums ${
+                      metrics.avgVarianceDays > 0
+                        ? 'text-red-700'
+                        : metrics.avgVarianceDays < 0
+                        ? 'text-sky-700'
+                        : 'text-emerald-700'
+                    }`}
+                  >
+                    {metrics.avgVarianceDays > 0
+                      ? `+${metrics.avgVarianceDays} j`
+                      : `${metrics.avgVarianceDays} j`}
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    ({metrics.countLate} en retard · {metrics.countAhead} en avance)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'statut-donut',
+        category: 'Répartition statistique · Graphique en anneau',
+        title: 'Répartition par Statut Planning',
+        natureDescription:
+          'Diagramme en anneau (Donut Chart) ventilant les missions initiales selon trois états exclusifs : En avance, Normal et En retard.',
+        whatItExplains:
+          'Il mesure la santé globale de tenue des délais du portefeuille d’audit et met en évidence la part exacte des missions en dérive calendaire.',
+        liveSummary: [
+          `Total initial : ${totalMissions} mission(s) · Avancement moyen pondéré : ${metrics.avgProgressionPct}%.`,
+          ...initialDashStatusSlices.map((s) => {
+            const pct =
+              totalMissions > 0 ? Math.round((s.count / totalMissions) * 100) : 0;
+            return `${s.label} : ${s.count} mission(s) soit ${pct}% du plan annuel.`;
+          }),
+        ],
+        interpretations: [
+          {
+            label: 'État « En avance » (Bleu · Écart < 0j)',
+            tone: 'negative',
+            explanation:
+              'La progression réelle constatée dépasse le rythme attendu à la date du jour : ressources disponibles ou livraison anticipée possible.',
+          },
+          {
+            label: 'État « Normal » (Vert · Écart = 0j)',
+            tone: 'positive',
+            explanation:
+              'La mission respecte les jalons prévus au planning sans dérive ni surcharge anormale.',
+          },
+          {
+            label: 'État « En retard » (Rouge · Écart > 0j)',
+            tone: 'critical',
+            explanation:
+              'Le taux d’avancement réel est inférieur à l’attendu ou la date de fin est dépassée : une action corrective ou un réallocation d’heures est nécessaire.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900">
+                  Répartition par Statut Planning (données initiales)
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Ensemble des missions du plan annuel avant filtrage
+                </p>
+              </div>
+              <span className="font-mono text-xs text-slate-500 tabular-nums">
+                Avancement moyen : {metrics.avgProgressionPct}%
+              </span>
+            </div>
+
+            <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
+              <div className="relative h-52 w-52 shrink-0">
+                <RechartsResponsiveContainer width="100%" height="100%">
+                  <RechartsPieChart>
+                    <RechartsPie
+                      data={initialDashStatusSlices}
+                      dataKey="count"
+                      nameKey="label"
+                      innerRadius={56}
+                      outerRadius={84}
+                      paddingAngle={2}
+                      isAnimationActive={false}
+                    >
+                      {initialDashStatusSlices.map((s) => (
+                        <RechartsCell key={s.status} fill={s.color} />
+                      ))}
+                    </RechartsPie>
+                    <RechartsTooltip
+                      formatter={(val, name) => [
+                        `${val ?? 0} mission(s)`,
+                        String(name ?? ''),
+                      ]}
+                    />
+                  </RechartsPieChart>
+                </RechartsResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+                    {totalMissions}
+                  </span>
+                  <span className="text-[10px] text-slate-500">Missions</span>
+                </div>
+              </div>
+
+              <div className="w-full min-w-0 flex-1 space-y-2">
+                {initialDashStatusSlices.map((s) => {
+                  const pct =
+                    totalMissions > 0
+                      ? Math.round((s.count / totalMissions) * 100)
+                      : 0;
+                  return (
+                    <div
+                      key={s.status}
+                      className="flex items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                          style={{ backgroundColor: s.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="font-medium text-slate-800">
+                          {s.label}
+                        </span>
+                      </span>
+                      <span className="font-mono font-semibold text-slate-700 tabular-nums">
+                        {s.count} ({pct}%)
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'matrice-risque-statut',
+        category: 'Analyse bivariée · Tableau de contingence',
+        title: 'Matrice Criticité × Statut Planning',
+        natureDescription:
+          'Tableau croisé (heatmap) à double entrée mettant en relation le niveau de criticité de la mission (Critique, Élevé, Moyen, Faible) et son statut calendaire.',
+        whatItExplains:
+          'Elle permet d’identifier immédiatement la zone de danger maximal : les missions de criticité Critique ou Élevée actuellement « En retard ».',
+        liveSummary: [
+          `Total croisé : ${totalMissions} mission(s) réparties par criticité et statut initial.`,
+          `Cellule la plus critique (Critique × En retard) : ${
+            missions.filter(
+              (m) =>
+                m.meta.risque === 'Critique' &&
+                m.meta.statutProgression === 'en-retard'
+            ).length
+          } mission(s).`,
+          `Missions critiques sous contrôle (Normal ou En avance) : ${
+            missions.filter(
+              (m) =>
+                m.meta.risque === 'Critique' &&
+                m.meta.statutProgression !== 'en-retard'
+            ).length
+          } mission(s).`,
+        ],
+        interpretations: [
+          {
+            label: 'Colonne Rouge (« En retard ») sur ligne Critique / Élevé',
+            tone: 'critical',
+            explanation:
+              'Priorité absolue d’arbitrage : un retard sur un processus critique expose l’organisation et requiert un renfort immédiat.',
+          },
+          {
+            label: 'Colonne Verte (« Normal »)',
+            tone: 'positive',
+            explanation:
+              'Missions respectant le calendrier fixé pour leur niveau d’exposition au risque.',
+          },
+          {
+            label: 'Colonne Bleue (« En avance »)',
+            tone: 'negative',
+            explanation:
+              'Missions ayant pris de l’avance ; les heures économisées peuvent être réallouées aux cellules rouges.',
+          },
+          {
+            label: 'Cellule à 0 (neutre)',
+            tone: 'neutral',
+            explanation:
+              'Aucune mission dans cette combinaison risque × statut sur les données initiales.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+            <div>
+              <h4 className="text-sm font-semibold text-slate-900">
+                Matrice Criticité × Statut Planning (données initiales)
+              </h4>
+              <p className="text-[11px] text-slate-500">
+                Effectif exact par niveau de criticité et état d’avancement
+              </p>
+            </div>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full border-separate border-spacing-1.5 text-xs">
+                <thead>
+                  <tr className="text-[11px] text-slate-500">
+                    <th className="py-1 text-left font-medium">Criticité</th>
+                    <th className="py-1 text-center font-medium">En retard</th>
+                    <th className="py-1 text-center font-medium">Normal</th>
+                    <th className="py-1 text-center font-medium">En avance</th>
+                    <th className="py-1 text-right font-medium">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(
+                    ['Critique', 'Élevé', 'Moyen', 'Faible'] as AuditPlanMissionMeta['risque'][]
+                  ).map((riskLevel) => {
+                    const rowMissions = missions.filter(
+                      (m) => m.meta.risque === riskLevel
+                    );
+                    if (
+                      rowMissions.length === 0 &&
+                      (riskLevel === 'Moyen' || riskLevel === 'Faible')
+                    ) {
+                      return null;
+                    }
+                    const cols: Array<{
+                      status: AuditPlanScheduleStatus;
+                      bg: string;
+                      text: string;
+                    }> = [
+                      { status: 'en-retard', bg: '#DC2626', text: '#FFFFFF' },
+                      { status: 'normal', bg: '#16A34A', text: '#FFFFFF' },
+                      { status: 'en-avance', bg: '#0284C7', text: '#FFFFFF' },
+                    ];
+                    return (
+                      <tr key={riskLevel}>
+                        <td className="py-1 pr-2 font-medium text-slate-800">
+                          {riskLevel}
+                        </td>
+                        {cols.map((col) => {
+                          const cellCount = rowMissions.filter(
+                            (m) => m.meta.statutProgression === col.status
+                          ).length;
+                          return (
+                            <td key={col.status} className="text-center">
+                              <div
+                                data-semantic-cell="true"
+                                style={
+                                  cellCount > 0
+                                    ? {
+                                        backgroundColor: col.bg,
+                                        color: col.text,
+                                      }
+                                    : {
+                                        backgroundColor: activeTheme.isDarkSurface
+                                          ? '#1F2937'
+                                          : '#F1F5F9',
+                                        color: activeTheme.isDarkSurface
+                                          ? '#94A3B8'
+                                          : '#64748B',
+                                      }
+                                }
+                                className="w-full rounded-md py-2 font-mono font-semibold tabular-nums"
+                              >
+                                {cellCount}
+                              </div>
+                            </td>
+                          );
+                        })}
+                        <td className="pl-2 text-right font-mono font-semibold text-slate-700 tabular-nums">
+                          {rowMissions.length}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'budget-vs-pointees',
+        category: 'Comparaison budgétaire · Diagramme en barres groupées',
+        title: 'Budget vs Heures Pointées par Mission',
+        natureDescription:
+          'Histogramme comparatif à deux barres juxtaposées par mission (Budget alloué vs Heures réellement pointées sur base 08h/j).',
+        whatItExplains:
+          'Il détecte mission par mission les sous-consommations (manque de pointage ou avance technique) et les dérapages budgétaires.',
+        liveSummary: [
+          `Volume cumulé initial : ${metrics.totalActualHours}h pointées face à ${metrics.totalBudgetHours}h budgétées.`,
+          `Solde global de l’enveloppe : ${
+            hoursDelta > 0
+              ? `+${hoursDelta}h de dépassement net`
+              : `${hoursDelta}h d’enveloppe restante`
+          }.`,
+          `Nombre de missions affichées dans l’aperçu : ${Math.min(12, missions.length)} sur ${missions.length}.`,
+        ],
+        interpretations: [
+          {
+            label: 'Barre « Pointées » > Barre « Budget » (écart +h)',
+            tone: 'critical',
+            explanation:
+              'La mission consomme davantage de jours-homme que prévu : risque de surcoût ou de dérive de périmètre.',
+          },
+          {
+            label: 'Barre « Pointées » < Barre « Budget » (écart -h)',
+            tone: 'negative',
+            explanation:
+              'Soit la mission avance sous budget (efficience), soit les travaux/pointages ne sont pas encore totalement engagés.',
+          },
+          {
+            label: 'Équilibre Budget ≈ Pointées à 100% d’avancement',
+            tone: 'positive',
+            explanation:
+              'Le chiffrage initial de charge (08h/j) correspond fidèlement à l’effort réel terrain.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900">
+                  Budget vs Heures Pointées par Mission
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Comparatif base horaire (08h/j) sur les missions initiales
+                </p>
+              </div>
+              <span className="font-mono text-xs text-slate-600 tabular-nums">
+                {metrics.totalActualHours}h / {metrics.totalBudgetHours}h
+              </span>
+            </div>
+            <div className="mt-3 h-64 w-full">
+              <RechartsResponsiveContainer width="100%" height="100%">
+                <RechartsBarChart
+                  data={missions.slice(0, 12).map((m) => ({
+                    code: m.meta.code,
+                    budget: m.meta.budgetHeures,
+                    actual: m.actualTaskHours,
+                  }))}
+                  margin={{ top: 8, right: 12, left: -10, bottom: 16 }}
+                >
+                  <RechartsCartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <RechartsXAxis
+                    dataKey="code"
+                    tick={{ fontSize: 10 }}
+                    angle={-25}
+                    textAnchor="end"
+                    height={44}
+                  />
+                  <RechartsYAxis tick={{ fontSize: 10 }} />
+                  <RechartsTooltip />
+                  <RechartsBar
+                    dataKey="budget"
+                    name="Budget (h)"
+                    fill={activeTheme.isLight ? '#94A3B8' : '#64748B'}
+                    radius={[3, 3, 0, 0]}
+                    isAnimationActive={false}
+                  />
+                  <RechartsBar
+                    dataKey="actual"
+                    name="Pointées (h)"
+                    fill={
+                      activeTheme.swatchHex === '#FFFFFF'
+                        ? '#0F172A'
+                        : activeTheme.swatchHex
+                    }
+                    radius={[3, 3, 0, 0]}
+                    isAnimationActive={false}
+                  />
+                </RechartsBarChart>
+              </RechartsResponsiveContainer>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'charge-auditeurs',
+        category: 'Capacité des ressources · Référentiel 08h/j',
+        title: 'Charge & Performance Auditeurs (08h/j)',
+        natureDescription:
+          'Classement individuel par auditeur comparant le total des heures pointées au volume d’heures planifiées et recensant les journées en surcharge (>08h/j).',
+        whatItExplains:
+          'Il révèle les goulots d’étranglement humains, la sous-utilisation ou la sur-allocation sur une même journée ouvrée.',
+        liveSummary: [
+          `${initialDashWorkloadMatrix.length} auditeur(s) mobilisé(s) sur les missions initiales du plan.`,
+          `${overloadedAuditorsCount} auditeur(s) présentent au moins une journée en surcharge (>08h/j).`,
+        ],
+        interpretations: [
+          {
+            label: 'Écart positif (+Xh en rouge)',
+            tone: 'critical',
+            explanation:
+              'L’auditeur a pointé plus d’heures que prévu : risque d’épuisement ou de sous-estimation des tâches affectées.',
+          },
+          {
+            label: 'Écart négatif (-Xh en bleu)',
+            tone: 'negative',
+            explanation:
+              'Heures pointées inférieures au planifié : marge disponible ou tâches planifiées non encore exécutées.',
+          },
+          {
+            label: 'Écart nul (0h en vert) & 0 j >08h',
+            tone: 'positive',
+            explanation:
+              'Planification équilibrée sans dépassement journalier au-delà de la capacité standard de 08h/j.',
+          },
+          {
+            label: 'Indicateur « X j >08h »',
+            tone: 'warning',
+            explanation:
+              'Nombre de jours calendaires où le cumul des tâches simultanées de l’auditeur excède 8 heures.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900">
+                  Charge &amp; Performance Auditeurs (08h/j)
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Heures pointées vs planifiées sur les données initiales
+                </p>
+              </div>
+              <span className="font-mono text-[11px] text-slate-500">
+                {initialDashWorkloadMatrix.length} auditeur(s)
+              </span>
+            </div>
+            <div className="mt-3 max-h-64 space-y-2.5 overflow-y-auto pr-1">
+              {initialDashWorkloadMatrix.length === 0 ? (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-6 text-center text-xs text-slate-500">
+                  Aucune charge auditeur sur le périmètre initial.
+                </div>
+              ) : (
+                initialDashWorkloadMatrix.map((aud) => {
+                  const varianceHours = round2(
+                    aud.totalActualHours - aud.totalPlannedHours
+                  );
+                  const utilizationPct =
+                    aud.totalPlannedHours > 0
+                      ? Math.min(
+                          100,
+                          Math.round(
+                            (aud.totalActualHours / aud.totalPlannedHours) * 100
+                          )
+                        )
+                      : 0;
+                  return (
+                    <div
+                      key={aud.auditor}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="font-mono font-bold text-slate-900">
+                            {aud.auditor}
+                          </span>
+                          <span className="truncate text-[11px] text-slate-500">
+                            {aud.missionsCount} mission(s)
+                            {aud.overloadedDays.length > 0
+                              ? ` · ${aud.overloadedDays.length} j >08h`
+                              : ''}
+                          </span>
+                        </div>
+                        <div className="shrink-0 font-mono text-[11px] tabular-nums">
+                          <span className="font-semibold text-slate-900">
+                            {aud.totalActualHours}h
+                          </span>
+                          <span className="text-slate-500">
+                            {' '}
+                            / {aud.totalPlannedHours}h
+                          </span>{' '}
+                          <span
+                            className={
+                              varianceHours > 0
+                                ? 'font-semibold text-red-700'
+                                : varianceHours < 0
+                                ? 'font-semibold text-sky-700'
+                                : 'font-semibold text-emerald-700'
+                            }
+                          >
+                            (
+                            {varianceHours > 0
+                              ? `+${varianceHours}h`
+                              : `${varianceHours}h`}
+                            )
+                          </span>
+                        </div>
+                      </div>
+                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          data-semantic-cell="true"
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${utilizationPct}%`,
+                            backgroundColor:
+                              activeTheme.swatchHex === '#FFFFFF'
+                                ? '#0F172A'
+                                : activeTheme.swatchHex,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'synthese-directions',
+        category: 'Ventilation organisationnelle · Tableau récapitulatif',
+        title: 'Avancement par Direction auditée',
+        natureDescription:
+          'Tableau agrégé regroupant les missions initiales par direction auditée avec effectif, avancement moyen (%), heures réelles/budget et nombre de retards.',
+        whatItExplains:
+          'Il montre quelles entités ou directions concentrent le volume d’audit et les éventuels retards de restitution.',
+        liveSummary: [
+          `${initialDashDirectionSummary.length} direction(s) couverte(s) sur les données initiales.`,
+          topDirection
+            ? `Direction la plus auditée : ${topDirection.direction} (${topDirection.count} mission(s), ${topDirection.avgProg}% d’avancement moyen).`
+            : 'Aucune direction renseignée.',
+        ],
+        interpretations: [
+          {
+            label: 'Colonne Retards = 0 (en vert)',
+            tone: 'positive',
+            explanation:
+              'Toutes les missions rattachées à cette direction sont dans les délais (statut Normal ou En avance).',
+          },
+          {
+            label: 'Colonne Retards > 0 (en rouge)',
+            tone: 'critical',
+            explanation:
+              'Au moins une mission de la direction accuse un retard : un point de coordination avec le management de la direction est recommandé.',
+          },
+          {
+            label: 'Ratio Heures (Réel / Bud.) & Avancement (%)',
+            tone: 'neutral',
+            explanation:
+              'Comparer le % d’avancement moyen à la part d’heures consommées permet d’évaluer l’efficience par entité auditée.',
+          },
+        ],
+        renderVisual: () => (
+          <div className="wf-theme-card overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 px-4 py-3">
+              <h4 className="text-sm font-semibold text-slate-900">
+                Avancement par Direction auditée (données initiales)
+              </h4>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead
+                  style={{
+                    backgroundColor: activeTheme.tableHeadBg,
+                    color: activeTheme.tableHeadText,
+                  }}
+                  className="wf-table-head-row text-[11px] font-semibold"
+                >
+                  <tr>
+                    <th className="px-3 py-2">Direction</th>
+                    <th className="px-3 py-2 text-right">Missions</th>
+                    <th className="px-3 py-2 text-right">Avanc. moy.</th>
+                    <th className="px-3 py-2 text-right">Heures (Réel/Bud.)</th>
+                    <th className="px-3 py-2 text-right">Retards</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {initialDashDirectionSummary.map((dir) => (
+                    <tr key={dir.direction} className="hover:bg-slate-50">
+                      <td className="px-3 py-2 font-medium text-slate-800">
+                        {dir.direction}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums">
+                        {dir.count}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">
+                        {dir.avgProg}%
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono text-[11px] text-slate-600 tabular-nums">
+                        {dir.actualHours}h / {dir.budgetHours}h
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums">
+                        <span
+                          className={
+                            dir.lateCount > 0
+                              ? 'font-semibold text-red-700'
+                              : 'text-emerald-700'
+                          }
+                        >
+                          {dir.lateCount}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'gantt-etats-avancement',
+        category: 'Gantt & États d’avancement · Niveaux 1 & 2',
+        title: 'Gantt Planning & États d’avancement des missions',
+        natureDescription:
+          'Frise chronologique annuelle (Niv. 2) et détaillée par phase/étape/tâche (Niv. 1) comparant la période planifiée, l’avancement % et la date de fin réelle constatée.',
+        whatItExplains:
+          'Elle visualise l’étalement des missions sur l’exercice et quantifie les écarts calendaires en jours ouvrés (+j / -j / 0j) par rapport aux dates cibles.',
+        liveSummary: [
+          `${totalMissions} mission(s) positionnées sur le calendrier annuel (${metrics.countAhead} en avance, ${metrics.countNormal} normales, ${metrics.countLate} en retard).`,
+          `Avancement global pondéré des états de mission : ${metrics.avgProgressionPct}% · Écart moyen : ${
+            metrics.avgVarianceDays > 0
+              ? `+${metrics.avgVarianceDays} j`
+              : `${metrics.avgVarianceDays} j`
+          }.`,
+        ],
+        interpretations: [
+          {
+            label: 'Barre Bleue · Statut « En avance » (-Xj)',
+            tone: 'negative',
+            explanation:
+              'Écart négatif en jours : la mission progresse ou se clôture plus tôt que la date de fin prévue.',
+          },
+          {
+            label: 'Barre Verte · Statut « Normal » (0j)',
+            tone: 'positive',
+            explanation:
+              'La mission respecte exactement le calendrier planifié (0 jour de glissement).',
+          },
+          {
+            label: 'Barre Rouge · Statut « En retard » (+Xj)',
+            tone: 'critical',
+            explanation:
+              'Écart positif en jours : dépassement ou retard d’exécution nécessitant un rééquilibrage des tâches 08h/j.',
+          },
+          {
+            label: 'Pourcentage d’avancement (0% → 100%)',
+            tone: 'neutral',
+            explanation:
+              'Taux consolidé à partir des 17 étapes CRIPP et du pointage horaire réel de l’équipe.',
+          },
+        ],
+        renderVisual: () => {
+          const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
+          const getMonth = (iso: string) => {
+            const m = Number.parseInt((iso || '').slice(5, 7), 10);
+            return Number.isFinite(m) && m >= 1 && m <= 12 ? m - 1 : 0;
+          };
+          return (
+            <div className="wf-theme-card overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+                <h4 className="text-sm font-semibold text-slate-900">
+                  Gantt &amp; États d’avancement ({totalMissions} missions initiales)
+                </h4>
+                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                  Avanc. moy. {metrics.avgProgressionPct}%
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <div className="min-w-[640px]">
+                  <div
+                    style={{
+                      backgroundColor: activeTheme.tableHeadBg,
+                      color: activeTheme.tableHeadText,
+                    }}
+                    className="wf-table-head-row grid grid-cols-12 border-b text-[10px] font-semibold"
+                  >
+                    <div className="col-span-4 px-3 py-1.5">Mission</div>
+                    <div className="col-span-2 px-2 py-1.5 text-right">Avanc. / Écart</div>
+                    <div className="col-span-6 grid grid-cols-12 px-1 py-1.5 text-center">
+                      {months.map((mo) => (
+                        <span key={mo}>{mo}</span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="max-h-64 divide-y divide-slate-200 overflow-y-auto">
+                    {missions.slice(0, 12).map((m) => {
+                      const sMo = getMonth(m.meta.dateDebut);
+                      const eMo = Math.max(sMo, getMonth(m.meta.dateFinReelle || m.meta.dateFinPrevue));
+                      const barBg =
+                        m.meta.statutProgression === 'en-retard'
+                          ? '#DC2626'
+                          : m.meta.statutProgression === 'en-avance'
+                          ? '#0284C7'
+                          : '#16A34A';
+                      return (
+                        <div key={m.node.id} className="grid grid-cols-12 items-center text-[11px]">
+                          <div className="col-span-4 truncate px-3 py-2 font-medium text-slate-800">
+                            <span className="font-mono font-semibold text-slate-900">{m.meta.code}</span>{' '}
+                            <span className="text-slate-600">{m.node.label.replace(`${m.meta.code} · `, '')}</span>
+                          </div>
+                          <div className="col-span-2 px-2 py-2 text-right font-mono text-[10px] tabular-nums">
+                            <span className="font-semibold text-slate-900">{m.meta.progressionPct}%</span>{' '}
+                            <span
+                              className={
+                                m.meta.statutProgression === 'en-retard'
+                                  ? 'text-red-700 font-semibold'
+                                  : m.meta.statutProgression === 'en-avance'
+                                  ? 'text-sky-700 font-semibold'
+                                  : 'text-emerald-700 font-semibold'
+                              }
+                            >
+                              ({m.meta.ecartJours > 0 ? `+${m.meta.ecartJours}j` : `${m.meta.ecartJours}j`})
+                            </span>
+                          </div>
+                          <div className="col-span-6 grid grid-cols-12 items-center gap-0.5 px-1 py-2">
+                            {months.map((mo, idx) => {
+                              const active = idx >= sMo && idx <= eMo;
+                              return (
+                                <div key={mo} className="h-3.5 px-0.5">
+                                  {active && (
+                                    <div
+                                      data-semantic-cell="true"
+                                      style={{ backgroundColor: barBg }}
+                                      className="h-full w-full rounded-xs"
+                                    />
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        },
+      },
+    ];
+  }, [
+    missions,
+    metrics,
+    initialDashStatusSlices,
+    initialDashWorkloadMatrix,
+    initialDashDirectionSummary,
+    activeTheme,
+  ]);
+
   const ganttAnnualYear = useMemo(() => {
     const yrs = new Set(filteredMissions.map((m) => m.meta.exercice).filter(Boolean));
     if (yrs.size === 1) return Array.from(yrs)[0];
@@ -1052,16 +2097,20 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
 
   return (
     <section
+      ref={panelContainerRef}
+      data-demo-id="audit-plan-panel-root"
       aria-label="Workflow Plan annuel d’audit"
       style={{
         backgroundColor: activeTheme.appBg,
         color: activeTheme.textPrimary,
         borderColor: activeTheme.surfaceBorder,
       }}
-      className={`wf-themed-scope wf-dashboard-shell flex min-h-0 flex-1 flex-col overflow-hidden ${
-        compact
-          ? 'border-b lg:border-b-0 lg:border-r'
-          : 'rounded-xl border'
+      className={`wf-themed-scope wf-dashboard-shell flex min-h-0 flex-1 flex-col ${
+        isFullscreen
+          ? 'fixed inset-0 z-[75] overflow-y-auto rounded-none border-0'
+          : compact
+          ? 'overflow-hidden border-b lg:border-b-0 lg:border-r'
+          : 'min-h-[calc(100vh-98px)] rounded-xl border shadow-xs'
       }`}
     >
       {/* En-tête unifié 1 ligne : Titre + Métadonnées + Dashboard + Thème + Menu & Recherche + Fermer */}
@@ -1143,11 +2192,11 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
             </h2>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
-                setMode((prev) => (prev === 'dashboard' ? 'gantt-annuel' : 'dashboard'));
+                applyUserMode(mode === 'dashboard' ? 'gantt-annuel' : 'dashboard');
                 setShowMenuRecherche(false);
               }}
               style={
@@ -1212,10 +2261,430 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
 
             <button
               type="button"
-              aria-expanded={showMenuRecherche}
-              onClick={() => setShowMenuRecherche((v) => !v)}
+              onClick={() => {
+                setShowDescriptiveStats(true);
+                setShowMenuRecherche(false);
+              }}
+              style={{
+                backgroundColor: activeTheme.primaryBtnBg,
+                color: activeTheme.primaryBtnText,
+                borderColor: activeTheme.primaryBtnBorder,
+              }}
+              title="Ouvrir le guide Statistique descriptive"
+              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Statistique descriptive</span>
+            </button>
+
+            <div ref={menuRechercheRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={showMenuRecherche}
+                onClick={() => setShowMenuRecherche((v) => !v)}
+                style={
+                  showMenuRecherche || searchQuery.trim().length > 0 || scheduleFilter !== 'all'
+                    ? {
+                        backgroundColor: activeTheme.primaryBtnBg,
+                        color: activeTheme.primaryBtnText,
+                        borderColor: activeTheme.primaryBtnBorder,
+                      }
+                    : {
+                        backgroundColor: activeTheme.topBarBtnBg,
+                        color: activeTheme.topBarBtnText,
+                        borderColor: activeTheme.topBarBtnBorder,
+                      }
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Menu &amp; Recherche</span>
+                {(searchQuery.trim().length > 0 || scheduleFilter !== 'all') && (
+                  <span className="rounded bg-white/20 px-1 font-mono text-[10px]">
+                    filtre
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    showMenuRecherche ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showMenuRecherche && (
+                <div
+                  role="menu"
+                  aria-label="Menu et recherche du Plan annuel d’audit"
+                  style={{
+                    backgroundColor: activeTheme.surfaceBg,
+                    color: activeTheme.textPrimary,
+                    borderColor: activeTheme.surfaceBorder,
+                  }}
+                  className="wf-theme-popover absolute right-0 top-full z-50 mt-1.5 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border text-xs shadow-2xl"
+                >
+                  {/* Recherche & Sélecteurs verticaux en tête de liste */}
+                  <div
+                    style={{ borderBottomColor: activeTheme.surfaceBorder }}
+                    className="space-y-2 border-b p-2.5"
+                  >
+                    <div className="relative">
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 opacity-60"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Rechercher mission, code, direction, auditeur..."
+                        aria-label="Filtrer les missions du plan d’audit"
+                        style={{
+                          backgroundColor: activeTheme.surfaceMutedBg,
+                          color: activeTheme.textPrimary,
+                          borderColor: activeTheme.surfaceBorder,
+                        }}
+                        className="w-full rounded-md border py-1.5 pr-7 pl-8 text-xs focus:outline-2 focus:outline-blue-500"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          aria-label="Effacer la recherche"
+                          className="absolute top-1/2 right-2 -translate-y-1/2 opacity-70 hover:opacity-100 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <select
+                      value={scheduleFilter}
+                      onChange={(e) =>
+                        setScheduleFilter(e.target.value as 'all' | AuditPlanScheduleStatus)
+                      }
+                      aria-label="Filtrer par état de progression"
+                      style={{
+                        backgroundColor: activeTheme.surfaceMutedBg,
+                        color: activeTheme.textPrimary,
+                        borderColor: activeTheme.surfaceBorder,
+                      }}
+                      className="w-full rounded-md border px-2.5 py-1.5 text-xs"
+                    >
+                      <option value="all">Tous les états ({missions.length})</option>
+                      <option value="en-avance">En avance ({metrics.countAhead})</option>
+                      <option value="normal">Progression normale ({metrics.countNormal})</option>
+                      <option value="en-retard">En retard ({metrics.countLate})</option>
+                    </select>
+
+                    {missions.length > 0 && (
+                      <select
+                        aria-label="Aller à une mission"
+                        value={selectedMission?.node.id || ''}
+                        onChange={(e) => {
+                          setSelectedMissionId(e.target.value);
+                          setShowMenuRecherche(false);
+                        }}
+                        style={{
+                          backgroundColor: activeTheme.surfaceMutedBg,
+                          color: activeTheme.textPrimary,
+                          borderColor: activeTheme.surfaceBorder,
+                        }}
+                        className="w-full rounded-md border px-2.5 py-1.5 text-xs"
+                      >
+                        {missions.map((m) => (
+                          <option key={m.node.id} value={m.node.id}>
+                            {m.meta.code} · {m.node.label.replace(`${m.meta.code} · `, '')}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  {/* Liste verticale ordonnée */}
+                  <div className="max-h-[min(520px,70vh)] overflow-y-auto">
+                    {/* Vues principales */}
+                    <div
+                      role="tablist"
+                      aria-label="Vues du Plan annuel d'audit"
+                      style={{ borderBottomColor: activeTheme.surfaceBorder }}
+                      className="border-b py-1"
+                    >
+                      <div
+                        style={{ color: activeTheme.textSecondary }}
+                        className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                      >
+                        Vues du Plan d&apos;audit
+                      </div>
+                      {(
+                        [
+                          { id: 'dashboard', label: 'Dashboard Plan d’audit', icon: BarChart3 },
+                          { id: 'integrer', label: 'Intégrer le plan d’audit', icon: FileSpreadsheet },
+                          { id: 'integrale', label: 'Plan d’audit intégrale', icon: FolderKanban },
+                          { id: 'planification', label: 'Planification des tâches', icon: ListTodo },
+                          { id: 'gantt-mission', label: 'Gantt par Mission (Niv. 1)', icon: Layers },
+                          { id: 'gantt-annuel', label: 'Gantt Plan annuel (Niv. 2)', icon: GanttChart },
+                        ] as Array<{
+                          id: AuditPlanPanelMode;
+                          label: string;
+                          icon: React.ComponentType<{ className?: string }>;
+                        }>
+                      ).map((tab) => {
+                        const Icon = tab.icon;
+                        const isActive = mode === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => {
+                              applyUserMode(tab.id);
+                              setShowMenuRecherche(false);
+                            }}
+                            style={
+                              isActive
+                                ? { backgroundColor: activeTheme.surfaceMutedBg }
+                                : undefined
+                            }
+                            className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors cursor-pointer ${
+                              activeTheme.isDarkSurface
+                                ? 'hover:bg-white/10'
+                                : 'hover:bg-black/5'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                              <span className={`truncate ${isActive ? 'font-semibold' : ''}`}>
+                                {tab.label}
+                              </span>
+                            </span>
+                            {isActive && (
+                              <Check
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: activeTheme.primaryBtnBg }}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowDescriptiveStats(true);
+                          setShowMenuRecherche(false);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-medium transition-colors cursor-pointer ${
+                          activeTheme.isDarkSurface ? 'hover:bg-white/10' : 'hover:bg-black/5'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <BookOpen
+                            className="h-3.5 w-3.5 shrink-0"
+                            style={{ color: activeTheme.primaryBtnBg }}
+                            aria-hidden="true"
+                          />
+                          <span>Statistique descriptive</span>
+                        </span>
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-50" aria-hidden="true" />
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          if (mode !== 'dashboard') applyUserMode('dashboard');
+                          setShowDashboardSettings(true);
+                          setShowMenuRecherche(false);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-medium transition-colors cursor-pointer ${
+                          activeTheme.isDarkSurface ? 'hover:bg-white/10' : 'hover:bg-black/5'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <SlidersHorizontal
+                            className="h-3.5 w-3.5 shrink-0"
+                            style={{ color: activeTheme.primaryBtnBg }}
+                            aria-hidden="true"
+                          />
+                          <span>Paramètres du Dashboard</span>
+                        </span>
+                        <span className="font-mono text-[10px] opacity-70 tabular-nums">
+                          {dashVisibleCount}/{dashTotalCount}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          void toggleFullscreen();
+                          setShowMenuRecherche(false);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-medium transition-colors cursor-pointer ${
+                          activeTheme.isDarkSurface ? 'hover:bg-white/10' : 'hover:bg-black/5'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          {isFullscreen ? (
+                            <Minimize2 className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                          ) : (
+                            <Maximize2 className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                          )}
+                          <span>{isFullscreen ? 'Quitter plein écran' : 'Mode plein écran'}</span>
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Actions CRUD & Pilotage */}
+                    <div className="py-1">
+                      <div
+                        style={{ color: activeTheme.textSecondary }}
+                        className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                      >
+                        Actions &amp; Pilotage
+                      </div>
+                      {(
+                        [
+                          { id: 'add-mission', label: '+ Mission', icon: Plus },
+                          { id: 'import-excel', label: 'Importer Excel/CSV', icon: Upload },
+                          { id: 'new-exercice', label: 'Nouvel exercice', icon: CalendarPlus },
+                          { id: 'edit-all', label: 'Édition globale', icon: SquarePen },
+                          { id: 'equipe', label: 'Équipe 08h/j', icon: Users },
+                          { id: 'replanifier', label: 'Replanifier cascade', icon: RefreshCw },
+                          { id: 'steps-crud', label: 'Étapes (CRUD)', icon: Layers },
+                          { id: 'add-rubrique', label: '+ Rubrique', icon: Hash },
+                          { id: 'filter-sort', label: 'Filtrer, Trier & Export', icon: Filter },
+                        ] as Array<{
+                          id: AuditPlanPanelMode;
+                          label: string;
+                          icon: React.ComponentType<{ className?: string }>;
+                        }>
+                      ).map((btn) => {
+                        const Icon = btn.icon;
+                        const isActive = mode === btn.id;
+                        return (
+                          <button
+                            key={btn.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              applyUserMode(btn.id);
+                              setShowMenuRecherche(false);
+                            }}
+                            style={
+                              isActive
+                                ? { backgroundColor: activeTheme.surfaceMutedBg }
+                                : undefined
+                            }
+                            className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors cursor-pointer ${
+                              activeTheme.isDarkSurface
+                                ? 'hover:bg-white/10'
+                                : 'hover:bg-black/5'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5">
+                              <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                              <span className={isActive ? 'font-semibold' : ''}>{btn.label}</span>
+                            </span>
+                            {isActive && (
+                              <Check
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: activeTheme.primaryBtnBg }}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+
+                      {selectedMission && onDuplicatePlanMission && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            const dupId = onDuplicatePlanMission(selectedMission.node.id);
+                            if (dupId) {
+                              setSelectedMissionId(dupId);
+                              setMode('integrale');
+                              setLocalBanner(`Mission ${selectedMission.meta.code} dupliquée.`);
+                            }
+                            setShowMenuRecherche(false);
+                          }}
+                          className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors cursor-pointer ${
+                            activeTheme.isDarkSurface
+                              ? 'hover:bg-white/10'
+                              : 'hover:bg-black/5'
+                          }`}
+                        >
+                          <CopyPlus className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                          <span>Dupliquer mission</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <ThematicNavMenu
+              compact
+              align="right"
+              surfaceTone={activeTheme.isDarkSurface ? 'dark' : 'light'}
+              overrideDestination={(() => {
+                if (showDescriptiveStats) return 'plan-stats' as NavDestinationId;
+                if (mode === 'dashboard') return 'plan-dashboard';
+                if (mode === 'integrale') return 'plan-integrale';
+                if (mode === 'planification' || mode === 'equipe') return 'plan-tasks';
+                if (mode === 'gantt-mission') return 'plan-gantt-mission';
+                if (mode === 'gantt-annuel') return 'plan-gantt-annuel';
+                return 'plan-integrer';
+              })()}
+              onBeforeNavigate={() => {
+                if (isFullscreen) {
+                  void toggleFullscreen();
+                }
+                if (compact) {
+                  onClose?.();
+                }
+              }}
+            />
+
+            {mode === 'dashboard' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDashboardSettings(true);
+                  setShowMenuRecherche(false);
+                }}
+                aria-label="Paramètres des composants du dashboard"
+                title="Afficher ou masquer les composants du dashboard"
+                style={{
+                  backgroundColor: activeTheme.topBarBtnBg,
+                  color: activeTheme.topBarBtnText,
+                  borderColor: activeTheme.topBarBtnBorder,
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden lg:inline">Paramètres</span>
+                <span className="font-mono text-[10px] opacity-75 tabular-nums">
+                  {dashVisibleCount}/{dashTotalCount}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              aria-pressed={isFullscreen}
+              aria-label={isFullscreen ? 'Quitter le mode plein écran' : 'Passer en mode plein écran'}
+              title={isFullscreen ? 'Quitter plein écran (Échap)' : 'Afficher en plein écran'}
               style={
-                showMenuRecherche || searchQuery.trim().length > 0 || scheduleFilter !== 'all'
+                isFullscreen
                   ? {
                       backgroundColor: activeTheme.primaryBtnBg,
                       color: activeTheme.primaryBtnText,
@@ -1229,20 +2698,35 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
               }
               className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Menu &amp; Recherche</span>
-              {(searchQuery.trim().length > 0 || scheduleFilter !== 'all') && (
-                <span className="rounded bg-white/20 px-1 font-mono text-[10px]">
-                  filtre
-                </span>
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${
-                  showMenuRecherche ? 'rotate-180' : ''
-                }`}
-                aria-hidden="true"
-              />
+              <span className="hidden md:inline">
+                {isFullscreen ? 'Quitter plein écran' : 'Plein écran'}
+              </span>
             </button>
+
+            {compact && onOpenFullPage && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenFullPage(mode, selectedMission?.node.id, selectedStepId || undefined)
+                }
+                aria-label="Ouvrir cette vue en pleine page"
+                title="Ouvrir dans l'onglet dédié"
+                style={{
+                  backgroundColor: activeTheme.topBarBtnBg,
+                  color: activeTheme.topBarBtnText,
+                  borderColor: activeTheme.topBarBtnBorder,
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline">Vue page</span>
+              </button>
+            )}
 
             {onClose && (
               <button
@@ -1261,222 +2745,16 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
             )}
           </div>
         </div>
-
-        {/* Section rétractable "Menu & Recherche" : Recherche, Filtres, Vues et Actions CRUD */}
-        {showMenuRecherche && (
-          <div
-            style={{ borderTopColor: activeTheme.topBarBorder }}
-            className="mt-2.5 space-y-2.5 border-t pt-2.5"
-          >
-            {/* Ligne 1 : Recherche, Filtre avancement et Sélecteur rapide de mission */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 opacity-60"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Rechercher mission, code, direction, auditeur..."
-                  aria-label="Filtrer les missions du plan d’audit"
-                  style={{
-                    backgroundColor: activeTheme.isLight ? '#FFFFFF' : 'rgba(15,23,42,0.72)',
-                    color: activeTheme.isLight ? '#0F172A' : '#F8FAFC',
-                    borderColor: activeTheme.topBarBtnBorder,
-                  }}
-                  className="w-full rounded-md border py-1.5 pr-7 pl-8 text-xs focus:outline-2 focus:outline-blue-500"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Effacer la recherche"
-                    className="absolute top-1/2 right-2 -translate-y-1/2 opacity-70 hover:opacity-100 cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <select
-                value={scheduleFilter}
-                onChange={(e) =>
-                  setScheduleFilter(e.target.value as 'all' | AuditPlanScheduleStatus)
-                }
-                aria-label="Filtrer par état de progression"
-                style={{
-                  backgroundColor: activeTheme.isLight ? '#FFFFFF' : 'rgba(15,23,42,0.72)',
-                  color: activeTheme.isLight ? '#0F172A' : '#F8FAFC',
-                  borderColor: activeTheme.topBarBtnBorder,
-                }}
-                className="rounded-md border px-2.5 py-1.5 text-xs"
-              >
-                <option value="all">Tous les états ({missions.length})</option>
-                <option value="en-avance">En avance ({metrics.countAhead})</option>
-                <option value="normal">Progression normale ({metrics.countNormal})</option>
-                <option value="en-retard">En retard ({metrics.countLate})</option>
-              </select>
-
-              {missions.length > 0 && (
-                <select
-                  aria-label="Aller à une mission"
-                  value={selectedMission?.node.id || ''}
-                  onChange={(e) => {
-                    setSelectedMissionId(e.target.value);
-                    setShowMenuRecherche(false);
-                  }}
-                  style={{
-                    backgroundColor: activeTheme.isLight ? '#FFFFFF' : 'rgba(15,23,42,0.72)',
-                    color: activeTheme.isLight ? '#0F172A' : '#F8FAFC',
-                    borderColor: activeTheme.topBarBtnBorder,
-                  }}
-                  className="min-w-[180px] max-w-xs flex-1 rounded-md border px-2.5 py-1.5 text-xs"
-                >
-                  {missions.map((m) => (
-                    <option key={m.node.id} value={m.node.id}>
-                      {m.meta.code} · {m.node.label.replace(`${m.meta.code} · `, '')}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            {/* Ligne 2 : Navigation principale (6 vues dont Dashboard Plan d'audit) */}
-            <div
-              role="tablist"
-              aria-label="Vues du Plan annuel d'audit"
-              className="flex flex-wrap items-center gap-1"
-            >
-              {(
-                [
-                  { id: 'dashboard', label: 'Dashboard Plan d’audit', icon: BarChart3 },
-                  { id: 'integrer', label: 'Intégrer le plan d’audit', icon: FileSpreadsheet },
-                  { id: 'integrale', label: 'Plan d’audit intégrale', icon: FolderKanban },
-                  { id: 'planification', label: 'Planification des tâches', icon: ListTodo },
-                  { id: 'gantt-mission', label: 'Gantt par Mission (Niv. 1)', icon: Layers },
-                  { id: 'gantt-annuel', label: 'Gantt Plan annuel (Niv. 2)', icon: GanttChart },
-                ] as Array<{
-                  id: AuditPlanPanelMode;
-                  label: string;
-                  icon: React.ComponentType<{ className?: string }>;
-                }>
-              ).map((tab) => {
-                const Icon = tab.icon;
-                const isActive = mode === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => {
-                      setMode(tab.id);
-                      setShowMenuRecherche(false);
-                    }}
-                    style={
-                      isActive
-                        ? {
-                            backgroundColor: activeTheme.primaryBtnBg,
-                            color: activeTheme.primaryBtnText,
-                            borderColor: activeTheme.primaryBtnBorder,
-                          }
-                        : {
-                            backgroundColor: activeTheme.topBarBtnBg,
-                            color: activeTheme.topBarBtnText,
-                            borderColor: activeTheme.topBarBtnBorder,
-                          }
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Ligne 3 : Actions manuelles CRUD & Pilotage avancées */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'add-mission', label: '+ Mission', icon: Plus },
-                  { id: 'import-excel', label: 'Importer Excel/CSV', icon: Upload },
-                  { id: 'new-exercice', label: 'Nouvel exercice', icon: CalendarPlus },
-                  { id: 'edit-all', label: 'Édition globale', icon: SquarePen },
-                  { id: 'equipe', label: 'Équipe 08h/j', icon: Users },
-                  { id: 'replanifier', label: 'Replanifier cascade', icon: RefreshCw },
-                  { id: 'steps-crud', label: 'Étapes (CRUD)', icon: Layers },
-                  { id: 'add-rubrique', label: '+ Rubrique', icon: Hash },
-                  { id: 'filter-sort', label: 'Filtrer, Trier & Export', icon: Filter },
-                ] as Array<{
-                  id: AuditPlanPanelMode;
-                  label: string;
-                  icon: React.ComponentType<{ className?: string }>;
-                }>
-              ).map((btn) => {
-                const Icon = btn.icon;
-                const isActive = mode === btn.id;
-                return (
-                  <button
-                    key={btn.id}
-                    type="button"
-                    onClick={() => {
-                      setMode(btn.id);
-                      setShowMenuRecherche(false);
-                    }}
-                    style={
-                      isActive
-                        ? {
-                            backgroundColor: activeTheme.primaryBtnBg,
-                            color: activeTheme.primaryBtnText,
-                            borderColor: activeTheme.primaryBtnBorder,
-                          }
-                        : {
-                            backgroundColor: activeTheme.topBarBtnBg,
-                            color: activeTheme.topBarBtnText,
-                            borderColor: activeTheme.topBarBtnBorder,
-                          }
-                    }
-                    className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-opacity hover:opacity-90 whitespace-nowrap cursor-pointer"
-                  >
-                    <Icon className="h-3 w-3" aria-hidden="true" />
-                    <span>{btn.label}</span>
-                  </button>
-                );
-              })}
-
-              {selectedMission && onDuplicatePlanMission && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const dupId = onDuplicatePlanMission(selectedMission.node.id);
-                    if (dupId) {
-                      setSelectedMissionId(dupId);
-                      setMode('integrale');
-                      setLocalBanner(`Mission ${selectedMission.meta.code} dupliquée.`);
-                    }
-                    setShowMenuRecherche(false);
-                  }}
-                  style={{
-                    backgroundColor: activeTheme.topBarBtnBg,
-                    color: activeTheme.topBarBtnText,
-                    borderColor: activeTheme.topBarBtnBorder,
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap hover:opacity-90 cursor-pointer"
-                >
-                  <CopyPlus className="h-3 w-3" aria-hidden="true" />
-                  <span>Dupliquer mission</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Corps scrollable */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
+      <div
+        className={
+          compact
+            ? 'min-h-0 flex-1 overflow-y-auto p-4 space-y-4'
+            : 'flex-1 p-5 sm:p-6 space-y-5'
+        }
+      >
         {localBanner && (
           <div className="flex items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs text-teal-900">
             <div className="flex items-center gap-2">
@@ -1493,8 +2771,8 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
             </button>
           </div>
         )}
-        {/* Bandeau KPI synthétique 4 colonnes (masqué dans Détail du plan) */}
-        {mode !== 'integrale' && (() => {
+        {/* Bandeau KPI synthétique 4 colonnes (masqué dans Détail du plan ou si décoché en Dashboard) */}
+        {mode !== 'integrale' && (mode !== 'dashboard' || isDashWidgetVisible('kpiBar')) && (() => {
           const activeKpi = mode === 'dashboard' ? dashMetrics : metrics;
           return (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1562,8 +2840,36 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
         ================================================================ */}
         {mode === 'dashboard' && (
           <div className="space-y-4">
+            {dashVisibleCount === 0 && (
+              <div className="wf-theme-card flex flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
+                <SlidersHorizontal className="h-7 w-7 text-slate-400" aria-hidden="true" />
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Tous les composants du dashboard sont masqués
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Ouvrez la fenêtre Paramètres pour cocher les indicateurs et graphiques à afficher.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDashboardSettings(true)}
+                  style={{
+                    backgroundColor: activeTheme.primaryBtnBg,
+                    color: activeTheme.primaryBtnText,
+                    borderColor: activeTheme.primaryBtnBorder,
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold hover:opacity-90 cursor-pointer"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Configurer les composants</span>
+                </button>
+              </div>
+            )}
+
             {/* Barre d'actions & filtrage croisé Dashboard */}
-            <div className="wf-theme-card flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+            {isDashWidgetVisible('filterToolbar') && (
+              <div className="wf-theme-card flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="mr-1 font-semibold text-slate-700">Criticité :</span>
                 {(
@@ -1624,7 +2930,20 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setMode('gantt-annuel')}
+                  onClick={() => setShowDescriptiveStats(true)}
+                  style={{
+                    backgroundColor: activeTheme.primaryBtnBg,
+                    color: activeTheme.primaryBtnText,
+                    borderColor: activeTheme.primaryBtnBorder,
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold hover:opacity-90 cursor-pointer"
+                >
+                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Statistique descriptive</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyUserMode('gantt-annuel')}
                   className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
                   <GanttChart className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1632,7 +2951,7 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMode('gantt-mission')}
+                  onClick={() => applyUserMode('gantt-mission')}
                   className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
                   <Layers className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1641,21 +2960,25 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => exportAuditPlanToExcel(dashboardMissions, customRubriques)}
-                  style={{
-                    backgroundColor: activeTheme.primaryBtnBg,
-                    color: activeTheme.primaryBtnText,
-                    borderColor: activeTheme.primaryBtnBorder,
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Exporter Excel</span>
                 </button>
               </div>
             </div>
+            )}
 
             {/* Ligne 1 Dashboard : Donut Statut Planning + Matrice Criticité × Statut */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {(isDashWidgetVisible('statusDonut') || isDashWidgetVisible('riskMatrix')) && (
+              <div
+                className={`grid grid-cols-1 gap-4 ${
+                  isDashWidgetVisible('statusDonut') && isDashWidgetVisible('riskMatrix')
+                    ? 'lg:grid-cols-2'
+                    : ''
+                }`}
+              >
+                {isDashWidgetVisible('statusDonut') && (
               <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -1753,8 +3076,10 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                   </div>
                 </div>
               </div>
+                )}
 
-              {/* Matrice Criticité × Statut Planning */}
+                {/* Matrice Criticité × Statut Planning */}
+                {isDashWidgetVisible('riskMatrix') && (
               <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
@@ -1855,10 +3180,20 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                   </table>
                 </div>
               </div>
-            </div>
+                )}
+              </div>
+            )}
 
             {/* Ligne 2 Dashboard : Heures Budget vs Pointées par mission + Charge Auditeurs 08h/j */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {(isDashWidgetVisible('budgetChart') || isDashWidgetVisible('auditorWorkload')) && (
+              <div
+                className={`grid grid-cols-1 gap-4 ${
+                  isDashWidgetVisible('budgetChart') && isDashWidgetVisible('auditorWorkload')
+                    ? 'lg:grid-cols-2'
+                    : ''
+                }`}
+              >
+                {isDashWidgetVisible('budgetChart') && (
               <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -1919,7 +3254,9 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                   </RechartsResponsiveContainer>
                 </div>
               </div>
+                )}
 
+                {isDashWidgetVisible('auditorWorkload') && (
               <div className="wf-theme-card rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -2006,10 +3343,20 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                   )}
                 </div>
               </div>
-            </div>
+                )}
+              </div>
+            )}
 
             {/* Ligne 3 Dashboard : Synthèse par Direction & Accès rapide Missions */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {(isDashWidgetVisible('directionSummary') || isDashWidgetVisible('missionsPortfolio')) && (
+              <div
+                className={`grid grid-cols-1 gap-4 ${
+                  isDashWidgetVisible('directionSummary') && isDashWidgetVisible('missionsPortfolio')
+                    ? 'lg:grid-cols-2'
+                    : ''
+                }`}
+              >
+                {isDashWidgetVisible('directionSummary') && (
               <div className="wf-theme-card overflow-hidden rounded-xl border border-slate-200 bg-white">
                 <div className="border-b border-slate-200 px-4 py-3">
                   <h3 className="text-sm font-semibold text-slate-900">
@@ -2065,7 +3412,9 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                   </table>
                 </div>
               </div>
+                )}
 
+                {isDashWidgetVisible('missionsPortfolio') && (
               <div className="wf-theme-card overflow-hidden rounded-xl border border-slate-200 bg-white">
                 <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
                   <h3 className="text-sm font-semibold text-slate-900">
@@ -2135,7 +3484,9 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                   </table>
                 </div>
               </div>
-            </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -2182,19 +3533,42 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                 </button>
               </div>
 
-              <div className="flex items-center gap-3 text-[11px] text-slate-600">
-                <span className="inline-flex items-center gap-1">
-                  <span data-semantic-cell="true" className="h-2 w-2 rounded-xs bg-sky-500" aria-hidden="true" />
-                  <span>En avance</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span data-semantic-cell="true" className="h-2 w-2 rounded-xs bg-emerald-500" aria-hidden="true" />
-                  <span>Normal</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span data-semantic-cell="true" className="h-2 w-2 rounded-xs bg-red-500" aria-hidden="true" />
-                  <span>En retard</span>
-                </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDescriptiveStats(true)}
+                  style={{
+                    backgroundColor: activeTheme.primaryBtnBg,
+                    color: activeTheme.primaryBtnText,
+                    borderColor: activeTheme.primaryBtnBorder,
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold hover:opacity-90 cursor-pointer"
+                >
+                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Statistique descriptive</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyUserMode('dashboard')}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Dashboard</span>
+                </button>
+                <div className="flex items-center gap-3 text-[11px] text-slate-600 pl-1">
+                  <span className="inline-flex items-center gap-1">
+                    <span data-semantic-cell="true" className="h-2 w-2 rounded-xs bg-sky-500" aria-hidden="true" />
+                    <span>En avance</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span data-semantic-cell="true" className="h-2 w-2 rounded-xs bg-emerald-500" aria-hidden="true" />
+                    <span>Normal</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span data-semantic-cell="true" className="h-2 w-2 rounded-xs bg-red-500" aria-hidden="true" />
+                    <span>En retard</span>
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -3530,6 +4904,27 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
                 >
                   Replier étapes
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowDescriptiveStats(true)}
+                  style={{
+                    backgroundColor: activeTheme.primaryBtnBg,
+                    color: activeTheme.primaryBtnText,
+                    borderColor: activeTheme.primaryBtnBorder,
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold hover:opacity-90 cursor-pointer"
+                >
+                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Statistique descriptive</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyUserMode('dashboard')}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Dashboard</span>
+                </button>
               </div>
             </div>
 
@@ -3942,7 +5337,21 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setMode('dashboard')}
+                  onClick={() => setShowDescriptiveStats(true)}
+                  style={{
+                    backgroundColor: activeTheme.primaryBtnBg,
+                    color: activeTheme.primaryBtnText,
+                    borderColor: activeTheme.primaryBtnBorder,
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold hover:opacity-90 cursor-pointer"
+                >
+                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Statistique descriptive</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => applyUserMode('dashboard')}
                   className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -6129,6 +7538,32 @@ export const AuditPlanWorkflowPanel: React.FC<AuditPlanWorkflowPanelProps> = ({
           );
         })()}
       </div>
+
+      <DescriptiveStatsCarouselModal
+        isOpen={showDescriptiveStats}
+        onClose={() => setShowDescriptiveStats(false)}
+        title={`Plan annuel d'audit (${ganttAnnualYear})`}
+        subtitle="Compréhension guidée des indicateurs, graphes, Gantt, valeurs positives/négatives et statuts"
+        slides={descriptiveStatsSlides}
+        workflowThemeId={resolvedThemeId}
+        initialSlideIndex={
+          mode === 'gantt-annuel' || mode === 'gantt-mission' || mode === 'integrer'
+            ? 6
+            : 0
+        }
+      />
+
+      <DashboardSettingsModal
+        isOpen={showDashboardSettings}
+        onClose={() => setShowDashboardSettings(false)}
+        title={`Dashboard Plan annuel d'audit (${ganttAnnualYear})`}
+        widgets={PLAN_DASHBOARD_WIDGETS}
+        visibleMap={dashVisibleMap}
+        onToggleWidget={toggleDashWidget}
+        onSetAllVisible={setAllDashWidgetsVisible}
+        onResetDefaults={resetDashWidgetDefaults}
+        workflowThemeId={resolvedThemeId}
+      />
     </section>
   );
 };

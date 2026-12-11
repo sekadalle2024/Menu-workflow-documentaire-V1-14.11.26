@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 460" width="1280" height="460" data-design-system="E-audit" data-category="04 · Pages Complètes" data-motion-engine="remotion-three-paper-gsap">
+  <title>Page 05 · Cartographie Risk Management (23 Colonnes &amp; Bâle)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1280" height="460" fill="#F4E5E7"/>
+  <g id="page_risk_management_23_col-frame" data-motion-node="page_risk_management_23_col-frame">
+      <rect x="20" y="20" width="1240" height="56" rx="10" fill="#5F0B14"/>
+      <g id="page_risk_management_23_col-logo" data-motion-node="page_risk_management_23_col-logo" data-motion-role="brand-emblem" data-motion-hint="rotate-orbit">
+    <circle cx="52" cy="48" r="14" fill="#FACC15" stroke="#B91C1C" stroke-width="1.5"/>
+    <circle cx="52" cy="48" r="9" fill="none" stroke="#B91C1C" stroke-width="3" stroke-dasharray="16 7"/>
+    <circle cx="52" cy="39" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+    <circle cx="60" cy="53" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+    <circle cx="44" cy="53" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+  </g>
+      <text x="78" y="53" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Page 05 · Cartographie Risk Management (23 Colonnes &amp; Bâle)</text>
+      <rect x="20" y="90" width="260" height="350" rx="12" fill="#19070B"/>
+      <text x="38" y="122" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700" fill="#FFF1F2">Navigation E-audit</text>
+      <rect x="36" y="142" width="228" height="32" rx="7" fill="#8B0000"/><text x="48" y="162" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF">Vue active</text>
+      <rect x="36" y="184" width="228" height="32" rx="7" fill="#320A12"/><text x="48" y="204" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">Workflows &amp; Tables</text>
+      <rect x="36" y="226" width="228" height="32" rx="7" fill="#320A12"/><text x="48" y="246" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">Export Word / Excel</text>
+      <rect x="300" y="90" width="302" height="66" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+          <text x="316" y="128" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#5F0B14">23 Colonnes Bâle</text><rect x="618" y="90" width="302" height="66" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+          <text x="634" y="128" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#5F0B14">9 Cycles Bancaires</text><rect x="936" y="90" width="302" height="66" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+          <text x="952" y="128" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#5F0B14">DMR N1 / N2 / N3</text>
+      <g id="page-risk-management-23-col-registre-des-risques-extrait-colonnes-cles" data-motion-node="page-risk-management-23-col-registre-des-risques-extrait-colonnes-cles" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="300" y="176" width="940" height="124" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M308 176 H1232 Q1240 176 1240 184 V206 H300 V184 Q300 176 308 176 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="312" y="195" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">Registre des Risques (Extrait Colonnes Clés)</text>
+    <text x="1228" y="195" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">2 lignes · 5 col.</text>
+    <rect x="300" y="206" width="191.0569105691057" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="308" y="224" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Ref risque</text><rect x="491.0569105691057" y="206" width="191.0569105691057" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="499.0569105691057" y="224" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Cycle</text><rect x="682.1138211382114" y="206" width="175.7723577235772" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="690.1138211382114" y="224" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Risque</text><rect x="857.8861788617886" y="206" width="191.0569105691057" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="865.8861788617886" y="224" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Évaluation risque</text><rect x="1048.9430894308944" y="206" width="191.0569105691057" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="1056.9430894308944" y="224" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Famille Bâle</text>
+    <g id="page-risk-management-23-col-registre-des-risques-extrait-colonnes-cles-row-0" data-motion-node="page-risk-management-23-col-registre-des-risques-extrait-colonnes-cles-row-0" data-motion-hint="stagger-row"><rect x="300" y="234" width="191.0569105691057" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="308" y="250" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="308" dy="0">Risk-DG-01-2025</tspan></text><rect x="491.0569105691057" y="234" width="191.0569105691057" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="499.0569105691057" y="250" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="499.0569105691057" dy="0">Gouvernance</tspan></text><rect x="682.1138211382114" y="234" width="175.7723577235772" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="690.1138211382114" y="250" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="690.1138211382114" dy="0">Non-conformité comités</tspan><tspan x="690.1138211382114" dy="13">Circ. 01-2017</tspan></text><rect x="857.8861788617886" y="234" width="191.0569105691057" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="865.8861788617886" y="250" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#B91C1C" text-anchor="start"><tspan x="865.8861788617886" dy="0">Élevé</tspan></text><rect x="1048.9430894308944" y="234" width="191.0569105691057" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="1056.9430894308944" y="250" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="1056.9430894308944" dy="0">Risque Stratégique</tspan></text></g><g id="page-risk-management-23-col-registre-des-risques-extrait-colonnes-cles-row-1" data-motion-node="page-risk-management-23-col-registre-des-risques-extrait-colonnes-cles-row-1" data-motion-hint="stagger-row"><rect x="300" y="272" width="191.0569105691057" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="308" y="288" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="308" dy="0">Risk-DG-02-2025</tspan></text><rect x="491.0569105691057" y="272" width="191.0569105691057" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="499.0569105691057" y="288" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="499.0569105691057" dy="0">Gouvernance</tspan></text><rect x="682.1138211382114" y="272" width="175.7723577235772" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="690.1138211382114" y="288" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="690.1138211382114" dy="0">Engagements hors plafonds</tspan></text><rect x="857.8861788617886" y="272" width="191.0569105691057" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="865.8861788617886" y="288" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#B91C1C" text-anchor="start"><tspan x="865.8861788617886" dy="0">Élevé</tspan></text><rect x="1048.9430894308944" y="272" width="191.0569105691057" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="1056.9430894308944" y="288" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="1056.9430894308944" dy="0">Risque Opérationnel</tspan></text></g>
+  </g>
+    </g>
+</svg>

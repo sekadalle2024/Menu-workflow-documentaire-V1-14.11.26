@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 186" width="1050" height="186" data-design-system="E-audit" data-category="02 · Sous-Composants" data-motion-engine="remotion-three-paper-gsap">
+  <title>Cartes KPI &amp; Indicateurs</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1050" height="186" fill="#F4E5E7"/>
+  <g id="kpi-recos-total" data-motion-node="kpi-recos-total" data-motion-hint="count-up">
+        <rect x="32" y="32" width="234" height="122" rx="12" fill="#FFFFFF" stroke="#E2C2C7" filter="url(#ea-shadow-sm)"/>
+        <text x="50" y="58" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#6D3B42">Total Recommandations</text>
+        <text x="50" y="102" font-family="JetBrains Mono, monospace" font-size="28" font-weight="700" fill="#8B0000">146</text>
+        <text x="50" y="134" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#475569">2024–2026 · 18 missions</text>
+      </g><g id="kpi-taux-real" data-motion-node="kpi-taux-real" data-motion-hint="count-up">
+        <rect x="284" y="32" width="234" height="122" rx="12" fill="#FFFFFF" stroke="#E2C2C7" filter="url(#ea-shadow-sm)"/>
+        <text x="302" y="58" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#6D3B42">Taux de Réalisation</text>
+        <text x="302" y="102" font-family="JetBrains Mono, monospace" font-size="28" font-weight="700" fill="#059669">68,4 %</text>
+        <text x="302" y="134" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#475569">+11,2 pts vs T4 2025</text>
+      </g><g id="kpi-recos-echues" data-motion-node="kpi-recos-echues" data-motion-hint="count-up">
+        <rect x="536" y="32" width="234" height="122" rx="12" fill="#FFFFFF" stroke="#E2C2C7" filter="url(#ea-shadow-sm)"/>
+        <text x="554" y="58" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#6D3B42">Recos Échues (Relance)</text>
+        <text x="554" y="102" font-family="JetBrains Mono, monospace" font-size="28" font-weight="700" fill="#DC2626">19</text>
+        <text x="554" y="134" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#475569">Workflow Gmail / n8n prêt</text>
+      </g><g id="kpi-plan-heures" data-motion-node="kpi-plan-heures" data-motion-hint="count-up">
+        <rect x="788" y="32" width="234" height="122" rx="12" fill="#FFFFFF" stroke="#E2C2C7" filter="url(#ea-shadow-sm)"/>
+        <text x="806" y="58" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#6D3B42">Charge Planifiée 08h/j</text>
+        <text x="806" y="102" font-family="JetBrains Mono, monospace" font-size="28" font-weight="700" fill="#0EA5E9">2 480 h</text>
+        <text x="806" y="134" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#475569">12 missions · 310 j/h</text>
+      </g>
+</svg>

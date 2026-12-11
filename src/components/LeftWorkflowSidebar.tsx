@@ -171,7 +171,7 @@ export const LeftWorkflowSidebar: React.FC<LeftWorkflowSidebarProps> = ({
             <div
               role="region"
               aria-label="Sous-menu des thèmes workflow"
-              className="mt-1 ml-3.5 mr-1 space-y-1 border-l border-slate-300 pl-2.5 pb-1.5"
+              className="mt-1 ml-3.5 mr-1 max-h-72 space-y-1 overflow-y-auto border-l border-slate-300 pl-2.5 pb-1.5"
             >
               {WORKFLOW_THEMES.map((theme) => {
                 const isSelected = theme.id === activeTheme.id;

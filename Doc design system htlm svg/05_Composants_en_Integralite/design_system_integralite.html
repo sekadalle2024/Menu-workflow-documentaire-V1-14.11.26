@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-audit Design System Intégral — Catalogue HTML &amp; SVG Motion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg: #F4E5E7; --surface: #FFFFFF; --topbar: #5F0B14; --primary: #8B0000; --text: #2A0A0E; --border: #E2C2C7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Plus Jakarta Sans', 'DM Sans', sans-serif; background: var(--bg); color: var(--text); }
+    .top { background: var(--topbar); color: #FFF; padding: 18px 28px; border-bottom: 2px solid #FB7185; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .wrap { max-width: 1440px; margin: 24px auto; padding: 0 24px 56px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; }
+    .stat-num { font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 700; color: var(--primary); }
+    .toolbar { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+    .search-in { flex: 1; min-width: 240px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); font-family: inherit; font-size: 13px; }
+    .ea-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 8px; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer; border: 1px solid transparent; }
+    .ea-btn-primary { background: var(--primary); color: #FFF; }
+    .ea-btn-secondary { background: #FFF; color: #1E293B; border-color: #CBD5E1; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+    .ds-item-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .ds-item-card h3 { margin: 0; font-size: 14.5px; color: var(--text); }
+    .ds-item-card p { margin: 0; font-size: 12px; color: #475569; flex: 1; }
+    .ds-item-meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--primary); }
+    .ds-item-dim { font-family: 'JetBrains Mono', monospace; color: #64748B; }
+    .ds-item-path { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #64748B; word-break: break-all; background: #F8FAFC; padding: 5px 8px; border-radius: 6px; }
+    .ds-item-links { display: flex; gap: 8px; margin-top: 4px; }
+    .theme-strip { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; }
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .swatch-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; border: 1px solid #CBD5E1; background: #FFF; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <strong style="font-size:18px;">E-audit Design System Intégral · Figma HTML &amp; Vector SVG</strong>
+      <div style="font-size:12px;color:#FECDD3;">Architecture complète pour Remotion, Three.js, Paper.js &amp; GSAP</div>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <a class="ea-btn ea-btn-secondary" href="design_system_integralite.svg" target="_blank">Planche SVG Maîtresse</a>
+      <a class="ea-btn ea-btn-secondary" href="design_system_manifest.json" target="_blank">Manifest JSON</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="stats">
+      <div class="stat"><div>Total Composants (HTML + SVG)</div><div class="stat-num">144 fichiers</div></div>
+      <div class="stat"><div>01 · Pages, Principaux &amp; Boutons</div><div class="stat-num">27</div></div>
+      <div class="stat"><div>02 · Spéciaux (Menus, Chat, Login)</div><div class="stat-num">15</div></div>
+      <div class="stat"><div>03 · Workflows &amp; Bases SQLite/PG</div><div class="stat-num">14</div></div>
+      <div class="stat"><div>04 · Étapes Multi-Tables (2–9 tables)</div><div class="stat-num">16</div></div>
+    </section>
+
+    <section class="theme-strip">
+      <strong>Aperçu dynamique des 21 Thèmes de marque E-audit :</strong>
+      <div class="swatch-row" id="swatch-row"></div>
+    </section>
+
+    <section class="toolbar">
+      <input id="ds-search" class="search-in" type="text" placeholder="Filtrer par composant, logiciel (AA200, FRAP, CIA, REVISION, Plan...), ou chemin..." oninput="filterCards()" />
+      <button class="ea-btn ea-btn-primary" onclick="setPillar('all')">Tous (72)</button>
+      <button class="ea-btn ea-btn-secondary" onclick="setPillar('01_Pages')">01 Pages (27)</button>
+      <button class="ea-btn ea-btn-secondary" onclick="setPillar('02_Composants_Speciaux')">02 Spéciaux (15)</button>
+      <button class="ea-btn ea-btn-secondary" onclick="setPillar('03_Composants_Workflow')">03 Workflows (14)</button>
+      <button class="ea-btn ea-btn-secondary" onclick="setPillar('04_Composants_Etape_de_Mission_par_Logiciel')">04 Étapes Logiciels (16)</button>
+    </section>
+
+    <section class="grid" id="cards-grid">
+      <article class="ds-item-card" data-pillar="01_Pages" data-search="boutons principaux 01_pages/01_composants_principaux/01_sous_composants/01_boutons variantes primaire, survol, secondaire, validation sqlite, volet sombre et action critique.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">01 · Boutons</span>
+          <span class="ds-item-dim">1080×340</span>
+        </div>
+        <h3>Boutons Principaux</h3>
+        <p>Variantes primaire, survol, secondaire, validation SQLite, volet sombre et action critique.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_principaux</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_principaux.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_principaux.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="boutons topbar globale 01_pages/01_composants_principaux/01_sous_composants/01_boutons boutons encapsulés dans la topbar signature bordeaux (volet, plein écran, thèmes, admin).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">01 · Boutons</span>
+          <span class="ds-item-dim">1000×140</span>
+        </div>
+        <h3>Boutons TopBar Globale</h3>
+        <p>Boutons encapsulés dans la TopBar signature Bordeaux (Volet, Plein écran, Thèmes, Admin).</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_topbar</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_topbar.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_topbar.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="boutons icônes 01_pages/01_composants_principaux/01_sous_composants/01_boutons contrôles compacts 36×36px pour le composer chat, la barre undo/redo et les exports.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">01 · Boutons</span>
+          <span class="ds-item-dim">1040×190</span>
+        </div>
+        <h3>Boutons Icônes</h3>
+        <p>Contrôles compacts 36×36px pour le composer chat, la barre undo/redo et les exports.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_icones</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_icones.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_icones.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="onglets segmentés 01_pages/01_composants_principaux/01_sous_composants/01_boutons sélecteurs segmentés pour basculer standard/multi-workflow, tables/document et modélisation design.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">01 · Boutons</span>
+          <span class="ds-item-dim">640×320</span>
+        </div>
+        <h3>Onglets Segmentés</h3>
+        <p>Sélecteurs segmentés pour basculer Standard/Multi-Workflow, Tables/Document et Modélisation Design.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/onglets_segmentes</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/onglets_segmentes.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/onglets_segmentes.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="actions menu contextuel 01_pages/01_composants_principaux/01_sous_composants/01_boutons items d’action sombres (#0f172a) du menu contextuel treeview avec raccourcis.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">01 · Boutons</span>
+          <span class="ds-item-dim">520×310</span>
+        </div>
+        <h3>Actions Menu Contextuel</h3>
+        <p>Items d’action sombres (#0F172A) du menu contextuel TreeView avec raccourcis.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/actions_menu_contextuel</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/actions_menu_contextuel.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/actions_menu_contextuel.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="sélecteurs de thèmes (21 palettes) 01_pages/01_composants_principaux/01_sous_composants/01_boutons les 21 thèmes complets e-audit incluant les 10 palettes ajoutées (sombre, bordeaux doux, clair, gris foncé, claire, marron sable, gris clair, noir mat, gris moyen, noir foncé).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">01 · Boutons</span>
+          <span class="ds-item-dim">1020×470</span>
+        </div>
+        <h3>Sélecteurs de Thèmes (21 Palettes)</h3>
+        <p>Les 21 thèmes complets E-audit incluant les 10 palettes ajoutées (Sombre, Bordeaux Doux, Clair, Gris foncé, Claire, Marron Sable, Gris clair, Noir Mat, Gris moyen, Noir foncé).</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/selecteurs_themes</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/selecteurs_themes.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/selecteurs_themes.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="cartes kpi &amp; indicateurs 01_pages/01_composants_principaux/01_sous_composants tuiles kpi tabulaires pour analytics suivi recos et plan annuel d’audit.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Composants</span>
+          <span class="ds-item-dim">1050×186</span>
+        </div>
+        <h3>Cartes KPI &amp; Indicateurs</h3>
+        <p>Tuiles KPI tabulaires pour Analytics Suivi Recos et Plan Annuel d’Audit.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/cartes_kpi</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/cartes_kpi.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/cartes_kpi.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="cartes pièces jointes 01_pages/01_composants_principaux/01_sous_composants cartes de fichiers excel/pdf/word attachées dans le composer chat ou en collection documentaire.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Composants</span>
+          <span class="ds-item-dim">1000×140</span>
+        </div>
+        <h3>Cartes Pièces Jointes</h3>
+        <p>Cartes de fichiers Excel/PDF/Word attachées dans le composer chat ou en collection documentaire.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/cartes_pieces_jointes</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/cartes_pieces_jointes.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/cartes_pieces_jointes.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="barres de recherche &amp; filtres 01_pages/01_composants_principaux/01_sous_composants barre de filtrage multi-critères des workflows, recommandations et matrice des risques.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Composants</span>
+          <span class="ds-item-dim">960×124</span>
+        </div>
+        <h3>Barres de Recherche &amp; Filtres</h3>
+        <p>Barre de filtrage multi-critères des workflows, recommandations et matrice des risques.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/barres_recherche_et_filtres</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/barres_recherche_et_filtres.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/barres_recherche_et_filtres.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="nœuds arborescence treeview 01_pages/01_composants_principaux/01_sous_composants hiérarchie des 6 niveaux de nœuds treeview avec signatures auditeurs (oha, sek, jfk) et badges sqlite.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Composants</span>
+          <span class="ds-item-dim">820×326</span>
+        </div>
+        <h3>Nœuds Arborescence TreeView</h3>
+        <p>Hiérarchie des 6 niveaux de nœuds TreeView avec signatures auditeurs (OHA, SEK, JFK) et badges SQLite.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/noeuds_arborescence</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/noeuds_arborescence.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/noeuds_arborescence.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="en-têtes tables &amp; étapes 01_pages/01_composants_principaux/01_sous_composants barre d’en-tête thématisée d’une étape de mission avec boutons d’export word/excel et indicateur de tables liées.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Composants</span>
+          <span class="ds-item-dim">1036×132</span>
+        </div>
+        <h3>En-têtes Tables &amp; Étapes</h3>
+        <p>Barre d’en-tête thématisée d’une étape de mission avec boutons d’export Word/Excel et indicateur de tables liées.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/en_tetes_tables_etape</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/en_tetes_tables_etape.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/en_tetes_tables_etape.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="accordéons inspecteur 01_pages/01_composants_principaux/01_sous_composants accordéons de consultation 10 colonnes (suivi des recos) et fiches détaillées risk management.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Composants</span>
+          <span class="ds-item-dim">900×240</span>
+        </div>
+        <h3>Accordéons Inspecteur</h3>
+        <p>Accordéons de consultation 10 colonnes (Suivi des Recos) et fiches détaillées Risk Management.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/accordeons_inspecteur</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/accordeons_inspecteur.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/accordeons_inspecteur.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="sélecteur mode view 01_pages/01_composants_principaux/01_sous_composants sélecteur d’affichage à 3 modes : standard, full screen et transposable 80%.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Composants</span>
+          <span class="ds-item-dim">496×260</span>
+        </div>
+        <h3>Sélecteur Mode View</h3>
+        <p>Sélecteur d’affichage à 3 modes : Standard, Full Screen et Transposable 80%.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/01_Sous_Composants/selecteur_mode_view</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/selecteur_mode_view.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/01_Sous_Composants/selecteur_mode_view.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="topbar globale e-audit 01_pages/01_composants_principaux barre de navigation supérieure complète avec emblème vectoriel, onglets d’espace, sélecteur de thèmes et ouverture du volet coulissant.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Composants Principaux</span>
+          <span class="ds-item-dim">1280×104</span>
+        </div>
+        <h3>TopBar Globale E-audit</h3>
+        <p>Barre de navigation supérieure complète avec emblème vectoriel, onglets d’espace, sélecteur de thèmes et ouverture du volet coulissant.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/topbar_globale</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/topbar_globale.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/topbar_globale.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="barre latérale e-audit 01_pages/01_composants_principaux navigation latérale gauche avec standard/multi-workflow, thèmes, historique conversations et badge session.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Composants Principaux</span>
+          <span class="ds-item-dim">324×620</span>
+        </div>
+        <h3>Barre Latérale E-audit</h3>
+        <p>Navigation latérale gauche avec Standard/Multi-Workflow, Thèmes, historique conversations et badge session.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/barre_laterale_eaudit</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/barre_laterale_eaudit.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/barre_laterale_eaudit.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="panneau coulissant workflows 01_pages/01_composants_principaux panneau droit complet abritant les 3 racines (workflow, team workflow, sar), recherche, toolbar et inspection sqlite.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Composants Principaux</span>
+          <span class="ds-item-dim">568×640</span>
+        </div>
+        <h3>Panneau Coulissant Workflows</h3>
+        <p>Panneau droit complet abritant les 3 racines (Workflow, Team Workflow, SAR), recherche, toolbar et inspection SQLite.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/panneau_coulissant_workflows</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/panneau_coulissant_workflows.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/panneau_coulissant_workflows.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="espace chat principal e-audit 01_pages/01_composants_principaux zone de conversation structurée avec prompts auditeur, tableaux rendus depuis n8n et barre de composition.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Composants Principaux</span>
+          <span class="ds-item-dim">948×540</span>
+        </div>
+        <h3>Espace Chat Principal E-audit</h3>
+        <p>Zone de conversation structurée avec prompts auditeur, tableaux rendus depuis n8n et barre de composition.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/espace_chat_principal</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/espace_chat_principal.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/espace_chat_principal.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="visionneuse étape tables liées 01_pages/01_composants_principaux composant missionsteptableviewer affichant les tables groupées d’une étape de mission.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Composants Principaux</span>
+          <span class="ds-item-dim">964×460</span>
+        </div>
+        <h3>Visionneuse Étape Tables Liées</h3>
+        <p>Composant MissionStepTableViewer affichant les tables groupées d’une étape de mission.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/visionneuse_etape_tables</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/visionneuse_etape_tables.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/visionneuse_etape_tables.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="dashboards recos &amp; plan d’audit 01_pages/01_composants_principaux visualisations graphiques du taux de réalisation des recommandations et de l’avancement des missions du plan annuel.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Composants Principaux</span>
+          <span class="ds-item-dim">1008×400</span>
+        </div>
+        <h3>Dashboards Recos &amp; Plan d’Audit</h3>
+        <p>Visualisations graphiques du taux de réalisation des recommandations et de l’avancement des missions du plan annuel.</p>
+        <div class="ds-item-path">01_Pages/01_Composants_Principaux/dashboard_recos_plan</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/01_Composants_Principaux/dashboard_recos_plan.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/01_Composants_Principaux/dashboard_recos_plan.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="page 01 · espace mission &amp; chat e-audit 01_pages layout 3 zones complet : barre latérale e-audit (260px), workspace chat central avec table aa200 et zone de saisie, et volet coulissant droit.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · Pages Complètes</span>
+          <span class="ds-item-dim">1280×460</span>
+        </div>
+        <h3>Page 01 · Espace Mission &amp; Chat E-audit</h3>
+        <p>Layout 3 zones complet : Barre latérale E-audit (260px), Workspace Chat central avec table AA200 et Zone de Saisie, et Volet Coulissant droit.</p>
+        <div class="ds-item-path">01_Pages/page_espace_mission_chat</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/page_espace_mission_chat.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/page_espace_mission_chat.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="page 02 · workflows documentaires (3 racines · 12 natures) 01_pages vue intégrale du volet workflows avec les 3 racines (workflow, team workflow, service audit et risques), recherche transversale et menu contextuel.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · Pages Complètes</span>
+          <span class="ds-item-dim">1280×460</span>
+        </div>
+        <h3>Page 02 · Workflows Documentaires (3 Racines · 12 Natures)</h3>
+        <p>Vue intégrale du volet workflows avec les 3 racines (Workflow, Team Workflow, Service audit et risques), recherche transversale et menu contextuel.</p>
+        <div class="ds-item-path">01_Pages/page_workflows_documentaires</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/page_workflows_documentaires.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/page_workflows_documentaires.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="page 03 · analytics suivi des recommandations 01_pages cockpit décisionnel des recommandations (2024–2026) : kpi de mise en œuvre, taux d’échéance, et déclenchement des relances n8n/gmail.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · Pages Complètes</span>
+          <span class="ds-item-dim">1280×460</span>
+        </div>
+        <h3>Page 03 · Analytics Suivi des Recommandations</h3>
+        <p>Cockpit décisionnel des recommandations (2024–2026) : KPI de mise en œuvre, taux d’échéance, et déclenchement des relances n8n/Gmail.</p>
+        <div class="ds-item-path">01_Pages/page_analytics_suivi_recos</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/page_analytics_suivi_recos.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/page_analytics_suivi_recos.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="page 04 · plan annuel d’audit &amp; gantt 2 niveaux 01_pages planification des 12 missions industrielles 2026 avec charge 08h/jour, 17 étapes cripp et gantt annuel + par mission.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · Pages Complètes</span>
+          <span class="ds-item-dim">1280×460</span>
+        </div>
+        <h3>Page 04 · Plan Annuel d’Audit &amp; Gantt 2 Niveaux</h3>
+        <p>Planification des 12 missions industrielles 2026 avec charge 08h/jour, 17 étapes CRIPP et Gantt annuel + par mission.</p>
+        <div class="ds-item-path">01_Pages/page_plan_audit_gantt</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/page_plan_audit_gantt.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/page_plan_audit_gantt.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="page 05 · cartographie risk management (23 colonnes &amp; bâle) 01_pages registre complet des 100 risques structurés sur 23 colonnes réglementaires (probabilité, impact, dmr n1/n2/n3, famille &amp; ligne métier bâle).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · Pages Complètes</span>
+          <span class="ds-item-dim">1280×460</span>
+        </div>
+        <h3>Page 05 · Cartographie Risk Management (23 Colonnes &amp; Bâle)</h3>
+        <p>Registre complet des 100 risques structurés sur 23 colonnes réglementaires (Probabilité, Impact, DMR N1/N2/N3, Famille &amp; Ligne métier Bâle).</p>
+        <div class="ds-item-path">01_Pages/page_risk_management_23_col</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/page_risk_management_23_col.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/page_risk_management_23_col.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="page 06 · architecture base sqlite v17 &amp; postgresql / drive 01_pages schéma complet de persistance locale (aionui.db : users, conversations, messages, audit_log) et projection cloud 7 niveaux postgresql + google drive.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · Pages Complètes</span>
+          <span class="ds-item-dim">1280×460</span>
+        </div>
+        <h3>Page 06 · Architecture Base SQLite v17 &amp; PostgreSQL / Drive</h3>
+        <p>Schéma complet de persistance locale (aionui.db : users, conversations, messages, audit_log) et projection cloud 7 niveaux PostgreSQL + Google Drive.</p>
+        <div class="ds-item-path">01_Pages/page_sqlite_postgres_drive</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/page_sqlite_postgres_drive.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/page_sqlite_postgres_drive.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="page 07 · tableau maître suivi des recos (22 colonnes) 01_pages vue tabulaire éditable des recommandations avec cross-références vers les preuves documentaires, statut rapide et clôture par pin.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · Pages Complètes</span>
+          <span class="ds-item-dim">1280×460</span>
+        </div>
+        <h3>Page 07 · Tableau Maître Suivi des Recos (22 Colonnes)</h3>
+        <p>Vue tabulaire éditable des recommandations avec cross-références vers les preuves documentaires, statut rapide et clôture par PIN.</p>
+        <div class="ds-item-path">01_Pages/page_tableau_recos</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/page_tableau_recos.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/page_tableau_recos.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="01_Pages" data-search="page 08 · centre d’exportation états (.docx / .xlsx / .pdf) 01_pages interface d’export multi-formats : suivi des recos (.xlsx/.pdf), plan d’audit (.xlsx/.pdf), document word/pdf et dossier étape de mission.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · Pages Complètes</span>
+          <span class="ds-item-dim">1280×460</span>
+        </div>
+        <h3>Page 08 · Centre d’Exportation États (.docx / .xlsx / .pdf)</h3>
+        <p>Interface d’export multi-formats : Suivi des recos (.xlsx/.pdf), Plan d’audit (.xlsx/.pdf), Document Word/PDF et Dossier Étape de mission.</p>
+        <div class="ds-item-path">01_Pages/page_export_etats</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../01_Pages/page_export_etats.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../01_Pages/page_export_etats.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="menu contextuel unifié (complet) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_unifie structure unifiée fidèle au rightslidingmenu.tsx (sans bulle superflue après le titre, thèmes placé directement sous mode view).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Menu Contextuel</span>
+          <span class="ds-item-dim">490×614</span>
+        </div>
+        <h3>Menu Contextuel Unifié (Complet)</h3>
+        <p>Structure unifiée fidèle au RightSlidingMenu.tsx (sans bulle superflue après le titre, Thèmes placé directement sous Mode view).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_unifie/menu_contextuel_unifie</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_unifie/menu_contextuel_unifie.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_unifie/menu_contextuel_unifie.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 01 · actions arborescence &amp; nœuds 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 01 · actions arborescence &amp; nœuds.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×434</span>
+        </div>
+        <h3>Sous-menu 01 · Actions Arborescence &amp; Nœuds</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 01 · Actions Arborescence &amp; Nœuds.</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/01_actions_arborescence</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/01_actions_arborescence.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/01_actions_arborescence.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 02 · collection documentaire (9 actions) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 02 · collection documentaire (9 actions).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×434</span>
+        </div>
+        <h3>Sous-menu 02 · Collection documentaire (9 actions)</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 02 · Collection documentaire (9 actions).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/02_collection_documentaire</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/02_collection_documentaire.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/02_collection_documentaire.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 03 · exporter état (4 branches · 8 formats) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 03 · exporter état (4 branches · 8 formats).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×398</span>
+        </div>
+        <h3>Sous-menu 03 · Exporter état (4 branches · 8 formats)</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 03 · Exporter état (4 branches · 8 formats).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/03_exporter_etat</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/03_exporter_etat.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/03_exporter_etat.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 04 · mode view (standard · full screen · transposable) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 04 · mode view (standard · full screen · transposable).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×218</span>
+        </div>
+        <h3>Sous-menu 04 · Mode view (Standard · Full screen · Transposable)</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 04 · Mode view (Standard · Full screen · Transposable).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/04_mode_view</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/04_mode_view.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/04_mode_view.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 05 · thèmes (21 palettes de marque) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 05 · thèmes (21 palettes de marque).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×542</span>
+        </div>
+        <h3>Sous-menu 05 · Thèmes (21 palettes de marque)</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 05 · Thèmes (21 palettes de marque).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/05_themes</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/05_themes.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/05_themes.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 06 · chat (intégration au contexte du prompt) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 06 · chat (intégration au contexte du prompt).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×218</span>
+        </div>
+        <h3>Sous-menu 06 · Chat (Intégration au contexte du prompt)</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 06 · Chat (Intégration au contexte du prompt).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/06_chat</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/06_chat.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/06_chat.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 07 · suivi des recos (22+n col., relances, preuves &amp; pin) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 07 · suivi des recos (22+n col., relances, preuves &amp; pin).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×470</span>
+        </div>
+        <h3>Sous-menu 07 · Suivi des recos (22+N col., relances, preuves &amp; PIN)</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 07 · Suivi des recos (22+N col., relances, preuves &amp; PIN).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/07_suivi_des_recos</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/07_suivi_des_recos.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/07_suivi_des_recos.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 08 · plan annuel d’audit (10 col., 08h/j &amp; gantt 2 niveaux) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 08 · plan annuel d’audit (10 col., 08h/j &amp; gantt 2 niveaux).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×398</span>
+        </div>
+        <h3>Sous-menu 08 · Plan annuel d’audit (10 col., 08h/j &amp; Gantt 2 niveaux)</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 08 · Plan annuel d’audit (10 col., 08h/j &amp; Gantt 2 niveaux).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/08_plan_annuel_audit</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/08_plan_annuel_audit.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/08_plan_annuel_audit.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 09 · risk management (23 col. &amp; bâle) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 09 · risk management (23 col. &amp; bâle).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×434</span>
+        </div>
+        <h3>Sous-menu 09 · Risk management (23 col. &amp; Bâle)</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 09 · Risk management (23 col. &amp; Bâle).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/09_risk_management</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/09_risk_management.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/09_risk_management.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 10 · mission d’audit (tables liées · import/export · modélisation) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 10 · mission d’audit (tables liées · import/export · modélisation).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×290</span>
+        </div>
+        <h3>Sous-menu 10 · Mission d’audit (Tables liées · Import/Export · Modélisation)</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 10 · Mission d’audit (Tables liées · Import/Export · Modélisation).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/10_mission_audit</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/10_mission_audit.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/10_mission_audit.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="sous-menu 11 · service audit &amp; risques (sar) 02_composants_speciaux/dossier_menu_contextuel/menu_contextuel_par_sous_menu déploiement isolé du sous-menu contextuel : sous-menu 11 · service audit &amp; risques (sar).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Sous-Menu Contextuel</span>
+          <span class="ds-item-dim">540×218</span>
+        </div>
+        <h3>Sous-menu 11 · Service audit &amp; risques (SAR)</h3>
+        <p>Déploiement isolé du sous-menu contextuel : Sous-menu 11 · Service audit &amp; risques (SAR).</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/11_service_audit_risques</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/11_service_audit_risques.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/11_service_audit_risques.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="zone de saisie chat composer 02_composants_speciaux/dossier_zone_de_saisie barre de composition complète avec jetons contextuels (document/collection), démarrer, clés api, attacher et envoyer.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Zone de Saisie</span>
+          <span class="ds-item-dim">1016×204</span>
+        </div>
+        <h3>Zone de Saisie Chat Composer</h3>
+        <p>Barre de composition complète avec jetons contextuels (document/collection), Démarrer, Clés API, Attacher et Envoyer.</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_zone_de_saisie/zone_de_saisie</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_zone_de_saisie/zone_de_saisie.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_zone_de_saisie/zone_de_saisie.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="menu démarrer (générateur templates) 02_composants_speciaux/dossier_menu_demarrer popover de lancement rapide des commandes d’audit et chargement de la session de démonstration.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Menu Démarrer</span>
+          <span class="ds-item-dim">580×370</span>
+        </div>
+        <h3>Menu Démarrer (Générateur Templates)</h3>
+        <p>Popover de lancement rapide des commandes d’audit et chargement de la session de démonstration.</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_menu_demarrer/menu_demarrer</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_menu_demarrer/menu_demarrer.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_menu_demarrer/menu_demarrer.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="02_Composants_Speciaux" data-search="login, clés api &amp; initialisation client 02_composants_speciaux/dossier_login panneau d’initialisation client, saisie user/team api key, signature auditeur 3 lettres et accès invité sans compte.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">02 · Login &amp; Session</span>
+          <span class="ds-item-dim">540×488</span>
+        </div>
+        <h3>Login, Clés API &amp; Initialisation Client</h3>
+        <p>Panneau d’initialisation client, saisie User/Team API Key, signature auditeur 3 lettres et accès invité sans compte.</p>
+        <div class="ds-item-path">02_Composants_Speciaux/Dossier_login/composant_login</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../02_Composants_Speciaux/Dossier_login/composant_login.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../02_Composants_Speciaux/Dossier_login/composant_login.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="catégorie workflow standard (espace utilisateur) 03_composants_workflow/categories/workflow racine workflow utilisateur avec exercices 2024–2026 et 12 natures documentaires.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Catégorie Workflow</span>
+          <span class="ds-item-dim">984×282</span>
+        </div>
+        <h3>Catégorie Workflow Standard (Espace Utilisateur)</h3>
+        <p>Racine Workflow utilisateur avec exercices 2024–2026 et 12 natures documentaires.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Categories/workflow/workflow_standard</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Categories/workflow/workflow_standard.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Categories/workflow/workflow_standard.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="catégorie team workflow (collaboration équipe) 03_composants_workflow/categories/workflow racine team workflow synchronisée via team api key pour la revue superviseur et le transfert de nœuds.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Catégorie Workflow</span>
+          <span class="ds-item-dim">984×252</span>
+        </div>
+        <h3>Catégorie Team Workflow (Collaboration Équipe)</h3>
+        <p>Racine Team Workflow synchronisée via Team API Key pour la revue superviseur et le transfert de nœuds.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Categories/workflow/team_workflow</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Categories/workflow/team_workflow.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Categories/workflow/team_workflow.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="catégorie service audit et risques (sar) 03_composants_workflow/categories/workflow racine service audit &amp; risques vierge/partageable structurée en 12 natures de gouvernance.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Catégorie Workflow</span>
+          <span class="ds-item-dim">984×252</span>
+        </div>
+        <h3>Catégorie Service Audit et Risques (SAR)</h3>
+        <p>Racine Service Audit &amp; Risques vierge/partageable structurée en 12 natures de gouvernance.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Categories/workflow/service_audit_risques</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Categories/workflow/service_audit_risques.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Categories/workflow/service_audit_risques.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="base locale sqlite v17 (aionui.db) 03_composants_workflow/categories/workflow_database schéma complet des 4 tables locales sqlite v17 : users, conversations, messages et audit_log.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Catégorie Workflow</span>
+          <span class="ds-item-dim">984×280</span>
+        </div>
+        <h3>Base Locale SQLite v17 (aionui.db)</h3>
+        <p>Schéma complet des 4 tables locales SQLite v17 : users, conversations, messages et audit_log.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Categories/workflow_database/sqlite_v17_aionui</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Categories/workflow_database/sqlite_v17_aionui.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Categories/workflow_database/sqlite_v17_aionui.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="projection postgresql &amp; google drive (7 niveaux) 03_composants_workflow/categories/workflow_database mapping hiérarchique 7 niveaux entre l’arbre e-audit, les tables relationnelles postgresql et les dossiers google drive.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Catégorie Workflow</span>
+          <span class="ds-item-dim">984×280</span>
+        </div>
+        <h3>Projection PostgreSQL &amp; Google Drive (7 Niveaux)</h3>
+        <p>Mapping hiérarchique 7 niveaux entre l’arbre E-audit, les tables relationnelles PostgreSQL et les dossiers Google Drive.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Categories/workflow_database/postgresql_drive_projection</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Categories/workflow_database/postgresql_drive_projection.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Categories/workflow_database/postgresql_drive_projection.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="nature · mission d’audit (3 phases · 17 étapes) 03_composants_workflow/nature/mission_audit cycle complet d’une mission d’audit interne (préparation, réalisation aa200, conclusion frap &amp; rapport final).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Nature Workflow</span>
+          <span class="ds-item-dim">984×282</span>
+        </div>
+        <h3>Nature · Mission d’Audit (3 Phases · 17 Étapes)</h3>
+        <p>Cycle complet d’une mission d’audit interne (Préparation, Réalisation AA200, Conclusion FRAP &amp; Rapport final).</p>
+        <div class="ds-item-path">03_Composants_Workflow/Nature/mission_audit/nature_mission_audit</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Nature/mission_audit/nature_mission_audit.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Nature/mission_audit/nature_mission_audit.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="nature · plan annuel d’audit (10 col · 08h/j) 03_composants_workflow/nature/plan_audit nature dédiée au pilotage annuel des 12 missions, allocation budgétaire 08h/j et suivi gantt.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Nature Workflow</span>
+          <span class="ds-item-dim">984×252</span>
+        </div>
+        <h3>Nature · Plan Annuel d’Audit (10 Col · 08h/j)</h3>
+        <p>Nature dédiée au pilotage annuel des 12 missions, allocation budgétaire 08h/j et suivi Gantt.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Nature/plan_audit/nature_plan_audit</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Nature/plan_audit/nature_plan_audit.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Nature/plan_audit/nature_plan_audit.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="nature · suivi des recommandations (22+n col) 03_composants_workflow/nature/suivi_des_recos suivi consolidé des recommandations 2024–2026 avec relances n8n/gmail, preuves et clôture pin.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Nature Workflow</span>
+          <span class="ds-item-dim">984×252</span>
+        </div>
+        <h3>Nature · Suivi des Recommandations (22+N Col)</h3>
+        <p>Suivi consolidé des recommandations 2024–2026 avec relances n8n/Gmail, preuves et clôture PIN.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Nature/suivi_des_recos/nature_suivi_des_recos</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Nature/suivi_des_recos/nature_suivi_des_recos.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Nature/suivi_des_recos/nature_suivi_des_recos.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="nature · risk management (23 colonnes &amp; bâle) 03_composants_workflow/nature/risk_management cartographie des risques opérationnels, crédit, conformité et gouvernance sur 23 colonnes.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Nature Workflow</span>
+          <span class="ds-item-dim">984×252</span>
+        </div>
+        <h3>Nature · Risk Management (23 Colonnes &amp; Bâle)</h3>
+        <p>Cartographie des risques opérationnels, crédit, conformité et gouvernance sur 23 colonnes.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Nature/risk_management/nature_risk_management</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Nature/risk_management/nature_risk_management.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Nature/risk_management/nature_risk_management.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="nature · dossier permanent audit &amp; cac (100 docs) 03_composants_workflow/nature/workflow structuration en 12 activités (identification, cadre légal, processus, ci, risques, si, outils).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Nature Workflow</span>
+          <span class="ds-item-dim">984×252</span>
+        </div>
+        <h3>Nature · Dossier Permanent Audit &amp; CAC (100 Docs)</h3>
+        <p>Structuration en 12 activités (Identification, Cadre légal, Processus, CI, Risques, SI, Outils).</p>
+        <div class="ds-item-path">03_Composants_Workflow/Nature/workflow/nature_workflow_permanent</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Nature/workflow/nature_workflow_permanent.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Nature/workflow/nature_workflow_permanent.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="nature · manuel audit &amp; procédures cac (ch. 0–24) 03_composants_workflow/nature/workflow manuel méthodologique complet cripp, syscohada révisé et normes isa.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Nature Workflow</span>
+          <span class="ds-item-dim">984×252</span>
+        </div>
+        <h3>Nature · Manuel Audit &amp; Procédures CAC (Ch. 0–24)</h3>
+        <p>Manuel méthodologique complet CRIPP, SYSCOHADA révisé et normes ISA.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Nature/workflow/nature_manuel_audit_cac</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Nature/workflow/nature_manuel_audit_cac.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Nature/workflow/nature_manuel_audit_cac.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="nature · document mission &amp; 6 cartographies transverses 03_composants_workflow/nature/workflow phases de mission combinées avec les 6 cartographies transverses (processus, procédures, risques, contrôles, recos, documents).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Nature Workflow</span>
+          <span class="ds-item-dim">984×252</span>
+        </div>
+        <h3>Nature · Document Mission &amp; 6 Cartographies Transverses</h3>
+        <p>Phases de mission combinées avec les 6 cartographies transverses (Processus, Procédures, Risques, Contrôles, Recos, Documents).</p>
+        <div class="ds-item-path">03_Composants_Workflow/Nature/workflow/nature_doc_mission_carto</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Nature/workflow/nature_doc_mission_carto.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Nature/workflow/nature_doc_mission_carto.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="nature · examen cia (part 1, part 2 &amp; part 3) 03_composants_workflow/nature/workflow architecture e-learning et entraînement qcm conforme au syllabus iia 2025–2026.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Nature Workflow</span>
+          <span class="ds-item-dim">984×272</span>
+        </div>
+        <h3>Nature · Examen CIA (Part 1, Part 2 &amp; Part 3)</h3>
+        <p>Architecture e-learning et entraînement QCM conforme au syllabus IIA 2025–2026.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Nature/workflow/nature_examen_cia</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Nature/workflow/nature_examen_cia.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Nature/workflow/nature_examen_cia.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="03_Composants_Workflow" data-search="nature · persistance base de données &amp; cross-références 03_composants_workflow/nature/workflow_database gestion des états sqlite, verrouillage pin, journalisation audit_log et export archives json/zip.">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">03 · Nature Workflow</span>
+          <span class="ds-item-dim">984×252</span>
+        </div>
+        <h3>Nature · Persistance Base de Données &amp; Cross-Références</h3>
+        <p>Gestion des états SQLite, verrouillage PIN, journalisation audit_log et export archives JSON/ZIP.</p>
+        <div class="ds-item-path">03_Composants_Workflow/Nature/workflow_database/nature_database_persistence</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../03_Composants_Workflow/Nature/workflow_database/nature_database_persistence.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../03_Composants_Workflow/Nature/workflow_database/nature_database_persistence.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-audit pro · programme de travail · audit trésorerie 2026 04_composants_etape_de_mission_par_logiciel/e-audit_pro bloc unifié regroupant 2 tables liées pour e-audit pro (type 1 · 2 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-audit Pro</span>
+          <span class="ds-item-dim">1128×633</span>
+        </div>
+        <h3>E-audit Pro · Programme de travail · Audit Trésorerie 2026</h3>
+        <p>Bloc unifié regroupant 2 tables liées pour E-audit Pro (Type 1 · 2 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_programme_de_travail_2_tables</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_programme_de_travail_2_tables.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_programme_de_travail_2_tables.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-audit pro · feuille de couverture aa200 · phase de terrain-test 04_composants_etape_de_mission_par_logiciel/e-audit_pro bloc unifié regroupant 9 tables liées pour e-audit pro (type 2 · 9 tables complètes).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-audit Pro</span>
+          <span class="ds-item-dim">1128×1682</span>
+        </div>
+        <h3>E-audit Pro · Feuille de couverture AA200 · Phase de terrain-test</h3>
+        <p>Bloc unifié regroupant 9 tables liées pour E-audit Pro (Type 2 · 9 tables complètes).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_feuille_couverture_aa200_9_tables</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_feuille_couverture_aa200_9_tables.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_feuille_couverture_aa200_9_tables.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-audit pro · la frap · feuille de révélation et d’analyse de problème 04_composants_etape_de_mission_par_logiciel/e-audit_pro bloc unifié regroupant 6 tables liées pour e-audit pro (type 3 · 6 tables complètes).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-audit Pro</span>
+          <span class="ds-item-dim">1128×886</span>
+        </div>
+        <h3>E-audit Pro · LA FRAP · Feuille de Révélation et d’Analyse de Problème</h3>
+        <p>Bloc unifié regroupant 6 tables liées pour E-audit Pro (Type 3 · 6 tables complètes).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_frap_5c_6_tables</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_frap_5c_6_tables.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_frap_5c_6_tables.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-audit pro · bloc préparation · plan d’approche, qci, tffa &amp; orientation 04_composants_etape_de_mission_par_logiciel/e-audit_pro bloc unifié regroupant 4 tables liées pour e-audit pro (bloc consolidé · 4 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-audit Pro</span>
+          <span class="ds-item-dim">1128×766</span>
+        </div>
+        <h3>E-audit Pro · Bloc Préparation · Plan d’approche, QCI, TFFA &amp; Orientation</h3>
+        <p>Bloc unifié regroupant 4 tables liées pour E-audit Pro (Bloc consolidé · 4 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_preparation_qci_tffa_orientation</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_preparation_qci_tffa_orientation.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_preparation_qci_tffa_orientation.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-audit pro · bloc conclusion · synthèse frap, rapports &amp; clôture 04_composants_etape_de_mission_par_logiciel/e-audit_pro bloc unifié regroupant 4 tables liées pour e-audit pro (bloc consolidé · 4 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-audit Pro</span>
+          <span class="ds-item-dim">1128×710</span>
+        </div>
+        <h3>E-audit Pro · Bloc Conclusion · Synthèse FRAP, Rapports &amp; Clôture</h3>
+        <p>Bloc unifié regroupant 4 tables liées pour E-audit Pro (Bloc consolidé · 4 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_conclusion_synthese_rapports</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_conclusion_synthese_rapports.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_conclusion_synthese_rapports.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-cartographie · 6 cartographies transverses e-audit 04_composants_etape_de_mission_par_logiciel/e-cartographie bloc unifié regroupant 6 tables liées pour e-cartographie (bloc e-cartographie · 6 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-cartographie</span>
+          <span class="ds-item-dim">1128×950</span>
+        </div>
+        <h3>E-cartographie · 6 Cartographies Transverses E-audit</h3>
+        <p>Bloc unifié regroupant 6 tables liées pour E-cartographie (Bloc E-cartographie · 6 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie/cartographie_6_vues_transverses</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie/cartographie_6_vues_transverses.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie/cartographie_6_vues_transverses.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-cartographie · évaluation des risques &amp; taxonomie bâle (23 colonnes) 04_composants_etape_de_mission_par_logiciel/e-cartographie bloc unifié regroupant 4 tables liées pour e-cartographie (bloc risk 23 col · 4 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-cartographie</span>
+          <span class="ds-item-dim">1128×720</span>
+        </div>
+        <h3>E-cartographie · Évaluation des Risques &amp; Taxonomie Bâle (23 Colonnes)</h3>
+        <p>Bloc unifié regroupant 4 tables liées pour E-cartographie (Bloc Risk 23 col · 4 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie/cartographie_risques_evaluation_bale</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie/cartographie_risques_evaluation_bale.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie/cartographie_risques_evaluation_bale.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-contrôle · contrôle interne &amp; matrice sod (séparation des tâches) 04_composants_etape_de_mission_par_logiciel/e-controle bloc unifié regroupant 4 tables liées pour e-contrôle (bloc e-contrôle · 4 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-contrôle</span>
+          <span class="ds-item-dim">1128×718</span>
+        </div>
+        <h3>E-contrôle · Contrôle Interne &amp; Matrice SoD (Séparation des Tâches)</h3>
+        <p>Bloc unifié regroupant 4 tables liées pour E-contrôle (Bloc E-contrôle · 4 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-controle/controle_interne_sod_matrice</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-controle/controle_interne_sod_matrice.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-controle/controle_interne_sod_matrice.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-contrôle · contrôle permanent &amp; conformité réglementaire umoa 04_composants_etape_de_mission_par_logiciel/e-controle bloc unifié regroupant 3 tables liées pour e-contrôle (bloc conformité · 3 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-contrôle</span>
+          <span class="ds-item-dim">1128×588</span>
+        </div>
+        <h3>E-contrôle · Contrôle Permanent &amp; Conformité Réglementaire UMOA</h3>
+        <p>Bloc unifié regroupant 3 tables liées pour E-contrôle (Bloc Conformité · 3 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-controle/controle_permanent_conformite</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-controle/controle_permanent_conformite.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-controle/controle_permanent_conformite.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-cia exam · zone de cours · zone de cours cia · part 2 &amp; part 3 (fiches &amp; normes cripp) 04_composants_etape_de_mission_par_logiciel/e-cia_exam/zone_de_cours bloc unifié regroupant 4 tables liées pour e-cia exam · zone de cours (zone de cours · 4 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-CIA EXAM · Zone de cours</span>
+          <span class="ds-item-dim">1128×746</span>
+        </div>
+        <h3>E-CIA EXAM · Zone de cours · Zone de Cours CIA · Part 2 &amp; Part 3 (Fiches &amp; Normes CRIPP)</h3>
+        <p>Bloc unifié regroupant 4 tables liées pour E-CIA EXAM · Zone de cours (Zone de cours · 4 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zone_de_cours/cia_part2_et_part3_zone_cours</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zone_de_cours/cia_part2_et_part3_zone_cours.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zone_de_cours/cia_part2_et_part3_zone_cours.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-cia exam · zones de qcm · zones de qcm cia · banque d’entraînement &amp; corrections 04_composants_etape_de_mission_par_logiciel/e-cia_exam/zones_de_qcm bloc unifié regroupant 4 tables liées pour e-cia exam · zones de qcm (zones de qcm · 4 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-CIA EXAM · Zones de QCM</span>
+          <span class="ds-item-dim">1128×797</span>
+        </div>
+        <h3>E-CIA EXAM · Zones de QCM · Zones de QCM CIA · Banque d’Entraînement &amp; Corrections</h3>
+        <p>Bloc unifié regroupant 4 tables liées pour E-CIA EXAM · Zones de QCM (Zones de QCM · 4 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zones_de_QCM/cia_banque_qcm_interactive</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zones_de_QCM/cia_banque_qcm_interactive.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zones_de_QCM/cia_banque_qcm_interactive.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-revision · feuille de révision trésorerie · compte 571 (fr-tres-571) 04_composants_etape_de_mission_par_logiciel/e-revision bloc unifié regroupant 9 tables liées pour e-revision (type 2 révision · 9 tables complètes).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-REVISION</span>
+          <span class="ds-item-dim">1128×1454</span>
+        </div>
+        <h3>E-REVISION · Feuille de Révision Trésorerie · Compte 571 (FR-TRES-571)</h3>
+        <p>Bloc unifié regroupant 9 tables liées pour E-REVISION (Type 2 Révision · 9 tables complètes).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_feuille_tresorerie_571_9_tables</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_feuille_tresorerie_571_9_tables.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_feuille_tresorerie_571_9_tables.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-revision · recos contrôle des comptes &amp; écritures syscohada 04_composants_etape_de_mission_par_logiciel/e-revision bloc unifié regroupant 6 tables liées pour e-revision (type 3 révision · 6 tables complètes).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-REVISION</span>
+          <span class="ds-item-dim">1128×876</span>
+        </div>
+        <h3>E-REVISION · Recos Contrôle des Comptes &amp; Écritures SYSCOHADA</h3>
+        <p>Bloc unifié regroupant 6 tables liées pour E-REVISION (Type 3 Révision · 6 tables complètes).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_syscohada_recos_comptes_6_tables</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_syscohada_recos_comptes_6_tables.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_syscohada_recos_comptes_6_tables.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-revision · dossier cac · seuil de signification, circularisations &amp; revue analytique 04_composants_etape_de_mission_par_logiciel/e-revision bloc unifié regroupant 4 tables liées pour e-revision (bloc cac · 4 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-REVISION</span>
+          <span class="ds-item-dim">1128×746</span>
+        </div>
+        <h3>E-REVISION · Dossier CAC · Seuil de Signification, Circularisations &amp; Revue Analytique</h3>
+        <p>Bloc unifié regroupant 4 tables liées pour E-REVISION (Bloc CAC · 4 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_cac_cycles_circularisations</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_cac_cycles_circularisations.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_cac_cycles_circularisations.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-audit plan · plan annuel d’audit 2026 · tableau 10 colonnes &amp; base 08h/j 04_composants_etape_de_mission_par_logiciel/e-audit_plan bloc unifié regroupant 3 tables liées pour e-audit plan (bloc plan annuel · 3 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-audit Plan</span>
+          <span class="ds-item-dim">1128×740</span>
+        </div>
+        <h3>E-audit Plan · Plan Annuel d’Audit 2026 · Tableau 10 Colonnes &amp; Base 08h/j</h3>
+        <p>Bloc unifié regroupant 3 tables liées pour E-audit Plan (Bloc Plan Annuel · 3 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan/plan_annuel_10_colonnes_08h</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan/plan_annuel_10_colonnes_08h.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan/plan_annuel_10_colonnes_08h.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+<article class="ds-item-card" data-pillar="04_Composants_Etape_de_Mission_par_Logiciel" data-search="e-audit plan · planification 17 étapes cripp &amp; gantt 2 niveaux 04_composants_etape_de_mission_par_logiciel/e-audit_plan bloc unifié regroupant 3 tables liées pour e-audit plan (bloc gantt 2 niveaux · 3 tables).">
+        <div class="ds-item-meta">
+          <span class="ds-item-cat">04 · E-audit Plan</span>
+          <span class="ds-item-dim">1128×712</span>
+        </div>
+        <h3>E-audit Plan · Planification 17 Étapes CRIPP &amp; Gantt 2 Niveaux</h3>
+        <p>Bloc unifié regroupant 3 tables liées pour E-audit Plan (Bloc Gantt 2 niveaux · 3 tables).</p>
+        <div class="ds-item-path">04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan/plan_annuel_17_etapes_gantt_2_niveaux</div>
+        <div class="ds-item-links">
+          <a class="ea-btn ea-btn-primary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan/plan_annuel_17_etapes_gantt_2_niveaux.html" target="_blank">Ouvrir HTML</a>
+          <a class="ea-btn ea-btn-secondary" href="../04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan/plan_annuel_17_etapes_gantt_2_niveaux.svg" target="_blank">Ouvrir SVG</a>
+        </div>
+      </article>
+    </section>
+  </main>
+  <script>
+    var THEMES = [{"id":"bordeaux","label":"Rouge Bordeaux","swatch":"#8B0000","border":"#5F0B14","appBg":"#F4E5E7","surface":"#FFFFFF","text":"#2A0A0E","muted":"#6D3B42","topBar":"#5F0B14","topBarText":"#FFFFFF","tableHead":"#8B0000","panelBg":"#19070B","isDark":false},{"id":"automatique","label":"Automatique","swatch":"#1D4ED8","border":"#1E3A8A","appBg":"#111620","surface":"#1A212D","text":"#F3F4F6","muted":"#9CA3AF","topBar":"#151A23","topBarText":"#F8FAFC","tableHead":"#1E3A8A","panelBg":"#111620","isDark":true},{"id":"blanc","label":"Blanc","swatch":"#FFFFFF","border":"#94A3B8","appBg":"#F3F4F6","surface":"#FFFFFF","text":"#0F172A","muted":"#475569","topBar":"#FFFFFF","topBarText":"#0F172A","tableHead":"#FFFFFF","panelBg":"#FFFFFF","isDark":false},{"id":"noir","label":"Noir Carbone","swatch":"#111827","border":"#374151","appBg":"#0D1117","surface":"#161B22","text":"#F9FAFB","muted":"#9CA3AF","topBar":"#0D1117","topBarText":"#F9FAFB","tableHead":"#18181B","panelBg":"#09090B","isDark":true},{"id":"bleu","label":"Océan","swatch":"#1D4ED8","border":"#1E3A8A","appBg":"#E1ECF7","surface":"#FFFFFF","text":"#0F172A","muted":"#475569","topBar":"#0F3A68","topBarText":"#FFFFFF","tableHead":"#1D4ED8","panelBg":"#0A1429","isDark":false},{"id":"vert","label":"Forêt","swatch":"#1B663E","border":"#153B24","appBg":"#DCE7DD","surface":"#FFFFFF","text":"#13261A","muted":"#476150","topBar":"#153B24","topBarText":"#FFFFFF","tableHead":"#1B663E","panelBg":"#0B2416","isDark":false},{"id":"violet","label":"Prune","swatch":"#6D28D9","border":"#4C1D95","appBg":"#ECE3F5","surface":"#FFFFFF","text":"#1E1030","muted":"#5B4B73","topBar":"#3B125E","topBarText":"#FFFFFF","tableHead":"#6D28D9","panelBg":"#160B29","isDark":false},{"id":"graphite","label":"Graphite","swatch":"#475569","border":"#334155","appBg":"#1A1D23","surface":"#242831","text":"#F1F5F9","muted":"#94A3B8","topBar":"#1F232B","topBarText":"#F8FAFC","tableHead":"#334155","panelBg":"#14171D","isDark":true},{"id":"marron","label":"Marron Chocolat","swatch":"#6F3B1B","border":"#4A2511","appBg":"#EFE5DB","surface":"#FFFDFB","text":"#2A180D","muted":"#6B4C35","topBar":"#4A2511","topBarText":"#FFFFFF","tableHead":"#6F3B1B","panelBg":"#1C1008","isDark":false},{"id":"rouge","label":"Rouge","swatch":"#DC2626","border":"#991B1B","appBg":"#F9E6E6","surface":"#FFFFFF","text":"#2A0B0B","muted":"#7F3535","topBar":"#991B1B","topBarText":"#FFFFFF","tableHead":"#DC2626","panelBg":"#1E090B","isDark":false},{"id":"rose","label":"Rose","swatch":"#DB2777","border":"#831843","appBg":"#FBE7F1","surface":"#FFFFFF","text":"#2D0A1B","muted":"#7C3A58","topBar":"#831843","topBarText":"#FFFFFF","tableHead":"#DB2777","panelBg":"#230917","isDark":false},{"id":"sombre","label":"Sombre","swatch":"#DB2777","border":"#9D174D","appBg":"#141416","surface":"#232328","text":"#F4F4F5","muted":"#A1A1AA","topBar":"#141416","topBarText":"#F4F4F5","tableHead":"#232328","panelBg":"#141416","isDark":true},{"id":"bordeaux-doux","label":"Bordeaux Doux","swatch":"#6B1102","border":"#4A0B01","appBg":"#F6EFEF","surface":"#FFFFFF","text":"#1E1010","muted":"#6B5353","topBar":"#F6EFEF","topBarText":"#1E1010","tableHead":"#6B1102","panelBg":"#F6EFEF","isDark":false},{"id":"clair","label":"Clair","swatch":"#F8FAFC","border":"#94A3B8","appBg":"#F8FAFC","surface":"#FFFFFF","text":"#0F172A","muted":"#475569","topBar":"#F8FAFC","topBarText":"#0F172A","tableHead":"#991B1B","panelBg":"#F8FAFC","isDark":false},{"id":"gris-fonce","label":"Gris foncé","swatch":"#52525B","border":"#71717A","appBg":"#2B2D31","surface":"#35383E","text":"#F3F4F6","muted":"#A1A1AA","topBar":"#2B2D31","topBarText":"#F3F4F6","tableHead":"#3F424A","panelBg":"#2B2D31","isDark":true},{"id":"claire","label":"Claire","swatch":"#FFFFFF","border":"#D1D5DB","appBg":"#FFFFFF","surface":"#FBFBFC","text":"#111827","muted":"#6B7280","topBar":"#FFFFFF","topBarText":"#111827","tableHead":"#18181B","panelBg":"#FFFFFF","isDark":false},{"id":"marron-sable","label":"Marron Sable","swatch":"#6F3B1B","border":"#4A2511","appBg":"#F4EDE6","surface":"#FFFDFB","text":"#2A180D","muted":"#6B4C35","topBar":"#F4EDE6","topBarText":"#2A180D","tableHead":"#6F3B1B","panelBg":"#F4EDE6","isDark":false},{"id":"gris-clair","label":"Gris clair","swatch":"#E4E1DC","border":"#B8B4AE","appBg":"#F8F7F6","surface":"#FFFFFF","text":"#1C1917","muted":"#57534E","topBar":"#F8F7F6","topBarText":"#1C1917","tableHead":"#292524","panelBg":"#F8F7F6","isDark":false},{"id":"noir-mat","label":"Noir Mat","swatch":"#202020","border":"#525252","appBg":"#202020","surface":"#2C2C2C","text":"#F5F5F5","muted":"#A3A3A3","topBar":"#202020","topBarText":"#F5F5F5","tableHead":"#2F2F2F","panelBg":"#202020","isDark":true},{"id":"gris-moyen","label":"Gris moyen","swatch":"#D6D3CD","border":"#A8A49E","appBg":"#EEEDE9","surface":"#FFFFFF","text":"#1B1A19","muted":"#5C5A55","topBar":"#EEEDE9","topBarText":"#1B1A19","tableHead":"#3B3A37","panelBg":"#EEEDE9","isDark":false},{"id":"noir-fonce","label":"Noir foncé","swatch":"#191919","border":"#525252","appBg":"#191919","surface":"#262626","text":"#FAFAFA","muted":"#A1A1AA","topBar":"#191919","topBarText":"#FAFAFA","tableHead":"#262626","panelBg":"#191919","isDark":true}];
+    var activePillar = 'all';
+    function renderSwatches() {
+      var row = document.getElementById('swatch-row');
+      THEMES.forEach(function(t) {
+        var b = document.createElement('button');
+        b.className = 'swatch-btn';
+        b.innerHTML = '<span style="width:12px;height:12px;border-radius:50%;background:' + t.swatch + ';border:1.5px solid ' + t.border + ';display:inline-block;"></span>' + t.label;
+        b.onclick = function() {
+          document.documentElement.style.setProperty('--bg', t.appBg);
+          document.documentElement.style.setProperty('--surface', t.surface);
+          document.documentElement.style.setProperty('--topbar', t.topBar);
+          document.documentElement.style.setProperty('--primary', t.tableHead);
+          document.documentElement.style.setProperty('--text', t.text);
+        };
+        row.appendChild(b);
+      });
+    }
+    function setPillar(p) { activePillar = p; filterCards(); }
+    function filterCards() {
+      var q = (document.getElementById('ds-search').value || '').toLowerCase().trim();
+      var cards = document.querySelectorAll('.ds-item-card');
+      cards.forEach(function(c) {
+        var matchP = activePillar === 'all' || c.getAttribute('data-pillar') === activePillar;
+        var matchQ = !q || c.getAttribute('data-search').indexOf(q) !== -1;
+        c.style.display = (matchP && matchQ) ? 'flex' : 'none';
+      });
+    }
+    renderSwatches();
+  </script>
+</body>
+</html>

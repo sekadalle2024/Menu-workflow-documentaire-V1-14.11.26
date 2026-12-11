@@ -53,6 +53,10 @@ export interface AuditChatMessage {
 export type ActiveWorkspaceTab =
   | 'workspace'
   | 'suivi-recos-analytics'
+  | 'audit-plan-dashboard'
+  | 'audit-plan-gantt'
+  | 'audit-plan-avancement'
+  | 'export-etats'
   | 'recos'
   | 'audit-plan'
   | 'schema'

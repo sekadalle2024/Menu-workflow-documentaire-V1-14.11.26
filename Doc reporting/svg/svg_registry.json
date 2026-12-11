@@ -1,0 +1,357 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-06T18:16:05.382Z",
+  "composants": {
+    "REC-01": {
+      "code_svg": "REC-01",
+      "dashboard_id": "suivi-recos",
+      "numero": 1,
+      "composant_id": "recos-kpis",
+      "titre": "Taux de Mise en Œuvre & Indicateurs Clés",
+      "nature_statistique_descriptive": "JAUGE & INDICATEURS EXÉCUTIFS",
+      "svg_path": "Doc reporting/svg/suivi-recos/REC-01_recos-kpis.svg",
+      "viewBox": [
+        860,
+        320
+      ]
+    },
+    "REC-02": {
+      "code_svg": "REC-02",
+      "dashboard_id": "suivi-recos",
+      "numero": 2,
+      "composant_id": "recos-donut",
+      "titre": "Répartition par Statut des Recommandations",
+      "nature_statistique_descriptive": "GRAPHIQUE CIRCULAIRE (DONUT)",
+      "svg_path": "Doc reporting/svg/suivi-recos/REC-02_recos-donut.svg",
+      "viewBox": [
+        860,
+        310
+      ]
+    },
+    "REC-03": {
+      "code_svg": "REC-03",
+      "dashboard_id": "suivi-recos",
+      "numero": 3,
+      "composant_id": "recos-matrix",
+      "titre": "Matrice Risque × Statut",
+      "nature_statistique_descriptive": "MATRICE DE CRITICITÉ (HEATMAP)",
+      "svg_path": "Doc reporting/svg/suivi-recos/REC-03_recos-matrix.svg",
+      "viewBox": [
+        860,
+        306
+      ]
+    },
+    "REC-04": {
+      "code_svg": "REC-04",
+      "dashboard_id": "suivi-recos",
+      "numero": 4,
+      "composant_id": "recos-missions",
+      "titre": "Avancement par Mission d'Audit",
+      "nature_statistique_descriptive": "BARRES EMPILÉES PAR MISSION",
+      "svg_path": "Doc reporting/svg/suivi-recos/REC-04_recos-missions.svg",
+      "viewBox": [
+        860,
+        448
+      ]
+    },
+    "REC-05": {
+      "code_svg": "REC-05",
+      "dashboard_id": "suivi-recos",
+      "numero": 5,
+      "composant_id": "recos-timeline",
+      "titre": "Chronologie Échéances vs Reports",
+      "nature_statistique_descriptive": "CHRONOLOGIE MENSUELLE MIXTE",
+      "svg_path": "Doc reporting/svg/suivi-recos/REC-05_recos-timeline.svg",
+      "viewBox": [
+        860,
+        326
+      ]
+    },
+    "REC-06": {
+      "code_svg": "REC-06",
+      "dashboard_id": "suivi-recos",
+      "numero": 6,
+      "composant_id": "recos-docs",
+      "titre": "Couverture des Preuves (0 à 4 documents)",
+      "nature_statistique_descriptive": "DISTRIBUTION DOCUMENTAIRE (D3)",
+      "svg_path": "Doc reporting/svg/suivi-recos/REC-06_recos-docs.svg",
+      "viewBox": [
+        860,
+        320
+      ]
+    },
+    "REC-07": {
+      "code_svg": "REC-07",
+      "dashboard_id": "suivi-recos",
+      "numero": 7,
+      "composant_id": "recos-directions",
+      "titre": "Avancement & Exposition par Direction",
+      "nature_statistique_descriptive": "EXPOSITION PAR DIRECTION",
+      "svg_path": "Doc reporting/svg/suivi-recos/REC-07_recos-directions.svg",
+      "viewBox": [
+        860,
+        608
+      ]
+    },
+    "REC-08": {
+      "code_svg": "REC-08",
+      "dashboard_id": "suivi-recos",
+      "numero": 8,
+      "composant_id": "recos-auditeurs",
+      "titre": "Performance & Portefeuille par Auditeur",
+      "nature_statistique_descriptive": "PERFORMANCE PAR AUDITEUR",
+      "svg_path": "Doc reporting/svg/suivi-recos/REC-08_recos-auditeurs.svg",
+      "viewBox": [
+        860,
+        284
+      ]
+    },
+    "REC-09": {
+      "code_svg": "REC-09",
+      "dashboard_id": "suivi-recos",
+      "numero": 9,
+      "composant_id": "recos-watchlist-manager",
+      "titre": "Watchlist Manager & Top Responsables à relancer",
+      "nature_statistique_descriptive": "RADAR WATCHLIST & RELANCES MANAGER",
+      "svg_path": "Doc reporting/svg/suivi-recos/REC-09_recos-watchlist-manager.svg",
+      "viewBox": [
+        860,
+        410
+      ]
+    },
+    "PLN-01": {
+      "code_svg": "PLN-01",
+      "dashboard_id": "plan-audit",
+      "numero": 1,
+      "composant_id": "kpi-pilotage",
+      "titre": "Bandeau KPI de Pilotage du Plan annuel",
+      "nature_statistique_descriptive": "INDICATEURS CLÉS · VUE EXÉCUTIVE",
+      "svg_path": "Doc reporting/svg/plan-audit/PLN-01_kpi-pilotage.svg",
+      "viewBox": [
+        860,
+        240
+      ]
+    },
+    "PLN-02": {
+      "code_svg": "PLN-02",
+      "dashboard_id": "plan-audit",
+      "numero": 2,
+      "composant_id": "statut-donut",
+      "titre": "Répartition par Statut Planning",
+      "nature_statistique_descriptive": "RÉPARTITION STATISTIQUE · GRAPHIQUE EN ANNEAU",
+      "svg_path": "Doc reporting/svg/plan-audit/PLN-02_statut-donut.svg",
+      "viewBox": [
+        860,
+        296
+      ]
+    },
+    "PLN-03": {
+      "code_svg": "PLN-03",
+      "dashboard_id": "plan-audit",
+      "numero": 3,
+      "composant_id": "matrice-risque-statut",
+      "titre": "Matrice Criticité × Statut Planning",
+      "nature_statistique_descriptive": "ANALYSE BIVARIÉE · TABLEAU DE CONTINGENCE",
+      "svg_path": "Doc reporting/svg/plan-audit/PLN-03_matrice-risque-statut.svg",
+      "viewBox": [
+        860,
+        306
+      ]
+    },
+    "PLN-04": {
+      "code_svg": "PLN-04",
+      "dashboard_id": "plan-audit",
+      "numero": 4,
+      "composant_id": "budget-vs-pointees",
+      "titre": "Budget vs Heures Pointées par Mission",
+      "nature_statistique_descriptive": "COMPARAISON BUDGÉTAIRE · BARRES GROUPÉES",
+      "svg_path": "Doc reporting/svg/plan-audit/PLN-04_budget-vs-pointees.svg",
+      "viewBox": [
+        860,
+        326
+      ]
+    },
+    "PLN-05": {
+      "code_svg": "PLN-05",
+      "dashboard_id": "plan-audit",
+      "numero": 5,
+      "composant_id": "charge-auditeurs",
+      "titre": "Charge & Performance Auditeurs (08h/j)",
+      "nature_statistique_descriptive": "CAPACITÉ DES RESSOURCES · RÉFÉRENTIEL 08H/J",
+      "svg_path": "Doc reporting/svg/plan-audit/PLN-05_charge-auditeurs.svg",
+      "viewBox": [
+        860,
+        350
+      ]
+    },
+    "PLN-06": {
+      "code_svg": "PLN-06",
+      "dashboard_id": "plan-audit",
+      "numero": 6,
+      "composant_id": "synthese-directions",
+      "titre": "Avancement par Direction auditée",
+      "nature_statistique_descriptive": "VENTILATION ORGANISATIONNELLE · TABLEAU RÉCAPITULATIF",
+      "svg_path": "Doc reporting/svg/plan-audit/PLN-06_synthese-directions.svg",
+      "viewBox": [
+        860,
+        392
+      ]
+    },
+    "PLN-07": {
+      "code_svg": "PLN-07",
+      "dashboard_id": "plan-audit",
+      "numero": 7,
+      "composant_id": "gantt-etats-avancement",
+      "titre": "Gantt Planning & États d’avancement des missions",
+      "nature_statistique_descriptive": "GANTT & ÉTATS D’AVANCEMENT · NIVEAUX 1 & 2",
+      "svg_path": "Doc reporting/svg/plan-audit/PLN-07_gantt-etats-avancement.svg",
+      "viewBox": [
+        860,
+        482
+      ]
+    },
+    "MSN-01": {
+      "code_svg": "MSN-01",
+      "dashboard_id": "mission-audit",
+      "numero": 1,
+      "composant_id": "travaux-kpi",
+      "titre": "Bandeau KPI d’avancement des travaux",
+      "nature_statistique_descriptive": "INDICATEURS GLOBAUX · TOUS WORKFLOWS",
+      "svg_path": "Doc reporting/svg/mission-audit/MSN-01_travaux-kpi.svg",
+      "viewBox": [
+        860,
+        320
+      ]
+    },
+    "MSN-02": {
+      "code_svg": "MSN-02",
+      "dashboard_id": "mission-audit",
+      "numero": 2,
+      "composant_id": "travaux-statuts",
+      "titre": "Répartition des statuts de mission",
+      "nature_statistique_descriptive": "DISTRIBUTION DES ÉTATS · BARRE SEGMENTÉE",
+      "svg_path": "Doc reporting/svg/mission-audit/MSN-02_travaux-statuts.svg",
+      "viewBox": [
+        860,
+        250
+      ]
+    },
+    "MSN-03": {
+      "code_svg": "MSN-03",
+      "dashboard_id": "mission-audit",
+      "numero": 3,
+      "composant_id": "travaux-gantt-branches",
+      "titre": "Gantt d’avancement par branche workflow",
+      "nature_statistique_descriptive": "GANTT D’AVANCEMENT · BARRES PAR BRANCHE",
+      "svg_path": "Doc reporting/svg/mission-audit/MSN-03_travaux-gantt-branches.svg",
+      "viewBox": [
+        860,
+        430
+      ]
+    },
+    "EXE-01": {
+      "code_svg": "EXE-01",
+      "dashboard_id": "execution-plan",
+      "numero": 1,
+      "composant_id": "exec-kpi",
+      "titre": "Bandeau KPI d’Exécution & Charge temps réel",
+      "nature_statistique_descriptive": "PILOTAGE QUOTIDIEN · RÉGIME 08H/J",
+      "svg_path": "Doc reporting/svg/execution-plan/EXE-01_exec-kpi.svg",
+      "viewBox": [
+        860,
+        320
+      ]
+    },
+    "EXE-02": {
+      "code_svg": "EXE-02",
+      "dashboard_id": "execution-plan",
+      "numero": 2,
+      "composant_id": "exec-gantt",
+      "titre": "Diagramme de Gantt Quotidien & Surcharges",
+      "nature_statistique_descriptive": "GANTT QUOTIDIEN · SURCHARGES PAR AUDITEUR",
+      "svg_path": "Doc reporting/svg/execution-plan/EXE-02_exec-gantt.svg",
+      "viewBox": [
+        860,
+        344
+      ]
+    },
+    "EXE-03": {
+      "code_svg": "EXE-03",
+      "dashboard_id": "execution-plan",
+      "numero": 3,
+      "composant_id": "exec-manager-recrutement",
+      "titre": "Pilotage Manager, CRIPP & Recrutement",
+      "nature_statistique_descriptive": "CAPACITÉ & ARBITRAGE BUDGÉTAIRE (+ETP)",
+      "svg_path": "Doc reporting/svg/execution-plan/EXE-03_exec-manager-recrutement.svg",
+      "viewBox": [
+        860,
+        310
+      ]
+    },
+    "EXE-04": {
+      "code_svg": "EXE-04",
+      "dashboard_id": "execution-plan",
+      "numero": 4,
+      "composant_id": "exec-evaluation",
+      "titre": "Dashboard d’Évaluation Annuelle des Auditeurs",
+      "nature_statistique_descriptive": "PERFORMANCE INDIVIDUELLE · SCORE /100",
+      "svg_path": "Doc reporting/svg/execution-plan/EXE-04_exec-evaluation.svg",
+      "viewBox": [
+        860,
+        308
+      ]
+    },
+    "RCD-01": {
+      "code_svg": "RCD-01",
+      "dashboard_id": "recos-synthese",
+      "numero": 1,
+      "composant_id": "rd-kpi",
+      "titre": "Bandeau des 5 Indicateurs Recos",
+      "nature_statistique_descriptive": "INDICATEURS CLÉS · VUE EXÉCUTIVE",
+      "svg_path": "Doc reporting/svg/recos-synthese/RCD-01_rd-kpi.svg",
+      "viewBox": [
+        860,
+        212
+      ]
+    },
+    "RCD-02": {
+      "code_svg": "RCD-02",
+      "dashboard_id": "recos-synthese",
+      "numero": 2,
+      "composant_id": "rd-donut",
+      "titre": "Répartition par statut",
+      "nature_statistique_descriptive": "RÉPARTITION PAR STATUT · ANNEAU",
+      "svg_path": "Doc reporting/svg/recos-synthese/RCD-02_rd-donut.svg",
+      "viewBox": [
+        860,
+        304
+      ]
+    },
+    "RCD-03": {
+      "code_svg": "RCD-03",
+      "dashboard_id": "recos-synthese",
+      "numero": 3,
+      "composant_id": "rd-matrix",
+      "titre": "Matrice Risque × Statut",
+      "nature_statistique_descriptive": "ANALYSE BIVARIÉE · MATRICE RISQUE × STATUT",
+      "svg_path": "Doc reporting/svg/recos-synthese/RCD-03_rd-matrix.svg",
+      "viewBox": [
+        860,
+        306
+      ]
+    },
+    "RCD-04": {
+      "code_svg": "RCD-04",
+      "dashboard_id": "recos-synthese",
+      "numero": 4,
+      "composant_id": "rd-cycles-directions",
+      "titre": "Avancement par Cycle et par Direction",
+      "nature_statistique_descriptive": "VENTILATION ORGANISATIONNELLE · BARRES EMPILÉES",
+      "svg_path": "Doc reporting/svg/recos-synthese/RCD-04_rd-cycles-directions.svg",
+      "viewBox": [
+        860,
+        446
+      ]
+    }
+  }
+}

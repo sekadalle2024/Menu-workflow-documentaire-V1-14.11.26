@@ -296,7 +296,31 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
   const [copiedRow, setCopiedRow] = useState(false);
   const [localBanner, setLocalBanner] = useState<string | null>(null);
   const [showMenuRecherche, setShowMenuRecherche] = useState(false);
+  const [showMenuStatusSubmenu, setShowMenuStatusSubmenu] = useState(false);
   const [quickRecoSearch, setQuickRecoSearch] = useState('');
+  const menuRechercheRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showMenuRecherche) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (menuRechercheRef.current && !menuRechercheRef.current.contains(e.target as Node)) {
+        setShowMenuRecherche(false);
+        setShowMenuStatusSubmenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMenuRecherche(false);
+        setShowMenuStatusSubmenu(false);
+      }
+    };
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showMenuRecherche]);
 
   // États spécifiques à la vue Table des recos échues
   const [cutoffDateIso, setCutoffDateIso] = useState<string>(() => getTodayIsoLocal());
@@ -1883,32 +1907,497 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              aria-expanded={showMenuRecherche}
-              onClick={() => setShowMenuRecherche((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                showMenuRecherche ||
-                viewMode !== 'accordeon' ||
-                quickRecoSearch.trim().length > 0
-                  ? 'border-blue-600 bg-blue-50 text-blue-800 hover:bg-blue-100'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
-              }`}
-            >
-              <Menu className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
-              <span>Menu &amp; Recherche</span>
-              {viewMode !== 'accordeon' && (
-                <span className="rounded bg-blue-700/10 px-1 font-mono text-[10px] text-blue-800">
-                  vue
-                </span>
-              )}
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${
-                  showMenuRecherche ? 'rotate-180' : ''
+            <div ref={menuRechercheRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={showMenuRecherche}
+                onClick={() => {
+                  setShowMenuRecherche((v) => !v);
+                  setShowMenuStatusSubmenu(false);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  showMenuRecherche ||
+                  viewMode !== 'accordeon' ||
+                  quickRecoSearch.trim().length > 0
+                    ? 'border-blue-600 bg-blue-50 text-blue-800 hover:bg-blue-100'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
                 }`}
-                aria-hidden="true"
-              />
-            </button>
+              >
+                <Menu className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
+                <span>Menu &amp; Recherche</span>
+                {viewMode !== 'accordeon' && (
+                  <span className="rounded bg-blue-700/10 px-1 font-mono text-[10px] text-blue-800">
+                    vue
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    showMenuRecherche ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showMenuRecherche && (
+                <div
+                  role="menu"
+                  aria-label="Menu et recherche du suivi des recommandations"
+                  className="absolute right-0 top-full z-50 mt-1.5 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white text-xs text-slate-800 shadow-2xl"
+                >
+                  {/* Recherche & Sélecteur rapide en tête de liste */}
+                  <div className="space-y-2 border-b border-slate-200 p-2.5">
+                    <div className="relative">
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={quickRecoSearch}
+                        onChange={(e) => setQuickRecoSearch(e.target.value)}
+                        placeholder="Rechercher une reco (réf., intitulé, direction)..."
+                        aria-label="Rechercher une recommandation"
+                        className="w-full rounded-md border border-slate-300 bg-slate-50 py-1.5 pr-7 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-2 focus:outline-blue-600"
+                      />
+                      {quickRecoSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setQuickRecoSearch('')}
+                          aria-label="Effacer la recherche"
+                          className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {liveEntries.length > 0 && onSelectRecoNode && (
+                      <select
+                        aria-label="Sélectionner une recommandation"
+                        value={node.id}
+                        onChange={(e) => {
+                          onSelectRecoNode(e.target.value);
+                          setShowMenuRecherche(false);
+                        }}
+                        className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
+                      >
+                        {liveEntries
+                          .filter((entry) => {
+                            const q = quickRecoSearch.trim().toLowerCase();
+                            if (!q) return true;
+                            const r = entry.record;
+                            return (
+                              entry.node.id === node.id ||
+                              r.refRecos.toLowerCase().includes(q) ||
+                              r.intituleRecos.toLowerCase().includes(q) ||
+                              r.direction.toLowerCase().includes(q) ||
+                              r.responsable.toLowerCase().includes(q) ||
+                              r.statut.toLowerCase().includes(q)
+                            );
+                          })
+                          .map((entry) => (
+                            <option key={entry.node.id} value={entry.node.id}>
+                              {entry.record.refRecos} - {entry.record.intituleRecos}
+                            </option>
+                          ))}
+                      </select>
+                    )}
+                  </div>
+
+                  {/* Liste verticale ordonnée */}
+                  <div className="max-h-[min(520px,70vh)] overflow-y-auto divide-y divide-slate-200">
+                    {!isLocked && onBatchUpdateStatus && (
+                      <div className="py-1">
+                        <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          Statut rapide
+                        </div>
+                        <button
+                          type="button"
+                          aria-expanded={showMenuStatusSubmenu}
+                          onClick={() => setShowMenuStatusSubmenu((v) => !v)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span>Statut actuel</span>
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
+                            <span>{record.statut}</span>
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 transition-transform ${
+                                showMenuStatusSubmenu ? 'rotate-180' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </span>
+                        </button>
+                        {showMenuStatusSubmenu && (
+                          <div className="border-t border-slate-200 bg-slate-50 py-1 pl-3">
+                            {(['Non réalisé', 'En attente', 'Reporté', 'Réalisé'] as const).map(
+                              (st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  role="menuitemradio"
+                                  aria-checked={record.statut === st}
+                                  onClick={() => {
+                                    onBatchUpdateStatus(targetActionIds, st);
+                                    setLocalBanner(
+                                      `Statut mis à jour → ${st} (${targetActionIds.length} reco(s)).`
+                                    );
+                                    setShowMenuStatusSubmenu(false);
+                                    setShowMenuRecherche(false);
+                                  }}
+                                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                                >
+                                  <span className={record.statut === st ? 'font-semibold' : ''}>
+                                    {st}
+                                  </span>
+                                  {record.statut === st && (
+                                    <Check
+                                      className="h-3.5 w-3.5 shrink-0 text-emerald-600"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                </button>
+                              )
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Vues */}
+                    <div className="py-1">
+                      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Vues
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={viewMode === 'accordeon'}
+                        onClick={() => {
+                          setViewMode('accordeon');
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <FolderKanban className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span className={viewMode === 'accordeon' ? 'font-semibold' : ''}>
+                            Accordéon
+                          </span>
+                        </span>
+                        {viewMode === 'accordeon' && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      {viewMode === 'accordeon' && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExpandedAccordionIds((prev) =>
+                              prev.size >= allTabIds.length ? new Set() : new Set(allTabIds)
+                            );
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Layers className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span>
+                            {expandedAccordionIds.size >= allTabIds.length
+                              ? 'Tout replier'
+                              : 'Tout déplier'}
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={viewMode === 'source-file'}
+                        onClick={() => {
+                          setViewMode('source-file');
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Table2 className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span className={viewMode === 'source-file' ? 'font-semibold' : ''}>
+                            Sources
+                          </span>
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                          {SOURCE_COLUMNS.length + customRubriques.length}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={viewMode === 'echues'}
+                        onClick={() => {
+                          setViewMode('echues');
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Clock className="h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden="true" />
+                          <span className={viewMode === 'echues' ? 'font-semibold text-rose-700' : ''}>
+                            Échues
+                          </span>
+                        </span>
+                        <span className="font-mono text-[11px] text-rose-700 tabular-nums">
+                          {allOverdueRows.length}
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="py-1">
+                      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Actions
+                      </div>
+                      {onAddBlankReco && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onAddBlankReco();
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          <span>Nouvelle reco</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setViewMode('import-excel');
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          <span className={viewMode === 'import-excel' ? 'font-semibold' : ''}>
+                            Importer Excel / CSV
+                          </span>
+                        </span>
+                        {viewMode === 'import-excel' && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setViewMode('import-word');
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <FileUp className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                          <span className={viewMode === 'import-word' ? 'font-semibold' : ''}>
+                            Importer Word / Étape
+                          </span>
+                        </span>
+                        {viewMode === 'import-word' && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            openBulkEditor('edit-all');
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <SquarePen className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                            <span>Éditer</span>
+                          </span>
+                          <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                            {SOURCE_COLUMNS.length + customRubriques.length} col.
+                          </span>
+                        </button>
+                      )}
+
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setPlanDilPlanDraft(record.planAction || '');
+                            setPlanDilAuditeDraft(record.commentaireAudite || '');
+                            setPlanDilAuditeurDraft(record.commentaireAuditeur || '');
+                            setPlanDilDocDraft(record.document || '');
+                            setViewMode('plan-diligences');
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <ClipboardList className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                            <span>Plan &amp; Diligences</span>
+                          </span>
+                          {viewMode === 'plan-diligences' && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setDelayNewDate(
+                              record.reportDelai && record.reportDelai !== 'Néant'
+                                ? record.reportDelai
+                                : getTodayFrDate()
+                            );
+                            setViewMode('report-delai');
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <CalendarRange className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                            <span>Report délai</span>
+                          </span>
+                          {viewMode === 'report-delai' && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setViewMode('add-rubrique');
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Layers className="h-3.5 w-3.5 shrink-0 text-violet-600" aria-hidden="true" />
+                          <span>+ Rubrique</span>
+                        </span>
+                        {viewMode === 'add-rubrique' && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setTransferResp(record.responsable || '');
+                            setTransferEmailAudite(record.emailAudite || '');
+                            setTransferEmailAuditeur(record.emailAuditeur || '');
+                            setViewMode('transfer');
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <ArrowRightLeft className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                            <span>Transférer</span>
+                          </span>
+                          {viewMode === 'transfer' && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setViewMode('filter-sort');
+                          setShowMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Filter className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span>Filtrer &amp; Trier</span>
+                        </span>
+                        {viewMode === 'filter-sort' && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setViewMode('cloture');
+                            setShowMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                            <span>Clôturer</span>
+                          </span>
+                          {viewMode === 'cloture' && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+
+                      {onDuplicateReco && !isLocked && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onDuplicateReco(node.id);
+                            setShowMenuRecherche(false);
+                          }}
+                          title="Dupliquer cette recommandation"
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <CopyPlus className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span>Dupliquer</span>
+                        </button>
+                      )}
+
+                      {onDeleteRecos && !isLocked && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setConfirmDeleteOpen((v) => !v);
+                            setShowMenuRecherche(false);
+                          }}
+                          title="Supprimer cette recommandation"
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-rose-700 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Supprimer</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -1920,374 +2409,6 @@ export const RecoInfoManagerPanel: React.FC<RecoInfoManagerPanelProps> = ({
             </button>
           </div>
         </div>
-
-        {/* Section rétractable "Menu & Recherche" : Recherche, Sélecteur rapide, Vues et Actions manuelles */}
-        {showMenuRecherche && (
-          <div className="mt-2.5 space-y-2.5 border-t border-slate-200 pt-2.5">
-            {/* Recherche rapide & Sélecteur de recommandation + Statut + Déplier */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={quickRecoSearch}
-                  onChange={(e) => setQuickRecoSearch(e.target.value)}
-                  placeholder="Rechercher une reco (réf., intitulé, direction, responsable)..."
-                  aria-label="Rechercher une recommandation"
-                  className="w-full rounded-md border border-slate-300 bg-slate-50 py-1.5 pr-7 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-2 focus:outline-blue-600"
-                />
-                {quickRecoSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setQuickRecoSearch('')}
-                    aria-label="Effacer la recherche"
-                    className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {liveEntries.length > 0 && onSelectRecoNode && (
-                <select
-                  aria-label="Sélectionner une recommandation"
-                  value={node.id}
-                  onChange={(e) => {
-                    onSelectRecoNode(e.target.value);
-                    setShowMenuRecherche(false);
-                  }}
-                  className="min-w-[180px] max-w-xs flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
-                >
-                  {liveEntries
-                    .filter((entry) => {
-                      const q = quickRecoSearch.trim().toLowerCase();
-                      if (!q) return true;
-                      const r = entry.record;
-                      return (
-                        entry.node.id === node.id ||
-                        r.refRecos.toLowerCase().includes(q) ||
-                        r.intituleRecos.toLowerCase().includes(q) ||
-                        r.direction.toLowerCase().includes(q) ||
-                        r.responsable.toLowerCase().includes(q) ||
-                        r.statut.toLowerCase().includes(q)
-                      );
-                    })
-                    .map((entry) => (
-                      <option key={entry.node.id} value={entry.node.id}>
-                        {entry.record.refRecos} - {entry.record.intituleRecos}
-                      </option>
-                    ))}
-                </select>
-              )}
-
-              {!isLocked && onBatchUpdateStatus && (
-                <div className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 p-0.5">
-                  {(['Non réalisé', 'En attente', 'Reporté', 'Réalisé'] as const).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => {
-                        onBatchUpdateStatus(targetActionIds, st);
-                        setLocalBanner(
-                          `Statut mis à jour → ${st} (${targetActionIds.length} reco(s)).`
-                        );
-                      }}
-                      className={`rounded px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                        record.statut === st
-                          ? 'bg-blue-700 text-white'
-                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {viewMode === 'accordeon' && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setExpandedAccordionIds((prev) =>
-                      prev.size >= allTabIds.length ? new Set() : new Set(allTabIds)
-                    )
-                  }
-                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer shrink-0"
-                >
-                  {expandedAccordionIds.size >= allTabIds.length
-                    ? 'Tout replier'
-                    : 'Tout déplier'}
-                </button>
-              )}
-            </div>
-
-            {/* Vues & Actions manuelles Suivi des recos */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode('accordeon');
-                  setShowMenuRecherche(false);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  viewMode === 'accordeon'
-                    ? 'border-blue-700 bg-blue-700 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <FolderKanban className="h-3 w-3" aria-hidden="true" />
-                <span>Accordéon</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode('source-file');
-                  setShowMenuRecherche(false);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  viewMode === 'source-file'
-                    ? 'border-blue-700 bg-blue-700 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <Table2 className="h-3 w-3" aria-hidden="true" />
-                <span>Sources ({SOURCE_COLUMNS.length + customRubriques.length})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode('echues');
-                  setShowMenuRecherche(false);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  viewMode === 'echues'
-                    ? 'border-rose-700 bg-rose-700 text-white'
-                    : 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
-                }`}
-              >
-                <Clock className="h-3 w-3" aria-hidden="true" />
-                <span className="tabular-nums">Échues ({allOverdueRows.length})</span>
-              </button>
-
-              <span className="mx-0.5 h-4 w-px bg-slate-200" aria-hidden="true" />
-
-              {onAddBlankReco && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onAddBlankReco();
-                    setShowMenuRecherche(false);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
-                >
-                  <Plus className="h-3 w-3" aria-hidden="true" />
-                  <span>Nouvelle reco</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode('import-excel');
-                  setShowMenuRecherche(false);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                  viewMode === 'import-excel'
-                    ? 'border-blue-700 bg-blue-700 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <FileSpreadsheet className="h-3 w-3 text-emerald-600" aria-hidden="true" />
-                <span>Excel / CSV</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode('import-word');
-                  setShowMenuRecherche(false);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                  viewMode === 'import-word'
-                    ? 'border-blue-700 bg-blue-700 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <FileUp className="h-3 w-3 text-sky-600" aria-hidden="true" />
-                <span>Word / Étape</span>
-              </button>
-
-              {!isLocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    openBulkEditor('edit-all');
-                    setShowMenuRecherche(false);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                    viewMode === 'edit-all' || viewMode === 'blank-new'
-                      ? 'border-blue-700 bg-blue-700 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <SquarePen className="h-3 w-3" aria-hidden="true" />
-                  <span>Éditer ({SOURCE_COLUMNS.length + customRubriques.length} col.)</span>
-                </button>
-              )}
-
-              {!isLocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPlanDilPlanDraft(record.planAction || '');
-                    setPlanDilAuditeDraft(record.commentaireAudite || '');
-                    setPlanDilAuditeurDraft(record.commentaireAuditeur || '');
-                    setPlanDilDocDraft(record.document || '');
-                    setViewMode('plan-diligences');
-                    setShowMenuRecherche(false);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                    viewMode === 'plan-diligences'
-                      ? 'border-blue-700 bg-blue-700 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <ClipboardList className="h-3 w-3" aria-hidden="true" />
-                  <span>Plan &amp; Diligences</span>
-                </button>
-              )}
-
-              {!isLocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDelayNewDate(
-                      record.reportDelai && record.reportDelai !== 'Néant'
-                        ? record.reportDelai
-                        : getTodayFrDate()
-                    );
-                    setViewMode('report-delai');
-                    setShowMenuRecherche(false);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                    viewMode === 'report-delai'
-                      ? 'border-amber-600 bg-amber-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <CalendarRange className="h-3 w-3 text-amber-600" aria-hidden="true" />
-                  <span>Report délai</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode('add-rubrique');
-                  setShowMenuRecherche(false);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                  viewMode === 'add-rubrique'
-                    ? 'border-violet-700 bg-violet-700 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <Layers className="h-3 w-3 text-violet-600" aria-hidden="true" />
-                <span>+ Rubrique</span>
-              </button>
-
-              {!isLocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTransferResp(record.responsable || '');
-                    setTransferEmailAudite(record.emailAudite || '');
-                    setTransferEmailAuditeur(record.emailAuditeur || '');
-                    setViewMode('transfer');
-                    setShowMenuRecherche(false);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                    viewMode === 'transfer'
-                      ? 'border-blue-700 bg-blue-700 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <ArrowRightLeft className="h-3 w-3" aria-hidden="true" />
-                  <span>Transférer</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode('filter-sort');
-                  setShowMenuRecherche(false);
-                }}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                  viewMode === 'filter-sort'
-                    ? 'border-blue-700 bg-blue-700 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <Filter className="h-3 w-3" aria-hidden="true" />
-                <span>Filtrer &amp; Trier</span>
-              </button>
-
-              {!isLocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewMode('cloture');
-                    setShowMenuRecherche(false);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                    viewMode === 'cloture'
-                      ? 'border-emerald-700 bg-emerald-700 text-white'
-                      : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                  }`}
-                >
-                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                  <span>Clôturer</span>
-                </button>
-              )}
-
-              {onDuplicateReco && !isLocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDuplicateReco(node.id);
-                    setShowMenuRecherche(false);
-                  }}
-                  title="Dupliquer cette recommandation"
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
-                >
-                  <CopyPlus className="h-3 w-3" aria-hidden="true" />
-                  <span>Dupliquer</span>
-                </button>
-              )}
-
-              {onDeleteRecos && !isLocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmDeleteOpen((v) => !v);
-                    setShowMenuRecherche(false);
-                  }}
-                  title="Supprimer cette recommandation"
-                  className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50 whitespace-nowrap cursor-pointer"
-                >
-                  <Trash2 className="h-3 w-3" aria-hidden="true" />
-                  <span>Supprimer</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
 
         {(localBanner || actionBanner) && (
           <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-900">

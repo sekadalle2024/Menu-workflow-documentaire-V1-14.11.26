@@ -1,0 +1,262 @@
+{
+  "schema_version": "1.0.0",
+  "dashboard_id": "mission-audit",
+  "trigramme": "MSN",
+  "titre": "Tableau de bord & Gantt d’avancement des travaux (Workflows & Missions)",
+  "exported_at": "2026-12-06T16:44:41.068Z",
+  "perimetre": {
+    "workflows_couverts": "Workflow (root-workflow), Team Workflow (root-team-workflow), Service Audit & Risques",
+    "total_documents": 2956,
+    "nombre_branches_actives": 6
+  },
+  "catalogue_natures_statistiques_descriptives": [
+    {
+      "numero": 1,
+      "code_svg": "MSN-01",
+      "id": "travaux-kpi",
+      "nature_statistique_descriptive": "INDICATEURS GLOBAUX · TOUS WORKFLOWS"
+    },
+    {
+      "numero": 2,
+      "code_svg": "MSN-02",
+      "id": "travaux-statuts",
+      "nature_statistique_descriptive": "DISTRIBUTION DES ÉTATS · BARRE SEGMENTÉE"
+    },
+    {
+      "numero": 3,
+      "code_svg": "MSN-03",
+      "id": "travaux-gantt-branches",
+      "nature_statistique_descriptive": "GANTT D’AVANCEMENT · BARRES PAR BRANCHE"
+    }
+  ],
+  "composants": [
+    {
+      "numero": 1,
+      "code_svg": "MSN-01",
+      "id": "travaux-kpi",
+      "nature_statistique_descriptive": "INDICATEURS GLOBAUX · TOUS WORKFLOWS",
+      "description_statistique_descriptive": {
+        "titre": "Bandeau KPI d’avancement des travaux",
+        "nature_du_composant": "Synthèse de 6 indicateurs calculés sur l’ensemble des nœuds initiaux (tous workflows confondus avant filtrage).",
+        "ce_qu_il_explique": "Évalue simultanément la complétude documentaire (validés / total), la qualité de supervision (notes ouvertes, sans revue manager) et les alertes de délai ou contenu vierge.",
+        "constats_cles_initiaux": [
+          "892 / 2956 documents validés (30%).",
+          "94 notes de revue ouvertes (0 levées) et 2198 documents sans revue manager.",
+          "1062 échéances échues non validées et 2300 contenus vierges (Word vides)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Taux de validation élevé (+%)",
+            "tonalite": "positive",
+            "interpretation": "Les dossiers avancent vers la clôture avec validation effective des diligences."
+          },
+          {
+            "condition_ou_etat": "Notes ouvertes / Échéances échues (> 0)",
+            "tonalite": "critical",
+            "interpretation": "Signale des points en suspens bloquants ou un retard sur les dates limites affectées."
+          },
+          {
+            "condition_ou_etat": "Contenus vierges (Word vides)",
+            "tonalite": "warning",
+            "interpretation": "Documents créés dans l’arborescence dont la rédaction n’a pas démarré."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "documents_total": 2956,
+        "documents_valides": 892,
+        "taux_validation_pct": 30,
+        "notes_revue_ouvertes": 94,
+        "notes_revue_levees": 0,
+        "elements_verrouilles_pin": 0,
+        "echeances_echues": 1062,
+        "sans_revue_manager": 2198,
+        "contenus_vierges_word": 2300
+      }
+    },
+    {
+      "numero": 2,
+      "code_svg": "MSN-02",
+      "id": "travaux-statuts",
+      "nature_statistique_descriptive": "DISTRIBUTION DES ÉTATS · BARRE SEGMENTÉE",
+      "description_statistique_descriptive": {
+        "titre": "Répartition des statuts de mission",
+        "nature_du_composant": "Barre horizontale empilée à 100 % illustrant la part exacte de chaque statut de cycle de vie documentaire.",
+        "ce_qu_il_explique": "Montre où se situe le goulot d’étranglement entre la production (À faire / En cours) et la supervision (En revue / Validé).",
+        "constats_cles_initiaux": [
+          "Validés : 892 (30.2%) · En revue : 306 (10.4%).",
+          "En cours : 232 (7.8%) · À faire : 1526 (51.6%)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Validés (Vert)",
+            "tonalite": "positive",
+            "interpretation": "Travaux relus, approuvés et définitivement clôturés."
+          },
+          {
+            "condition_ou_etat": "En revue (Ambre)",
+            "tonalite": "warning",
+            "interpretation": "Travaux soumis par l’auditeur en attente de validation Manager."
+          },
+          {
+            "condition_ou_etat": "En cours / À faire (Bleu / Gris)",
+            "tonalite": "neutral",
+            "interpretation": "Production en cours ou diligences restant à engager."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "total_documents": 2956,
+        "taux_validation_pct": 30,
+        "statuts": [
+          {
+            "statut": "Validés",
+            "count": 892,
+            "pct": 30.2,
+            "couleur": "#10B981"
+          },
+          {
+            "statut": "En revue",
+            "count": 306,
+            "pct": 10.4,
+            "couleur": "#F59E0B"
+          },
+          {
+            "statut": "En cours",
+            "count": 232,
+            "pct": 7.8,
+            "couleur": "#0EA5E9"
+          },
+          {
+            "statut": "À faire",
+            "count": 1526,
+            "pct": 51.6,
+            "couleur": "#64748B"
+          }
+        ]
+      }
+    },
+    {
+      "numero": 3,
+      "code_svg": "MSN-03",
+      "id": "travaux-gantt-branches",
+      "nature_statistique_descriptive": "GANTT D’AVANCEMENT · BARRES PAR BRANCHE",
+      "description_statistique_descriptive": {
+        "titre": "Gantt d’avancement par branche workflow",
+        "nature_du_composant": "Liste ordonnée de barres horizontales mesurant le ratio documents validés / total pour chaque grande branche de l’arborescence.",
+        "ce_qu_il_explique": "Permet de comparer instantanément le rythme d’avancement entre exercices et espaces Workflow / Team Workflow.",
+        "constats_cles_initiaux": [
+          "Maturité décroissante par millésime : Exercice 2024 à 68 % (122/180 par espace), Exercice 2025 à 38 % (136/360), Exercice 2026 à 20 % (188/938).",
+          "Les branches Service Audit & Risques (sar-ex-2025..2027) sont actuellement vierges (0 document)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Barre proche de 100 %",
+            "tonalite": "positive",
+            "interpretation": "La quasi-totalité des livrables de la branche est validée."
+          },
+          {
+            "condition_ou_etat": "Barre à 0 % ou faible %",
+            "tonalite": "warning",
+            "interpretation": "Dossier en phase d’initialisation ou nécessitant une relance de validation."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "nombre_branches": 9,
+        "branches": [
+          {
+            "id": "user-ex-2024",
+            "label": "Exercice 2024",
+            "total": 180,
+            "validated": 122,
+            "inReview": 16,
+            "inProgress": 5,
+            "todo": 37,
+            "percent": 68
+          },
+          {
+            "id": "user-ex-2025",
+            "label": "Exercice 2025",
+            "total": 360,
+            "validated": 136,
+            "inReview": 42,
+            "inProgress": 12,
+            "todo": 170,
+            "percent": 38
+          },
+          {
+            "id": "user-ex-2026",
+            "label": "Exercice 2026",
+            "total": 938,
+            "validated": 188,
+            "inReview": 95,
+            "inProgress": 99,
+            "todo": 556,
+            "percent": 20
+          },
+          {
+            "id": "team-ex-2024",
+            "label": "Exercice 2024",
+            "total": 180,
+            "validated": 122,
+            "inReview": 16,
+            "inProgress": 5,
+            "todo": 37,
+            "percent": 68
+          },
+          {
+            "id": "team-ex-2025",
+            "label": "Exercice 2025",
+            "total": 360,
+            "validated": 136,
+            "inReview": 42,
+            "inProgress": 12,
+            "todo": 170,
+            "percent": 38
+          },
+          {
+            "id": "team-ex-2026",
+            "label": "Exercice 2026",
+            "total": 938,
+            "validated": 188,
+            "inReview": 95,
+            "inProgress": 99,
+            "todo": 556,
+            "percent": 20
+          },
+          {
+            "id": "sar-ex-2025",
+            "label": "Exercice 2025",
+            "total": 0,
+            "validated": 0,
+            "inReview": 0,
+            "inProgress": 0,
+            "todo": 0,
+            "percent": 0
+          },
+          {
+            "id": "sar-ex-2026",
+            "label": "Exercice 2026",
+            "total": 0,
+            "validated": 0,
+            "inReview": 0,
+            "inProgress": 0,
+            "todo": 0,
+            "percent": 0
+          },
+          {
+            "id": "sar-ex-2027",
+            "label": "Exercice 2027",
+            "total": 0,
+            "validated": 0,
+            "inReview": 0,
+            "inProgress": 0,
+            "todo": 0,
+            "percent": 0
+          }
+        ]
+      }
+    }
+  ]
+}

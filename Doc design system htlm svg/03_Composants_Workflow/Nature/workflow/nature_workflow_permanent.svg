@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 984 252" width="984" height="252" data-design-system="E-audit" data-category="03 · Nature Workflow" data-motion-engine="remotion-three-paper-gsap">
+  <title>Nature · Dossier Permanent Audit &amp; CAC (100 Docs)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="984" height="252" fill="#F4E5E7"/>
+  <g id="nature_workflow_permanent" data-motion-node="nature_workflow_permanent">
+      <rect x="20" y="20" width="944" height="212" rx="14" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <text x="36" y="54" font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="700" fill="#5F0B14">Nature · Dossier Permanent Audit &amp; CAC (100 Docs)</text>
+      <g id="nature-workflow-permanent-dossier-permanent-12-activites-01-100" data-motion-node="nature-workflow-permanent-dossier-permanent-12-activites-01-100" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="32" y="84" width="920" height="142" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M40 84 H944 Q952 84 952 92 V114 H32 V92 Q32 84 40 84 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="44" y="103" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">Dossier Permanent · 12 Activités (01–100)</text>
+    <text x="940" y="103" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">3 lignes · 4 col.</text>
+    <rect x="32" y="114" width="117.67441860465117" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="40" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Code</text><rect x="149.67441860465118" y="114" width="267.4418604651163" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="157.67441860465118" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Activité</text><rect x="417.1162790697675" y="114" width="267.4418604651163" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="425.1162790697675" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Plage Docs</text><rect x="684.5581395348838" y="114" width="267.4418604651163" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="692.5581395348838" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Responsable</text>
+    <g id="nature-workflow-permanent-dossier-permanent-12-activites-01-100-row-0" data-motion-node="nature-workflow-permanent-dossier-permanent-12-activites-01-100-row-0" data-motion-hint="stagger-row"><rect x="32" y="142" width="117.67441860465117" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="40" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="40" dy="0">ACT-01</tspan></text><rect x="149.67441860465118" y="142" width="267.4418604651163" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="157.67441860465118" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="157.67441860465118" dy="0">Identification de la cible</tspan></text><rect x="417.1162790697675" y="142" width="267.4418604651163" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="425.1162790697675" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="425.1162790697675" dy="0">01–08</tspan></text><rect x="684.5581395348838" y="142" width="267.4418604651163" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="692.5581395348838" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="692.5581395348838" dy="0">OHA</tspan></text></g><g id="nature-workflow-permanent-dossier-permanent-12-activites-01-100-row-1" data-motion-node="nature-workflow-permanent-dossier-permanent-12-activites-01-100-row-1" data-motion-hint="stagger-row"><rect x="32" y="170" width="117.67441860465117" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="40" y="186" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="40" dy="0">ACT-04</tspan></text><rect x="149.67441860465118" y="170" width="267.4418604651163" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="157.67441860465118" y="186" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="157.67441860465118" dy="0">Contrôle interne &amp; Délégations</tspan></text><rect x="417.1162790697675" y="170" width="267.4418604651163" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="425.1162790697675" y="186" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="425.1162790697675" dy="0">31–40</tspan></text><rect x="684.5581395348838" y="170" width="267.4418604651163" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="692.5581395348838" y="186" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="692.5581395348838" dy="0">SEK</tspan></text></g><g id="nature-workflow-permanent-dossier-permanent-12-activites-01-100-row-2" data-motion-node="nature-workflow-permanent-dossier-permanent-12-activites-01-100-row-2" data-motion-hint="stagger-row"><rect x="32" y="198" width="117.67441860465117" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="40" y="214" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="40" dy="0">ACT-06</tspan></text><rect x="149.67441860465118" y="198" width="267.4418604651163" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="157.67441860465118" y="214" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="157.67441860465118" dy="0">Systèmes d’information &amp; Core Banking</tspan></text><rect x="417.1162790697675" y="198" width="267.4418604651163" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="425.1162790697675" y="214" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="425.1162790697675" dy="0">51–58</tspan></text><rect x="684.5581395348838" y="198" width="267.4418604651163" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="692.5581395348838" y="214" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="692.5581395348838" dy="0">JFK</tspan></text></g>
+  </g>
+    </g>
+</svg>

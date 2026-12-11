@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nœuds Arborescence TreeView — Design System E-audit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --app-bg: #F4E5E7;
+      --surface: #FFFFFF;
+      --surface-muted: #FAF1F2;
+      --border: #E2C2C7;
+      --text: #2A0A0E;
+      --muted: #6D3B42;
+      --topbar: #5F0B14;
+      --primary: #8B0000;
+      --ctx-bg: #0F172A;
+      --ctx-border: #334155;
+      --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #F1F5F9;
+      color: #0F172A;
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+    .ds-header {
+      background: #5F0B14;
+      color: #FFFFFF;
+      padding: 14px 28px;
+      border-bottom: 2px solid #FB7185;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .ds-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ds-brand-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .ds-brand-sub { font-size: 12px; color: #FECDD3; margin: 0; }
+    .ds-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .ds-tab-btn {
+      background: rgba(255,255,255,0.14);
+      color: #FFFFFF;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ds-tab-btn.active, .ds-tab-btn:hover { background: #8B0000; border-color: #FDA4AF; }
+    .ds-main { max-width: 1420px; margin: 24px auto; padding: 0 24px 48px; }
+    .ds-meta-strip {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .ds-meta-strip h1 { margin: 0 0 4px; font-size: 20px; color: #0F172A; }
+    .ds-meta-strip p { margin: 0; font-size: 13px; color: #475569; }
+    .ds-kicker { font-size: 11px; font-weight: 700; color: #8B0000; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .motion-bar { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .motion-label { font-size: 11px; font-weight: 600; color: #334155; }
+    .motion-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      color: #1E293B;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .artboard-panel {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.06);
+    }
+    .artboard-bar {
+      background: #F8FAFC;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #475569;
+    }
+    .artboard-canvas { padding: 24px; background: #F4E5E7; overflow-x: auto; }
+    .svg-canvas { padding: 20px; background: #E2E8F0; overflow-x: auto; display: none; text-align: center; }
+    .svg-canvas svg { max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); background: #FFFFFF; }
+    /* Shared E-audit HTML UI Styles */
+    .ea-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 12px; padding: 16px; }
+    .ea-btn { display: inline-flex; align-items: center; gap: 7px; font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
+    .ea-btn-primary { background: #8B0000; color: #FFFFFF; border-color: #F87171; }
+    .ea-btn-secondary { background: #FFFFFF; color: #2A0A0E; border-color: #E2C2C7; }
+    .ea-btn-dark { background: #0F172A; color: #F8FAFC; border-color: #334155; }
+    .ea-step-block { background: #FFFFFF; border: 1.5px solid #8B0000; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(95,11,20,0.08); }
+    .ea-step-topbar { background: #5F0B14; color: #FFFFFF; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-bottom: 2px solid #FB7185; }
+    .ea-step-topbar-title { font-size: 15px; font-weight: 700; }
+    .ea-step-topbar-sub { font-size: 12px; color: #FECDD3; margin-top: 2px; }
+    .ea-step-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; background: #FAF1F2; }
+    .ea-table-card { background: #FFFFFF; border: 1px solid #E2C2C7; border-radius: 10px; overflow: hidden; }
+    .ea-table-titlebar { background: #FAF1F2; border-bottom: 1px solid #E2C2C7; padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .ea-table-title { font-size: 12.5px; font-weight: 700; color: #5F0B14; }
+    .ea-table-meta { font-family: var(--font-mono); font-size: 11px; color: #6D3B42; }
+    .ea-table-scroll { overflow-x: auto; }
+    .ea-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .ea-table th { background: var(--ea-thead, #8B0000); color: #FFFFFF; text-align: left; padding: 8px 11px; font-weight: 600; font-size: 11.5px; border-right: 1px solid rgba(255,255,255,0.16); white-space: nowrap; }
+    .ea-table td { padding: 8px 11px; border-top: 1px solid #E2C2C7; border-right: 1px solid #F1DCE0; vertical-align: top; color: #1E293B; }
+    .ea-table tr:nth-child(even) td { background: #FCF7F8; }
+    .ea-table td.cell-key { background: #FAF1F2; font-weight: 700; color: #5F0B14; width: 210px; }
+    .ea-table td.cell-alert { color: #B91C1C; font-weight: 600; }
+    .ea-table td.cell-ok { color: #047857; font-weight: 600; }
+    .ctx-menu-box { width: 310px; background: #0F172A; color: #E2E8F0; border: 1px solid #334155; border-radius: 12px; padding: 6px 0; box-shadow: 0 18px 40px rgba(2,6,23,0.45); font-size: 12px; }
+    .ctx-header { padding: 7px 14px; border-bottom: 1px solid #1E293B; color: #94A3B8; font-size: 11px; font-weight: 600; }
+    .ctx-item { padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .ctx-item:hover { background: #1E293B; color: #FFFFFF; }
+    .ctx-subbox { margin: 4px 8px 6px; background: #020617; border: 1px solid #1E293B; border-radius: 8px; padding: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    
+  </style>
+</head>
+<body>
+  <header class="ds-header">
+    <div class="ds-brand">
+      <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="16" fill="#FACC15" stroke="#B91C1C" stroke-width="1.5"/>
+        <circle cx="18" cy="18" r="10" fill="none" stroke="#B91C1C" stroke-width="3.5" stroke-dasharray="18 8"/>
+        <circle cx="18" cy="8" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="27" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+        <circle cx="9" cy="23" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+      </svg>
+      <div>
+        <p class="ds-brand-title">E-audit Design System · 02 · Sous-Composants</p>
+        <p class="ds-brand-sub">Nœuds Arborescence TreeView · Figma-ready HTML + SVG Motion Layers</p>
+      </div>
+    </div>
+    <div class="ds-actions">
+      <button type="button" class="ds-tab-btn active" id="btn-mode-html" onclick="switchMode('html')">Vue HTML Interactive</button>
+      <button type="button" class="ds-tab-btn" id="btn-mode-svg" onclick="switchMode('svg')">Vue Vectorielle SVG</button>
+      <a class="ds-tab-btn" href="noeuds_arborescence.svg" download>Télécharger .svg</a>
+    </div>
+  </header>
+  <main class="ds-main">
+    <section class="ds-meta-strip">
+      <div>
+        <div class="ds-kicker">02 · Sous-Composants</div>
+        <h1>Nœuds Arborescence TreeView</h1>
+        <p>Hiérarchie des 6 niveaux de nœuds TreeView avec signatures auditeurs (OHA, SEK, JFK) et badges SQLite.</p>
+        <div class="motion-bar"><span class="motion-label">Calques Motion (Remotion / Three.js / Paper.js / GSAP) :</span><code class="motion-chip">tree-node-root</code><code class="motion-chip">tree-node-ex</code><code class="motion-chip">tree-node-sec</code><code class="motion-chip">tree-node-phase</code><code class="motion-chip">tree-node-step</code><code class="motion-chip">tree-node-doc</code></div>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:11.5px;color:#475569;text-align:right;">
+        <div>Viewport : <strong>820 × 326px</strong></div>
+        <div>Thème signature : <strong>Rouge Bordeaux (#8B0000)</strong></div>
+      </div>
+    </section>
+
+    <section class="artboard-panel">
+      <div class="artboard-bar">
+        <span>Artboard · Nœuds Arborescence TreeView</span>
+        <span style="font-family:var(--font-mono);">XML / CSS Tokens · Tabular Numerals</span>
+      </div>
+      <div id="view-html" class="artboard-canvas">
+        <div style="background:#19070B;border:1px solid #5C111E;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;">
+      <div style="margin-left:0px;background:#280A11;border:1px solid #4C0519;border-radius:7px;padding:7px 12px;display:flex;justify-content:space-between;color:#FFF1F2;font-size:12px;">
+          <span>Workflow · Banque Atlantique UMOA</span>
+          <span style="font-family:var(--font-mono);color:#FDA4AF;font-size:11px;">Racine</span>
+        </div><div style="margin-left:20px;background:#280A11;border:1px solid #4C0519;border-radius:7px;padding:7px 12px;display:flex;justify-content:space-between;color:#FFF1F2;font-size:12px;">
+          <span>Exercice 2026</span>
+          <span style="font-family:var(--font-mono);color:#FDA4AF;font-size:11px;">12 natures</span>
+        </div><div style="margin-left:40px;background:#280A11;border:1px solid #4C0519;border-radius:7px;padding:7px 12px;display:flex;justify-content:space-between;color:#FFF1F2;font-size:12px;">
+          <span>Audit trésorerie</span>
+          <span style="font-family:var(--font-mono);color:#FDA4AF;font-size:11px;">[SEK] · Section</span>
+        </div><div style="margin-left:60px;background:#280A11;border:1px solid #4C0519;border-radius:7px;padding:7px 12px;display:flex;justify-content:space-between;color:#FFF1F2;font-size:12px;">
+          <span>Phase de réalisation</span>
+          <span style="font-family:var(--font-mono);color:#FDA4AF;font-size:11px;">Phase</span>
+        </div><div style="margin-left:80px;background:#590E1A;border:1px solid #FB7185;border-radius:7px;padding:7px 12px;display:flex;justify-content:space-between;color:#FFF1F2;font-size:12px;">
+          <span>AA200 · Phase de terrain-test (Feuille de couverture)</span>
+          <span style="font-family:var(--font-mono);color:#FDA4AF;font-size:11px;">[OHA] · Type 2 · 9 tables</span>
+        </div><div style="margin-left:80px;background:#280A11;border:1px solid #4C0519;border-radius:7px;padding:7px 12px;display:flex;justify-content:space-between;color:#FFF1F2;font-size:12px;">
+          <span>PV_Inventaire_Treichville_042.pdf</span>
+          <span style="font-family:var(--font-mono);color:#FDA4AF;font-size:11px;">[JFK] · Source .pdf</span>
+        </div>
+    </div>
+      </div>
+      <div id="view-svg" class="svg-canvas">
+        <?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 326" width="820" height="326" data-design-system="E-audit" data-category="02 · Sous-Composants" data-motion-engine="remotion-three-paper-gsap">
+  <title>Nœuds Arborescence TreeView</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="820" height="326" fill="#F4E5E7"/>
+  <rect x="30" y="24" width="760" height="276" rx="12" fill="#19070B" stroke="#5C111E"/><g id="tree-node-root" data-motion-node="tree-node-root" data-motion-hint="stagger-tree">
+        <rect x="44" y="42" width="732" height="34" rx="7" fill="#280A11" stroke="#4C0519"/>
+        <circle cx="60" cy="59" r="4.5" fill="#8B0000"/>
+        <text x="74" y="63" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">Workflow · Banque Atlantique UMOA</text>
+        <text x="760" y="63" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">Racine</text>
+      </g><g id="tree-node-ex" data-motion-node="tree-node-ex" data-motion-hint="stagger-tree">
+        <rect x="64" y="82" width="712" height="34" rx="7" fill="#280A11" stroke="#4C0519"/>
+        <circle cx="80" cy="99" r="4.5" fill="#0EA5E9"/>
+        <text x="94" y="103" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">Exercice 2026</text>
+        <text x="760" y="103" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">12 natures</text>
+      </g><g id="tree-node-sec" data-motion-node="tree-node-sec" data-motion-hint="stagger-tree">
+        <rect x="84" y="122" width="692" height="34" rx="7" fill="#280A11" stroke="#4C0519"/>
+        <circle cx="100" cy="139" r="4.5" fill="#F59E0B"/>
+        <text x="114" y="143" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">Audit trésorerie</text>
+        <text x="760" y="143" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">[SEK] · Section</text>
+      </g><g id="tree-node-phase" data-motion-node="tree-node-phase" data-motion-hint="stagger-tree">
+        <rect x="104" y="162" width="672" height="34" rx="7" fill="#280A11" stroke="#4C0519"/>
+        <circle cx="120" cy="179" r="4.5" fill="#10B981"/>
+        <text x="134" y="183" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">Phase de réalisation</text>
+        <text x="760" y="183" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">Phase</text>
+      </g><g id="tree-node-step" data-motion-node="tree-node-step" data-motion-hint="stagger-tree">
+        <rect x="124" y="202" width="652" height="34" rx="7" fill="#590E1A" stroke="#FB7185"/>
+        <circle cx="140" cy="219" r="4.5" fill="#F43F5E"/>
+        <text x="154" y="223" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">AA200 · Phase de terrain-test (Feuille de couverture)</text>
+        <text x="760" y="223" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">[OHA] · Type 2 · 9 tables</text>
+      </g><g id="tree-node-doc" data-motion-node="tree-node-doc" data-motion-hint="stagger-tree">
+        <rect x="124" y="242" width="652" height="34" rx="7" fill="#280A11" stroke="#4C0519"/>
+        <circle cx="140" cy="259" r="4.5" fill="#94A3B8"/>
+        <text x="154" y="263" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">PV_Inventaire_Treichville_042.pdf</text>
+        <text x="760" y="263" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">[JFK] · Source .pdf</text>
+      </g>
+</svg>
+
+      </div>
+    </section>
+  </main>
+  <script>
+    function switchMode(mode) {
+      var h = document.getElementById('view-html');
+      var s = document.getElementById('view-svg');
+      var bh = document.getElementById('btn-mode-html');
+      var bs = document.getElementById('btn-mode-svg');
+      if (mode === 'svg') {
+        h.style.display = 'none'; s.style.display = 'block';
+        bh.classList.remove('active'); bs.classList.add('active');
+      } else {
+        s.style.display = 'none'; h.style.display = 'block';
+        bs.classList.remove('active'); bh.classList.add('active');
+      }
+    }
+    
+  </script>
+</body>
+</html>

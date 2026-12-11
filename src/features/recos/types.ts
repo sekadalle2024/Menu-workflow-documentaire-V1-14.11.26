@@ -9,7 +9,15 @@ export type ThemeId =
   | 'ocean'
   | 'foret'
   | 'prune'
-  | 'graphite';
+  | 'graphite'
+  | 'bordeaux'
+  | 'gris-fonce'
+  | 'claire'
+  | 'marron'
+  | 'gris-clair'
+  | 'noir'
+  | 'gris-moyen'
+  | 'noir-fonce';
 
 export interface Reco {
   n: number;

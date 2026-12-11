@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 984 252" width="984" height="252" data-design-system="E-audit" data-category="03 · Nature Workflow" data-motion-engine="remotion-three-paper-gsap">
+  <title>Nature · Suivi des Recommandations (22+N Col)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="984" height="252" fill="#F4E5E7"/>
+  <g id="nature_suivi_des_recos" data-motion-node="nature_suivi_des_recos">
+      <rect x="20" y="20" width="944" height="212" rx="14" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <text x="36" y="54" font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="700" fill="#5F0B14">Nature · Suivi des Recommandations (22+N Col)</text>
+      <g id="nature-suivi-des-recos-nature-suivi-des-recos-synthese-2024-2026" data-motion-node="nature-suivi-des-recos-nature-suivi-des-recos-synthese-2024-2026" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="32" y="84" width="920" height="142" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M40 84 H944 Q952 84 952 92 V114 H32 V92 Q32 84 40 84 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="44" y="103" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">Nature Suivi des Recos · Synthèse 2024–2026</text>
+    <text x="940" y="103" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">3 lignes · 5 col.</text>
+    <rect x="32" y="114" width="172.03252032520322" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="40" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Exercice</text><rect x="204.03252032520322" y="114" width="186.9918699186992" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="212.03252032520322" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Missions</text><rect x="391.0243902439024" y="114" width="186.9918699186992" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="399.0243902439024" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Recos</text><rect x="578.0162601626016" y="114" width="186.9918699186992" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="586.0162601626016" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Taux Réalisé</text><rect x="765.0081300813008" y="114" width="186.9918699186992" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="773.0081300813008" y="132" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Échues</text>
+    <g id="nature-suivi-des-recos-nature-suivi-des-recos-synthese-2024-2026-row-0" data-motion-node="nature-suivi-des-recos-nature-suivi-des-recos-synthese-2024-2026-row-0" data-motion-hint="stagger-row"><rect x="32" y="142" width="172.03252032520322" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="40" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="40" dy="0">2026 (Sections 6.1–6.10)</tspan></text><rect x="204.03252032520322" y="142" width="186.9918699186992" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="212.03252032520322" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="212.03252032520322" dy="0">4 missions</tspan></text><rect x="391.0243902439024" y="142" width="186.9918699186992" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="399.0243902439024" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="399.0243902439024" dy="0">24 recos</tspan></text><rect x="578.0162601626016" y="142" width="186.9918699186992" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="586.0162601626016" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="586.0162601626016" dy="0">75,0 %</tspan></text><rect x="765.0081300813008" y="142" width="186.9918699186992" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="773.0081300813008" y="158" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#B91C1C" text-anchor="start"><tspan x="773.0081300813008" dy="0">2 échues</tspan></text></g><g id="nature-suivi-des-recos-nature-suivi-des-recos-synthese-2024-2026-row-1" data-motion-node="nature-suivi-des-recos-nature-suivi-des-recos-synthese-2024-2026-row-1" data-motion-hint="stagger-row"><rect x="32" y="170" width="172.03252032520322" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="40" y="186" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="40" dy="0">2025 (10 Missions)</tspan></text><rect x="204.03252032520322" y="170" width="186.9918699186992" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="212.03252032520322" y="186" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="212.03252032520322" dy="0">10 missions</tspan></text><rect x="391.0243902439024" y="170" width="186.9918699186992" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="399.0243902439024" y="186" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="399.0243902439024" dy="0">90 recos</tspan></text><rect x="578.0162601626016" y="170" width="186.9918699186992" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="586.0162601626016" y="186" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="586.0162601626016" dy="0">64,4 %</tspan></text><rect x="765.0081300813008" y="170" width="186.9918699186992" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="773.0081300813008" y="186" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#B91C1C" text-anchor="start"><tspan x="773.0081300813008" dy="0">12 échues</tspan></text></g><g id="nature-suivi-des-recos-nature-suivi-des-recos-synthese-2024-2026-row-2" data-motion-node="nature-suivi-des-recos-nature-suivi-des-recos-synthese-2024-2026-row-2" data-motion-hint="stagger-row"><rect x="32" y="198" width="172.03252032520322" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="40" y="214" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="40" dy="0">2024 (8 Missions)</tspan></text><rect x="204.03252032520322" y="198" width="186.9918699186992" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="212.03252032520322" y="214" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="212.03252032520322" dy="0">8 missions</tspan></text><rect x="391.0243902439024" y="198" width="186.9918699186992" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="399.0243902439024" y="214" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="399.0243902439024" dy="0">56 recos</tspan></text><rect x="578.0162601626016" y="198" width="186.9918699186992" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="586.0162601626016" y="214" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="586.0162601626016" dy="0">82,1 %</tspan></text><rect x="765.0081300813008" y="198" width="186.9918699186992" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="773.0081300813008" y="214" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#B91C1C" text-anchor="start"><tspan x="773.0081300813008" dy="0">5 échues</tspan></text></g>
+  </g>
+    </g>
+</svg>

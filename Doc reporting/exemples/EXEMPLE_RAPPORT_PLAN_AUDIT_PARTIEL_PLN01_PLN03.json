@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0.0",
+  "report_id": "rapport-dynamique-plan-audit-partiel-pln01-pln03",
+  "metadata": {
+    "dashboard_id": "plan-audit",
+    "titre": "Focus Exécutif Plan d'Audit 2026 — Synthèse KPI & Matrice Criticité",
+    "sous_titre": "Rapport ciblé généré dynamiquement pour la sélection [Composant = PLN-01, PLN-03]",
+    "date_generation": "2026-12-06T17:15:00Z",
+    "source_donnees": "dashboard_plan_audit_statistiques_descriptives.json",
+    "composant_variable_utilisee": "PLN-01, PLN-03",
+    "composants_retenus_codes": ["PLN-01", "PLN-03"],
+    "composants_retenus_numeros": [1, 3],
+    "nombre_chapitres_dynamiques": 1,
+    "visuels_dashboard_integres": true,
+    "nombre_visuels_integres": 2,
+    "logique_structuration": "Filtrage strict sur [PLN-01, PLN-03] : fusion en 1 chapitre exécutif croisant les indicateurs globaux du plan (PLN-01) avec la matrice Criticité × Statut Planning (PLN-03)."
+  },
+  "synthese_executive": {
+    "verdict_global": "SOUS VIGILANCE CRITIQUE",
+    "points_cles": [
+      "12 missions actives (70 % d'avancement pondéré, 279/444 tâches clôturées) et 1147h pointées sur 1480h budgétées (77,5 %).",
+      "L'écart moyen global de +0,25 j résulte de 4 missions en retard identifiées dans la matrice PLN-03 : 1 Critique, 1 Élevée et 2 Moyennes."
+    ]
+  },
+  "chapitres": [
+    {
+      "numero_chapitre": 1,
+      "titre_chapitre": "Trajectoire Globale du Plan 2026 & Zones d'Exposition Critique",
+      "axe_thematique": "Pilotage exécutif et priorisation par niveau de criticité",
+      "composants_lies": [
+        { "code_svg": "PLN-01", "numero": 1, "id": "kpi-pilotage", "nature_statistique_descriptive": "INDICATEURS CLÉS · VUE EXÉCUTIVE", "titre": "Bandeau KPI de Pilotage du Plan annuel" },
+        { "code_svg": "PLN-03", "numero": 3, "id": "matrice-risque-statut", "nature_statistique_descriptive": "ANALYSE BIVARIÉE · TABLEAU DE CONTINGENCE", "titre": "Matrice Criticité × Statut Planning" }
+      ],
+      "visuels_dashboard": [
+        { "id_visuel": "vis_pln_01", "titre": "[PLN-01] Bandeau KPI de Pilotage du Plan annuel", "codes_svg": ["PLN-01"], "composants_numeros": [1], "type_visuel": "Cartes KPI & jauge" },
+        { "id_visuel": "vis_pln_03", "titre": "[PLN-03] Matrice Criticité × Statut Planning", "codes_svg": ["PLN-03"], "composants_numeros": [3], "type_visuel": "Heatmap 3×3" }
+      ],
+      "justification_regroupement_par_metriques": "La matrice PLN-03 explique immédiatement le chiffre de +0,25 j (4 en retard) affiché dans PLN-01 en révélant que la cellule Critique × En retard comporte 1 mission et la cellule Élevé × En retard 1 mission.",
+      "tableaux_et_metriques_consolides": {
+        "synthese_kpi_et_matrice": [
+          { "criticite": "Critique", "en_retard": 1, "normal": 2, "en_avance": 1, "total": 4 },
+          { "criticite": "Élevé", "en_retard": 1, "normal": 1, "en_avance": 3, "total": 5 },
+          { "criticite": "Moyen", "en_retard": 2, "normal": 1, "en_avance": 0, "total": 3 },
+          { "criticite": "Total Plan (70 % avanc. · 1147h/1480h)", "en_retard": 4, "normal": 4, "en_avance": 4, "total": 12 }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": ["75 % des missions Critiques (3/4) et 80 % des missions Élevées (4/5) sont Normal ou En avance."],
+        "points_vigilance": ["2 missions de criticité Moyenne sont En retard sur un portefeuille de 3."],
+        "alertes_critiques": ["1 mission Critique figure en colonne Rouge (En retard) et requiert un arbitrage prioritaire."]
+      },
+      "decisions_et_actions_chapitre": [
+        "Mobiliser en priorité les marges des 3 missions Élevées En avance au profit des 2 dossiers Critique/Élevé en retard."
+      ]
+    }
+  ],
+  "plan_actions_consolide": [
+    { "priorite": "P1 — Immédiat", "chapitres_sources": ["Chapitre 1 (PLN-01, PLN-03)"], "constat_chiffre": "1 Critique En retard & 1 Élevé En retard (+0,25 j moy.)", "action_requise": "Arbitrage de capacité vers la cellule Critique × En retard", "impact_attendu": "Suppression de l'exposition critique en glissement", "responsable": "Direction Audit Interne" }
+  ]
+}

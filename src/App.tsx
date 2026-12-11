@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Share2, X } from 'lucide-react';
 import { AuditPlanExecutionView } from './components/AuditPlanExecutionView';
+import {
+  AuditPlanPanelMode,
+  AuditPlanWorkflowPanel,
+} from './components/AuditPlanWorkflowPanel';
 import { DeployScriptView } from './components/DeployScriptView';
 import { DossierTreeAccordion } from './components/DossierTreeAccordion';
 import { EauditChatWorkspace } from './components/EauditChatWorkspace';
+import { ExportEtatsPanel } from './components/ExportEtatsPanel';
 import { LeftWorkflowSidebar } from './components/LeftWorkflowSidebar';
 import { PostgresDriveSchemaView } from './components/PostgresDriveSchemaView';
 import { RightSlidingMenu } from './components/RightSlidingMenu';
@@ -15,6 +20,12 @@ import {
   SuiviRecosAnalyticsDashboard,
 } from './components/SuiviRecosAnalyticsDashboard';
 import { TopBar } from './components/TopBar';
+import {
+  NavDestinationId,
+  NavigationProvider,
+  ThematicNavMenu,
+} from './components/ThematicNavMenu';
+import { ProductDemoTourOverlay } from './components/ProductDemoTourOverlay';
 import { RecosDashboard } from './features/recos';
 import {
   INITIAL_AUDIT_MESSAGES,
@@ -177,17 +188,24 @@ import {
   updatePlanStepDatesInTree,
 } from './data/auditPlanWorkflowData';
 import {
+  ExportActivityType,
+  ExportFormatKind,
+} from './utils/etatExportEngine';
+import {
   buildFormatageDataForNode,
   ParsedBaseTable,
   resolveMissionStepClassification,
 } from './data/missionStepsFormatData';
+import type { MissionStepDocumentData } from './types/missionStepDocument';
 import {
   appendMessageToSqliteChat,
+  getStepDocumentFromSqlite,
   getStepTablesFromSqlite,
   hydrateClientSqliteFromServer,
   loadEAuditSqliteDb,
   syncServiceAuditDocsToClientSqlite,
   tablesToMarkdown,
+  updateStepDocumentInSqlite,
   updateStepTablesInSqlite,
 } from './utils/eAuditSqliteStore';
 import {
@@ -277,6 +295,58 @@ export default function App() {
   });
   const [openApiPanelNonce, setOpenApiPanelNonce] = useState(0);
   const [isDomDrawerOpen, setIsDomDrawerOpen] = useState(false);
+  const [fullPagePlanState, setFullPagePlanState] = useState<{
+    mode: AuditPlanPanelMode;
+    scopeNodeId?: string;
+    missionId?: string;
+    stepId?: string;
+    banner?: string | null;
+    nonce: number;
+  }>({
+    mode: 'dashboard',
+    nonce: 0,
+  });
+  const [fullPageExportEtatState, setFullPageExportEtatState] = useState<{
+    activity: ExportActivityType;
+    mode: ExportFormatKind;
+    scopeNodeId?: string;
+    nonce: number;
+  }>({
+    activity: 'suivi-recos',
+    mode: 'table',
+    nonce: 0,
+  });
+  const [chatEngineSyncState, setChatEngineSyncState] = useState<{
+    mode: 'standard-n8n' | 'multi-workflow';
+    nonce: number;
+  }>({ mode: 'standard-n8n', nonce: 0 });
+  const [planStatsOpenNonce, setPlanStatsOpenNonce] = useState(0);
+  const [recosStatsOpenNonce, setRecosStatsOpenNonce] = useState(0);
+  const [navContextHint, setNavContextHint] = useState<NavDestinationId | null>(null);
+  const [navSequence, setNavSequence] = useState(0);
+
+  const handleFullPagePlanModeChange = useCallback((nextMode: AuditPlanPanelMode) => {
+    setFullPagePlanState((prev) =>
+      prev.mode === nextMode ? prev : { ...prev, mode: nextMode }
+    );
+    if (nextMode === 'dashboard') {
+      setActiveTab((curr) =>
+        curr === 'audit-plan-dashboard' ? curr : 'audit-plan-dashboard'
+      );
+    } else if (nextMode === 'gantt-annuel' || nextMode === 'gantt-mission') {
+      setActiveTab((curr) =>
+        curr === 'audit-plan-gantt' ? curr : 'audit-plan-gantt'
+      );
+    } else if (
+      nextMode === 'integrer' ||
+      nextMode === 'planification' ||
+      nextMode === 'filter-sort'
+    ) {
+      setActiveTab((curr) =>
+        curr === 'audit-plan-avancement' ? curr : 'audit-plan-avancement'
+      );
+    }
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -375,6 +445,7 @@ export default function App() {
   const [sarDocsByNature, setSarDocsByNature] = useState<Record<string, number>>({});
   const [isSarShareModalOpen, setIsSarShareModalOpen] = useState(false);
   const [sarShareTargetNode, setSarShareTargetNode] = useState<WorkflowTreeNode | null>(null);
+  const [isProductDemoOpen, setIsProductDemoOpen] = useState(false);
 
   useEffect(() => {
     applyWorkflowThemeToDocument(workflowThemeId);
@@ -3395,6 +3466,23 @@ export default function App() {
     [session]
   );
 
+  const collectStepDocumentsForSubtree = useCallback(
+    (rootNode: WorkflowTreeNode): Record<string, MissionStepDocumentData> => {
+      const db = loadEAuditSqliteDb(session);
+      const map: Record<string, MissionStepDocumentData> = {};
+      const walk = (n: WorkflowTreeNode) => {
+        if (n.nodeType === 'document') {
+          const doc = getStepDocumentFromSqlite(db, n);
+          if (doc) map[n.id] = doc;
+        }
+        n.children?.forEach(walk);
+      };
+      walk(rootNode);
+      return map;
+    },
+    [session]
+  );
+
   const collectWordBodiesForSubtree = useCallback(
     (rootNode: WorkflowTreeNode): Record<string, string> => {
       const ids = collectSubtreeNodeIds(rootNode);
@@ -3469,6 +3557,11 @@ export default function App() {
       const sharedWordBodies = filteredMissionTree
         ? collectWordBodiesForSubtree(filteredMissionTree)
         : undefined;
+      const stepDoc = getStepDocumentFromSqlite(db, stepNode);
+      const stepDocumentsByNodeId: Record<string, MissionStepDocumentData> = {
+        ...(filteredMissionTree ? collectStepDocumentsForSubtree(filteredMissionTree) : {}),
+        ...(stepDoc ? { [stepNode.id]: stepDoc } : {}),
+      };
 
       const stepSubtitle = missionContainer
         ? `${stepNode.missionPhase || 'Étape de mission'} · ${missionContainer.label}`
@@ -3485,6 +3578,7 @@ export default function App() {
         ownerEmail: session.email,
         ownerSignature: session.userSignature,
         clientName: session.client,
+        workflowThemeId,
         nodeId: stepNode.id,
         node: stepNode,
         includeMissionWorkflow: includeWorkflow,
@@ -3494,6 +3588,7 @@ export default function App() {
         phasesValidatedAt: existingRoom?.phasesValidatedAt,
         wordBodies: sharedWordBodies,
         tablesByNodeId,
+        stepDocumentsByNodeId,
         recoUpdatesByNodeId: {},
         lastModifiedBy: ownerActorLabel,
       });
@@ -3504,8 +3599,10 @@ export default function App() {
     [
       session,
       ownerActorLabel,
+      workflowThemeId,
       workflowTrees,
       collectStepTablesForSubtree,
+      collectStepDocumentsForSubtree,
       collectWordBodiesForSubtree,
     ]
   );
@@ -3539,6 +3636,7 @@ export default function App() {
         ownerEmail: session.email,
         ownerSignature: session.userSignature,
         clientName: session.client,
+        workflowThemeId,
         nodeId: scopeRootId,
         tablesByNodeId: {},
         recoUpdatesByNodeId: {},
@@ -3549,7 +3647,7 @@ export default function App() {
       setShareModalRoom(room);
       setIsShareModalOpen(true);
     },
-    [buildRecoSnapshotList, session, ownerActorLabel]
+    [buildRecoSnapshotList, session, workflowThemeId, ownerActorLabel]
   );
 
   const handleOpenShareForWorkflowNode = useCallback(
@@ -3585,6 +3683,7 @@ export default function App() {
 
       const filteredNode = filterNodeByAllowedPhases(targetNode, initialAllowedPhases);
       const tablesByNodeId = collectStepTablesForSubtree(filteredNode);
+      const stepDocumentsByNodeId = collectStepDocumentsForSubtree(filteredNode);
       const sharedWordBodies = collectWordBodiesForSubtree(filteredNode);
 
       const room = await createOrSyncShareRoom({
@@ -3598,12 +3697,14 @@ export default function App() {
         ownerEmail: session.email,
         ownerSignature: session.userSignature,
         clientName: session.client,
+        workflowThemeId,
         nodeId: targetNode.id,
         node: filteredNode,
         allowedPhases: initialAllowedPhases,
         phasesValidatedAt: existingRoom?.phasesValidatedAt,
         wordBodies: sharedWordBodies,
         tablesByNodeId,
+        stepDocumentsByNodeId,
         recoUpdatesByNodeId: {},
         lastModifiedBy: ownerActorLabel,
       });
@@ -3616,8 +3717,10 @@ export default function App() {
       handleOpenShareForMissionStep,
       handleOpenShareForSuiviRecos,
       collectStepTablesForSubtree,
+      collectStepDocumentsForSubtree,
       collectWordBodiesForSubtree,
       session,
+      workflowThemeId,
       ownerActorLabel,
     ]
   );
@@ -3788,25 +3891,78 @@ export default function App() {
 
       let tablesIntegratedCount = 0;
       const db = loadEAuditSqliteDb(session);
+      const updatedSqliteNodeIds = new Set<string>();
+
+      const guestTreeToMerge =
+        room.shareType === 'workflow-dossier'
+          ? room.node
+          : room.shareType === 'mission-step' && room.includeMissionWorkflow
+          ? room.missionTree
+          : undefined;
+
+      const resolveAnyGuestStepNode = (stepNodeId: string): WorkflowTreeNode | null | undefined =>
+        findNodeById(workflowTrees, stepNodeId) ??
+        (guestTreeToMerge ? findNodeById([guestTreeToMerge], stepNodeId) : undefined) ??
+        (room.node ? findNodeById([room.node], stepNodeId) : undefined) ??
+        (room.missionTree ? findNodeById([room.missionTree], stepNodeId) : undefined);
 
       Object.entries(room.tablesByNodeId || {}).forEach(([stepNodeId, nextTables]) => {
         if (!Array.isArray(nextTables) || nextTables.length === 0) return;
-        const stepNode =
-          findNodeById(workflowTrees, stepNodeId) ??
-          (room.node ? findNodeById([room.node], stepNodeId) : undefined) ??
-          (room.missionTree ? findNodeById([room.missionTree], stepNodeId) : undefined);
+        const stepNode = resolveAnyGuestStepNode(stepNodeId);
         if (!stepNode) return;
 
         const current = getStepTablesFromSqlite(db, stepNode, session.client).tables;
-        if (tablesToMarkdown(current) !== tablesToMarkdown(nextTables)) {
-          updateStepTablesInSqlite(
+        const nextDoc = room.stepDocumentsByNodeId?.[stepNodeId] ?? null;
+        const currentDoc = getStepDocumentFromSqlite(db, stepNode);
+        const tablesDiffer = tablesToMarkdown(current) !== tablesToMarkdown(nextTables);
+        const docDiffers = Boolean(
+          nextDoc && JSON.stringify(currentDoc) !== JSON.stringify(nextDoc)
+        );
+
+        if (tablesDiffer || docDiffers) {
+          if (nextDoc) {
+            updateStepDocumentInSqlite(
+              stepNode,
+              nextTables,
+              nextDoc,
+              'collab_guest',
+              `Édition collaborative Word/Tables (${room.lastModifiedBy || 'Invité'})`,
+              session.client
+            );
+          } else {
+            updateStepTablesInSqlite(
+              stepNode,
+              nextTables,
+              'collab_guest',
+              `Édition collaborative (${room.lastModifiedBy || 'Invité'})`,
+              session.client
+            );
+          }
+          tablesIntegratedCount += 1;
+          updatedSqliteNodeIds.add(stepNodeId);
+        }
+      });
+
+      Object.entries(room.stepDocumentsByNodeId || {}).forEach(([stepNodeId, nextDoc]) => {
+        if (!nextDoc || updatedSqliteNodeIds.has(stepNodeId)) return;
+        const stepNode = resolveAnyGuestStepNode(stepNodeId);
+        if (!stepNode) return;
+        const currentDoc = getStepDocumentFromSqlite(db, stepNode);
+        if (JSON.stringify(currentDoc) !== JSON.stringify(nextDoc)) {
+          const currentTables =
+            room.tablesByNodeId?.[stepNodeId] && room.tablesByNodeId[stepNodeId].length > 0
+              ? room.tablesByNodeId[stepNodeId]
+              : getStepTablesFromSqlite(db, stepNode, session.client).tables;
+          updateStepDocumentInSqlite(
             stepNode,
-            nextTables,
+            currentTables,
+            nextDoc,
             'collab_guest',
-            `Édition collaborative (${room.lastModifiedBy || 'Invité'})`,
+            `Rapport Word A4 modifié (${room.lastModifiedBy || 'Invité'})`,
             session.client
           );
           tablesIntegratedCount += 1;
+          updatedSqliteNodeIds.add(stepNodeId);
         }
       });
 
@@ -3818,13 +3974,6 @@ export default function App() {
       let wordBodiesIntegratedCount = 0;
       let workingTrees = workflowTrees;
       const newlyAddedToExpand: string[] = [];
-
-      const guestTreeToMerge =
-        room.shareType === 'workflow-dossier'
-          ? room.node
-          : room.shareType === 'mission-step' && room.includeMissionWorkflow
-          ? room.missionTree
-          : undefined;
 
       if (guestTreeToMerge) {
         const treeMerge = mergeAuthorizedPhaseChangesIntoTrees(
@@ -3855,9 +4004,21 @@ export default function App() {
         }
       }
 
+      if (updatedSqliteNodeIds.size > 0) {
+        const markSqliteData = (nodes: WorkflowTreeNode[]): WorkflowTreeNode[] =>
+          nodes.map((n) => {
+            const nextChildren = n.children ? markSqliteData(n.children) : undefined;
+            if (updatedSqliteNodeIds.has(n.id) && !n.sqliteHasData) {
+              return { ...n, sqliteHasData: true, children: nextChildren };
+            }
+            return nextChildren ? { ...n, children: nextChildren } : n;
+          });
+        workingTrees = markSqliteData(workingTrees);
+      }
+
       const recoEntries = Object.entries(room.recoUpdatesByNodeId || {});
       let recosIntegratedCount = 0;
-      if (recoEntries.length > 0 || treePhasesUpdatedCount > 0) {
+      if (recoEntries.length > 0 || treePhasesUpdatedCount > 0 || updatedSqliteNodeIds.size > 0) {
         let nextTrees = workingTrees;
         recoEntries.forEach(([recoNodeId, patch]) => {
           if (!patch) return;
@@ -3899,7 +4060,7 @@ export default function App() {
         wordBodiesIntegratedCount > 0
       ) {
         const parts: string[] = [];
-        if (tablesIntegratedCount > 0) parts.push(`${tablesIntegratedCount} table(s) SQLite`);
+        if (tablesIntegratedCount > 0) parts.push(`${tablesIntegratedCount} document(s) SQLite`);
         if (treePhasesUpdatedCount > 0) parts.push(`${treePhasesUpdatedCount} phase(s) TreeView`);
         if (wordBodiesIntegratedCount > 0) parts.push(`${wordBodiesIntegratedCount} pièce(s)`);
         if (recosIntegratedCount > 0) parts.push(`${recosIntegratedCount} reco(s)`);
@@ -3953,15 +4114,276 @@ export default function App() {
     );
   }
 
+  const activeNavDestination: NavDestinationId = useMemo(() => {
+    if (isProductDemoOpen) return 'mission-demo';
+    if (activeTab === 'suivi-recos-analytics') {
+      return navContextHint === 'recos-stats' ? 'recos-stats' : 'recos-analytics';
+    }
+    if (activeTab === 'recos') return 'recos-table';
+    if (activeTab === 'audit-plan-dashboard') {
+      return navContextHint === 'plan-stats' ? 'plan-stats' : 'plan-dashboard';
+    }
+    if (activeTab === 'audit-plan-gantt') {
+      return fullPagePlanState.mode === 'gantt-mission'
+        ? 'plan-gantt-mission'
+        : 'plan-gantt-annuel';
+    }
+    if (activeTab === 'audit-plan-avancement') {
+      if (fullPagePlanState.mode === 'integrale') return 'plan-integrale';
+      if (fullPagePlanState.mode === 'planification') return 'plan-tasks';
+      return 'plan-integrer';
+    }
+    if (activeTab === 'audit-plan') return 'plan-execution';
+    if (activeTab === 'export-etats') {
+      return fullPageExportEtatState.activity === 'plan-audit'
+        ? 'plan-export'
+        : fullPageExportEtatState.activity === 'suivi-recos'
+        ? 'recos-export'
+        : 'mission-export';
+    }
+    if (activeTab === 'schema') return 'mission-schema';
+    if (activeTab === 'script') return 'mission-script';
+    if (isDomDrawerOpen) return 'chat-dom';
+    if (isRightMenuOpen) {
+      if (
+        navContextHint === 'recos-tree' ||
+        navContextHint === 'mission-exercice' ||
+        navContextHint === 'mission-perm' ||
+        navContextHint === 'mission-tree'
+      ) {
+        return navContextHint;
+      }
+      return 'mission-tree';
+    }
+    if (
+      navContextHint === 'chat-standard' ||
+      navContextHint === 'chat-multi' ||
+      navContextHint === 'chat-new'
+    ) {
+      return navContextHint;
+    }
+    return chatEngineSyncState.mode === 'multi-workflow'
+      ? 'chat-multi'
+      : 'chat-standard';
+  }, [
+    isProductDemoOpen,
+    activeTab,
+    navContextHint,
+    fullPagePlanState.mode,
+    fullPageExportEtatState.activity,
+    isDomDrawerOpen,
+    isRightMenuOpen,
+    chatEngineSyncState.mode,
+  ]);
+
+  const handleSelectNavDestination = useCallback(
+    (dest: NavDestinationId) => {
+      setNavContextHint(dest);
+      setNavSequence((n) => n + 1);
+
+      const leaveFullscreenDrawer = () => {
+        setIsRightMenuOpen(false);
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => {});
+        }
+      };
+
+      if (dest !== 'chat-dom') {
+        setIsDomDrawerOpen(false);
+      }
+
+      switch (dest) {
+        case 'chat-standard':
+          setActiveTab('workspace');
+          leaveFullscreenDrawer();
+          setChatEngineSyncState({ mode: 'standard-n8n', nonce: Date.now() });
+          break;
+        case 'chat-multi':
+          setActiveTab('workspace');
+          leaveFullscreenDrawer();
+          setChatEngineSyncState({ mode: 'multi-workflow', nonce: Date.now() });
+          break;
+        case 'chat-dom':
+          setActiveTab('workspace');
+          leaveFullscreenDrawer();
+          setIsDomDrawerOpen(true);
+          break;
+        case 'chat-new':
+          setActiveTab('workspace');
+          leaveFullscreenDrawer();
+          setMessages([]);
+          setAttachedChatItems([]);
+          setActiveTableId(null);
+          break;
+
+        case 'plan-dashboard':
+          setFullPagePlanState((prev) => ({
+            ...prev,
+            mode: 'dashboard',
+            nonce: Date.now(),
+          }));
+          setActiveTab('audit-plan-dashboard');
+          leaveFullscreenDrawer();
+          break;
+        case 'plan-stats':
+          if (activeTab !== 'audit-plan-dashboard') {
+            setFullPagePlanState((prev) => ({
+              ...prev,
+              mode: 'dashboard',
+              nonce: Date.now(),
+            }));
+            setActiveTab('audit-plan-dashboard');
+          }
+          setPlanStatsOpenNonce(Date.now());
+          leaveFullscreenDrawer();
+          break;
+        case 'plan-integrale':
+          setFullPagePlanState((prev) => ({
+            ...prev,
+            mode: 'integrale',
+            nonce: Date.now(),
+          }));
+          setActiveTab('audit-plan-avancement');
+          leaveFullscreenDrawer();
+          break;
+        case 'plan-integrer':
+          setFullPagePlanState((prev) => ({
+            ...prev,
+            mode: 'integrer',
+            nonce: Date.now(),
+          }));
+          setActiveTab('audit-plan-avancement');
+          leaveFullscreenDrawer();
+          break;
+        case 'plan-tasks':
+          setFullPagePlanState((prev) => ({
+            ...prev,
+            mode: 'planification',
+            nonce: Date.now(),
+          }));
+          setActiveTab('audit-plan-avancement');
+          leaveFullscreenDrawer();
+          break;
+        case 'plan-gantt-mission':
+          setFullPagePlanState((prev) => ({
+            ...prev,
+            mode: 'gantt-mission',
+            nonce: Date.now(),
+          }));
+          setActiveTab('audit-plan-gantt');
+          leaveFullscreenDrawer();
+          break;
+        case 'plan-gantt-annuel':
+          setFullPagePlanState((prev) => ({
+            ...prev,
+            mode: 'gantt-annuel',
+            nonce: Date.now(),
+          }));
+          setActiveTab('audit-plan-gantt');
+          leaveFullscreenDrawer();
+          break;
+        case 'plan-execution':
+          setActiveTab('audit-plan');
+          leaveFullscreenDrawer();
+          break;
+        case 'plan-export':
+          setFullPageExportEtatState({
+            activity: 'plan-audit',
+            mode: 'table',
+            nonce: Date.now(),
+          });
+          setActiveTab('export-etats');
+          leaveFullscreenDrawer();
+          break;
+
+        case 'recos-analytics':
+          setActiveTab('suivi-recos-analytics');
+          leaveFullscreenDrawer();
+          break;
+        case 'recos-stats':
+          setActiveTab('suivi-recos-analytics');
+          setRecosStatsOpenNonce(Date.now());
+          leaveFullscreenDrawer();
+          break;
+        case 'recos-table':
+          setActiveTab('recos');
+          leaveFullscreenDrawer();
+          break;
+        case 'recos-export':
+          setFullPageExportEtatState({
+            activity: 'suivi-recos',
+            mode: 'table',
+            nonce: Date.now(),
+          });
+          setActiveTab('export-etats');
+          leaveFullscreenDrawer();
+          break;
+        case 'recos-tree':
+          setActiveTab('workspace');
+          handleJumpToNode('user-2025-suivi-recos');
+          setIsRightMenuOpen(true);
+          break;
+
+        case 'mission-workspace':
+          setActiveTab('workspace');
+          leaveFullscreenDrawer();
+          break;
+        case 'mission-tree':
+          setActiveTab('workspace');
+          setIsRightMenuOpen(true);
+          break;
+        case 'mission-exercice':
+          setActiveTab('workspace');
+          handleJumpToNode('user-2026-ex-audit');
+          setIsRightMenuOpen(true);
+          break;
+        case 'mission-perm':
+          setActiveTab('workspace');
+          handleJumpToNode('user-2026-risk-management');
+          setIsRightMenuOpen(true);
+          break;
+        case 'mission-export':
+          setFullPageExportEtatState({
+            activity: 'etape-mission',
+            mode: 'table',
+            nonce: Date.now(),
+          });
+          setActiveTab('export-etats');
+          leaveFullscreenDrawer();
+          break;
+        case 'mission-schema':
+          setActiveTab('schema');
+          leaveFullscreenDrawer();
+          break;
+        case 'mission-script':
+          setActiveTab('script');
+          leaveFullscreenDrawer();
+          break;
+        case 'mission-demo':
+          setIsProductDemoOpen(true);
+          break;
+      }
+    },
+    [activeTab, handleJumpToNode]
+  );
+
   return (
-    <div className="min-h-screen app-theme-shell wf-themed-scope">
-      {!(isRightMenuOpen && workflowViewMode === 'fullscreen') && (
+    <NavigationProvider
+      workflowThemeId={workflowThemeId}
+      activeDestination={activeNavDestination}
+      onSelectDestination={handleSelectNavDestination}
+      navSequence={navSequence}
+    >
+      <div className="min-h-screen app-theme-shell wf-themed-scope">
         <TopBar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           isPanelOpen={isRightMenuOpen}
           workflowThemeId={workflowThemeId}
           onSelectWorkflowTheme={handleSelectWorkflowTheme}
+          onOpenProductDemo={() => setIsProductDemoOpen(true)}
+          activeNavDestination={activeNavDestination}
+          onSelectNavDestination={handleSelectNavDestination}
           onTogglePanel={() => {
             setIsRightMenuOpen((prev) => {
               const next = !prev;
@@ -3972,17 +4394,20 @@ export default function App() {
             });
           }}
         />
-      )}
 
       {activeTab === 'recos' ? (
         <main className="min-h-[calc(100vh-57px)] w-full">
-          <RecosDashboard className="min-h-[calc(100vh-57px)]" />
+          <RecosDashboard
+            className="min-h-[calc(100vh-57px)]"
+            onOpenAnalyticsDashboard={() => setActiveTab('suivi-recos-analytics')}
+          />
         </main>
       ) : activeTab === 'suivi-recos-analytics' ? (
         <main className="min-h-[calc(100vh-57px)] w-full px-4 py-4 sm:px-6 sm:py-5">
           <SuiviRecosAnalyticsDashboard
             trees={workflowTrees}
             workflowThemeId={workflowThemeId}
+            openStatsNonce={recosStatsOpenNonce}
             onToggleManagerReview={handleToggleSingleNodeManagerReview}
             onSetNodeStatus={handleSetSingleNodeStatus}
             onAddReviewNote={handleAddReviewNote}
@@ -3990,6 +4415,7 @@ export default function App() {
             onDeleteReviewNote={handleDeleteReviewNote}
             onUpdateRecoMeta={handleUpdateRecoMeta}
             onShareSuiviRecos={(scopeId) => void handleOpenShareForSuiviRecos(scopeId)}
+            onOpenPlanDashboard={() => setActiveTab('audit-plan-dashboard')}
             onOpenWordDoc={(docNode) => {
               handleJumpToNode(docNode.id);
               handleOpenWordDoc(docNode);
@@ -4004,6 +4430,107 @@ export default function App() {
               handleJumpToNode(nodeId);
               setIsRightMenuOpen(true);
             }}
+          />
+        </main>
+      ) : activeTab === 'audit-plan-dashboard' ||
+        activeTab === 'audit-plan-gantt' ||
+        activeTab === 'audit-plan-avancement' ? (
+        <main className="min-h-[calc(100vh-57px)] w-full px-4 py-4 sm:px-6 sm:py-5">
+          <AuditPlanWorkflowPanel
+            key={`fullpage-plan-${fullPagePlanState.nonce}`}
+            trees={workflowTrees}
+            scopeNodeId={fullPagePlanState.scopeNodeId}
+            initialMode={
+              fullPagePlanState.nonce > 0
+                ? fullPagePlanState.mode
+                : activeTab === 'audit-plan-dashboard'
+                ? 'dashboard'
+                : activeTab === 'audit-plan-gantt'
+                ? 'gantt-annuel'
+                : 'integrer'
+            }
+            initialModeNonce={fullPagePlanState.nonce}
+            openStatsNonce={planStatsOpenNonce}
+            initialMissionId={fullPagePlanState.missionId}
+            initialStepId={fullPagePlanState.stepId}
+            userSignature={session.userSignature}
+            actionBanner={fullPagePlanState.banner}
+            customRubriques={planCustomRubriques}
+            workflowThemeId={workflowThemeId}
+            onSelectWorkflowTheme={handleSelectWorkflowTheme}
+            onModeChange={handleFullPagePlanModeChange}
+            onClose={() => setActiveTab('workspace')}
+            onInjectPlanMissions={handleInjectPlanMissions}
+            onUpdateStepDates={handleUpdatePlanStepDates}
+            onUpdateMissionMeta={handleUpdatePlanMissionMeta}
+            onAddTodoTask={handleAddTodoTask}
+            onUpdateTodoTask={handleUpdateTodoTask}
+            onDeleteTodoTask={handleDeleteTodoTask}
+            onJumpToNode={(nodeId) => {
+              handleJumpToNode(nodeId);
+              setIsRightMenuOpen(true);
+            }}
+            onCreatePlanMission={handleCreatePlanMission}
+            onImportPlanMissionsBatch={handleImportPlanMissionsBatch}
+            onDuplicatePlanMission={handleDuplicatePlanMission}
+            onInitializePlanExercice={handleInitializePlanExercice}
+            onReallocateMissionTeam={handleReallocateMissionTeam}
+            onRescheduleMissionCascade={handleRescheduleMissionCascade}
+            onAddPlanStep={handleAddPlanStep}
+            onUpdatePlanStep={handleUpdatePlanStep}
+            onDeletePlanStep={handleDeletePlanStep}
+            onReorderPlanStep={handleReorderPlanStep}
+            onAddPlanRubrique={handleAddPlanRubrique}
+            onSortPlanMissions={handleSortPlanMissions}
+            onShareNodeById={(nodeId) => {
+              const target = findNodeById(workflowTrees, nodeId);
+              if (target) void handleOpenShareForWorkflowNode(target);
+            }}
+          />
+        </main>
+      ) : activeTab === 'audit-plan' ? (
+        <main className="min-h-[calc(100vh-57px)] w-full px-4 py-4 sm:px-6 sm:py-5">
+          <AuditPlanExecutionView
+            trees={workflowTrees}
+            userSignature={session.userSignature}
+            workflowThemeId={workflowThemeId}
+            onSelectWorkflowTheme={handleSelectWorkflowTheme}
+            onAddTodoTask={handleAddTodoTask}
+            onUpdateTodoTask={handleUpdateTodoTask}
+            onDeleteTodoTask={handleDeleteTodoTask}
+            onClockInTodoTask={handleClockInTodoTask}
+            onClockOutTodoTask={handleClockOutTodoTask}
+            onInjectPlanMissions={handleInjectPlanMissions}
+            onUpdatePlanStepDates={handleUpdatePlanStepDates}
+            onUpdatePlanMissionMeta={handleUpdatePlanMissionMeta}
+            onOpenNodeInWorkflow={(nodeId) => {
+              handleJumpToNode(nodeId);
+              setIsRightMenuOpen(true);
+            }}
+          />
+        </main>
+      ) : activeTab === 'export-etats' ? (
+        <main className="min-h-[calc(100vh-57px)] w-full px-4 py-4 sm:px-6 sm:py-5">
+          <ExportEtatsPanel
+            key={fullPageExportEtatState.nonce}
+            compact={false}
+            trees={workflowTrees}
+            wordBodies={wordBodies}
+            initialActivity={fullPageExportEtatState.activity}
+            initialMode={fullPageExportEtatState.mode}
+            scopeNodeId={fullPageExportEtatState.scopeNodeId}
+            clientName={session.client}
+            userSignature={session.userSignature}
+            workflowThemeId={workflowThemeId}
+            onOpenDashboard={(target) =>
+              setActiveTab(
+                target === 'suivi-recos'
+                  ? 'suivi-recos-analytics'
+                  : 'audit-plan-dashboard'
+              )
+            }
+            onClose={() => setActiveTab('workspace')}
+            onStatusMessage={flashStatus}
           />
         </main>
       ) : activeTab === 'workspace' ? (
@@ -4072,6 +4599,8 @@ export default function App() {
             session={session}
             totalTablesCount={totalTables}
             workflowViewMode={workflowViewMode}
+            workflowThemeId={workflowThemeId}
+            onSelectWorkflowTheme={handleSelectWorkflowTheme}
             onOpenWorkflows={(openApi) => {
               setIsRightMenuOpen(true);
               if (openApi) {
@@ -4079,6 +4608,7 @@ export default function App() {
               }
             }}
             onOpenDomClassifier={() => setIsDomDrawerOpen(true)}
+            externalEngineMode={chatEngineSyncState}
           />
 
           {/* Tiroir DOM & Catalogue Workflows à la demande */}
@@ -4111,7 +4641,14 @@ export default function App() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ThematicNavMenu
+                      compact
+                      align="right"
+                      surfaceTone="light"
+                      overrideDestination="chat-dom"
+                      onBeforeNavigate={() => setIsDomDrawerOpen(false)}
+                    />
                     <button
                       type="button"
                       onClick={runDomScan}
@@ -4266,27 +4803,6 @@ export default function App() {
             />
 
             <div className="min-w-0 flex-1 w-full">
-            {activeTab === 'audit-plan' && (
-              <AuditPlanExecutionView
-                trees={workflowTrees}
-                userSignature={session.userSignature}
-                workflowThemeId={workflowThemeId}
-                onSelectWorkflowTheme={handleSelectWorkflowTheme}
-                onAddTodoTask={handleAddTodoTask}
-                onUpdateTodoTask={handleUpdateTodoTask}
-                onDeleteTodoTask={handleDeleteTodoTask}
-                onClockInTodoTask={handleClockInTodoTask}
-                onClockOutTodoTask={handleClockOutTodoTask}
-                onInjectPlanMissions={handleInjectPlanMissions}
-                onUpdatePlanStepDates={handleUpdatePlanStepDates}
-                onUpdatePlanMissionMeta={handleUpdatePlanMissionMeta}
-                onOpenNodeInWorkflow={(nodeId) => {
-                  handleJumpToNode(nodeId);
-                  setIsRightMenuOpen(true);
-                }}
-              />
-            )}
-
             {activeTab === 'schema' && (
               <PostgresDriveSchemaView trees={workflowTrees} session={session} />
             )}
@@ -4477,10 +4993,50 @@ export default function App() {
         onOpenAuditPlanTab={() => {
           setActiveTab('audit-plan');
           setIsRightMenuOpen(false);
+          if (typeof document !== 'undefined' && document.fullscreenElement) {
+            void document.exitFullscreen().catch(() => {});
+          }
+        }}
+        onOpenAuditPlanFullPage={(opts) => {
+          setFullPagePlanState({
+            mode: opts.mode,
+            scopeNodeId: opts.scopeNodeId,
+            missionId: opts.missionId,
+            stepId: opts.stepId,
+            banner: opts.banner ?? null,
+            nonce: Date.now(),
+          });
+          if (opts.mode === 'dashboard') {
+            setActiveTab('audit-plan-dashboard');
+          } else if (opts.mode === 'gantt-mission' || opts.mode === 'gantt-annuel') {
+            setActiveTab('audit-plan-gantt');
+          } else {
+            setActiveTab('audit-plan-avancement');
+          }
+          setIsRightMenuOpen(false);
+          if (typeof document !== 'undefined' && document.fullscreenElement) {
+            void document.exitFullscreen().catch(() => {});
+          }
+        }}
+        onOpenExportEtatFullPage={(opts) => {
+          setFullPageExportEtatState({
+            activity: opts.activity,
+            mode: opts.mode,
+            scopeNodeId: opts.scopeNodeId,
+            nonce: Date.now(),
+          });
+          setActiveTab('export-etats');
+          setIsRightMenuOpen(false);
+          if (typeof document !== 'undefined' && document.fullscreenElement) {
+            void document.exitFullscreen().catch(() => {});
+          }
         }}
         onOpenSuiviRecosAnalyticsTab={() => {
           setActiveTab('suivi-recos-analytics');
           setIsRightMenuOpen(false);
+          if (typeof document !== 'undefined' && document.fullscreenElement) {
+            void document.exitFullscreen().catch(() => {});
+          }
         }}
         onOpenWorkspaceTab={() => {
           setActiveTab('workspace');
@@ -4515,6 +5071,7 @@ export default function App() {
       <ShareCollabModal
         room={shareModalRoom}
         isOpen={isShareModalOpen}
+        workflowThemeId={workflowThemeId}
         onClose={() => setIsShareModalOpen(false)}
         onUpdateRoom={(nextRoom) => {
           appliedShareTimestampsRef.current[nextRoom.token] = nextRoom.updatedAt;
@@ -4526,6 +5083,7 @@ export default function App() {
 
       <ServiceAuditShareModal
         isOpen={isSarShareModalOpen}
+        workflowThemeId={workflowThemeId}
         onClose={() => setIsSarShareModalOpen(false)}
         sarRoot={currentSarRoot}
         initialTargetNode={sarShareTargetNode}
@@ -4541,6 +5099,20 @@ export default function App() {
           void handleOpenShareForWorkflowNode(node);
         }}
       />
+
+      <ProductDemoTourOverlay
+        isOpen={isProductDemoOpen}
+        onClose={() => setIsProductDemoOpen(false)}
+        activeTab={activeTab}
+        isRightMenuOpen={isRightMenuOpen}
+        onNavigateForDemo={(tab, openRightMenu) => {
+          setActiveTab(tab);
+          if (typeof openRightMenu === 'boolean') {
+            setIsRightMenuOpen(openRightMenu);
+          }
+        }}
+      />
     </div>
+    </NavigationProvider>
   );
 }

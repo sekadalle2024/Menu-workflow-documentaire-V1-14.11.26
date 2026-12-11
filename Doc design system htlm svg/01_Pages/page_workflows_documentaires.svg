@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 460" width="1280" height="460" data-design-system="E-audit" data-category="04 · Pages Complètes" data-motion-engine="remotion-three-paper-gsap">
+  <title>Page 02 · Workflows Documentaires (3 Racines · 12 Natures)</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1280" height="460" fill="#F4E5E7"/>
+  <g id="page_workflows_documentaires-frame" data-motion-node="page_workflows_documentaires-frame">
+      <rect x="20" y="20" width="1240" height="56" rx="10" fill="#5F0B14"/>
+      <g id="page_workflows_documentaires-logo" data-motion-node="page_workflows_documentaires-logo" data-motion-role="brand-emblem" data-motion-hint="rotate-orbit">
+    <circle cx="52" cy="48" r="14" fill="#FACC15" stroke="#B91C1C" stroke-width="1.5"/>
+    <circle cx="52" cy="48" r="9" fill="none" stroke="#B91C1C" stroke-width="3" stroke-dasharray="16 7"/>
+    <circle cx="52" cy="39" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+    <circle cx="60" cy="53" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+    <circle cx="44" cy="53" r="3" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+  </g>
+      <text x="78" y="53" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Page 02 · Workflows Documentaires (3 Racines · 12 Natures)</text>
+      <rect x="20" y="90" width="260" height="350" rx="12" fill="#19070B"/>
+      <text x="38" y="122" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700" fill="#FFF1F2">Navigation E-audit</text>
+      <rect x="36" y="142" width="228" height="32" rx="7" fill="#8B0000"/><text x="48" y="162" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF">Vue active</text>
+      <rect x="36" y="184" width="228" height="32" rx="7" fill="#320A12"/><text x="48" y="204" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">Workflows &amp; Tables</text>
+      <rect x="36" y="226" width="228" height="32" rx="7" fill="#320A12"/><text x="48" y="246" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">Export Word / Excel</text>
+      <rect x="300" y="90" width="302" height="66" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+          <text x="316" y="128" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#5F0B14">3 Racines actives</text><rect x="618" y="90" width="302" height="66" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+          <text x="634" y="128" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#5F0B14">12 Natures CRIPP &amp; SYSCOHADA</text><rect x="936" y="90" width="302" height="66" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+          <text x="952" y="128" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#5F0B14">355+ Documents</text>
+      <g id="page-workflows-documentaires-repartition-des-natures-documentaires-2024-2026" data-motion-node="page-workflows-documentaires-repartition-des-natures-documentaires-2024-2026" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="300" y="176" width="940" height="142" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M308 176 H1232 Q1240 176 1240 184 V206 H300 V184 Q300 176 308 176 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="312" y="195" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">Répartition des Natures Documentaires 2024–2026</text>
+    <text x="1228" y="195" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">3 lignes · 4 col.</text>
+    <rect x="300" y="206" width="239.79591836734696" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="308" y="224" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Nature</text><rect x="539.795918367347" y="206" width="239.79591836734696" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="547.795918367347" y="224" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Portée</text><rect x="779.591836734694" y="206" width="239.79591836734696" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="787.591836734694" y="224" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Documents</text><rect x="1019.387755102041" y="206" width="220.61224489795913" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="1027.387755102041" y="224" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Statut</text>
+    <g id="page-workflows-documentaires-repartition-des-natures-documentaires-2024-2026-row-0" data-motion-node="page-workflows-documentaires-repartition-des-natures-documentaires-2024-2026-row-0" data-motion-hint="stagger-row"><rect x="300" y="234" width="239.79591836734696" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="308" y="250" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="308" dy="0">Dossier permanent - Audit</tspan></text><rect x="539.795918367347" y="234" width="239.79591836734696" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="547.795918367347" y="250" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="547.795918367347" dy="0">12 activités</tspan></text><rect x="779.591836734694" y="234" width="239.79591836734696" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="787.591836734694" y="250" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="787.591836734694" dy="0">100 fiches</tspan></text><rect x="1019.387755102041" y="234" width="220.61224489795913" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="1027.387755102041" y="250" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="1027.387755102041" dy="0">Actif</tspan></text></g><g id="page-workflows-documentaires-repartition-des-natures-documentaires-2024-2026-row-1" data-motion-node="page-workflows-documentaires-repartition-des-natures-documentaires-2024-2026-row-1" data-motion-hint="stagger-row"><rect x="300" y="262" width="239.79591836734696" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="308" y="278" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="308" dy="0">Dossier exercice - Audit</tspan></text><rect x="539.795918367347" y="262" width="239.79591836734696" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="547.795918367347" y="278" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="547.795918367347" dy="0">Trésorerie / Vente / Fraude</tspan></text><rect x="779.591836734694" y="262" width="239.79591836734696" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="787.591836734694" y="278" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="787.591836734694" dy="0">100 fiches</tspan></text><rect x="1019.387755102041" y="262" width="220.61224489795913" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="1027.387755102041" y="278" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="1027.387755102041" dy="0">En cours</tspan></text></g><g id="page-workflows-documentaires-repartition-des-natures-documentaires-2024-2026-row-2" data-motion-node="page-workflows-documentaires-repartition-des-natures-documentaires-2024-2026-row-2" data-motion-hint="stagger-row"><rect x="300" y="290" width="239.79591836734696" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="308" y="306" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="308" dy="0">Manuel audit &amp; CAC</tspan></text><rect x="539.795918367347" y="290" width="239.79591836734696" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="547.795918367347" y="306" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="547.795918367347" dy="0">Ch. 0 à 24</tspan></text><rect x="779.591836734694" y="290" width="239.79591836734696" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="787.591836734694" y="306" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="787.591836734694" dy="0">88 chapitres</tspan></text><rect x="1019.387755102041" y="290" width="220.61224489795913" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="1027.387755102041" y="306" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#047857" text-anchor="start"><tspan x="1027.387755102041" dy="0">Validé</tspan></text></g>
+  </g>
+    </g>
+</svg>

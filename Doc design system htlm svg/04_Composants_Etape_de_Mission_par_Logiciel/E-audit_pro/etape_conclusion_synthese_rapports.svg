@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1128 710" width="1128" height="710" data-design-system="E-audit" data-category="04 · E-audit Pro" data-motion-engine="remotion-three-paper-gsap">
+  <title>E-audit Pro · Bloc Conclusion · Synthèse FRAP, Rapports &amp; Clôture</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="1128" height="710" fill="#F4E5E7"/>
+  <g id="step-block-etape-conclusion-synthese-rapports" data-motion-node="step-block-etape-conclusion-synthese-rapports" data-motion-role="mission-step-block" data-table-count="4">
+    <rect x="24" y="20" width="1080" height="666" rx="14" fill="#FAF1F2" stroke="#8B0000" stroke-width="1.6" filter="url(#ea-shadow-sm)"/>
+    <path d="M38 20 H1090 Q1104 20 1104 34 V92 H24 V34 Q24 20 38 20 Z" fill="#5F0B14"/>
+    <text x="46" y="50" font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Bloc Conclusion · Synthèse FRAP, Rapports &amp; Clôture</text>
+    <text x="46" y="72" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">Phase de conclusion · Normes CRIPP 14.3, 15.1 &amp; 15.2 · 4 tables liées · 4 tables groupées en 1 bloc</text>
+    <g id="step-block-etape-conclusion-synthese-rapports-word" data-motion-node="step-block-etape-conclusion-synthese-rapports-word" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="810" y="38" width="120" height="32" rx="8" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.32)" stroke-width="1"/>
+      <g transform="translate(821, 47) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></g>
+      <text x="838" y="58" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Word (.docx)</text>
+    </g>
+    <g id="step-block-etape-conclusion-synthese-rapports-xlsx" data-motion-node="step-block-etape-conclusion-synthese-rapports-xlsx" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="940" y="38" width="136" height="32" rx="8" fill="#059669" stroke="#34D399" stroke-width="1"/>
+      <g transform="translate(951, 47) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></g>
+      <text x="968" y="58" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Excel (.xlsx)</text>
+    </g>
+    <g id="etape-conclusion-synthese-rapports-t0-table-1-metadonnees-phase-de-conclusion" data-motion-node="etape-conclusion-synthese-rapports-t0-table-1-metadonnees-phase-de-conclusion" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="114" width="1016" height="142" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 114 H1060 Q1068 114 1068 122 V144 H52 V122 Q52 114 60 114 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="133" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 1 · Métadonnées Phase de conclusion</text>
+    <text x="1056" y="133" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">3 lignes · 2 col.</text>
+    <rect x="52" y="144" width="329.1267605633803" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="162" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Rubrique</text><rect x="381.1267605633803" y="144" width="686.8732394366197" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="389.1267605633803" y="162" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Description</text>
+    <g id="etape-conclusion-synthese-rapports-t0-table-1-metadonnees-phase-de-conclusion-row-0" data-motion-node="etape-conclusion-synthese-rapports-t0-table-1-metadonnees-phase-de-conclusion-row-0" data-motion-hint="stagger-row"><rect x="52" y="172" width="329.1267605633803" height="28" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="188" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#5F0B14" text-anchor="start"><tspan x="60" dy="0">Etape de mission</tspan></text><rect x="381.1267605633803" y="172" width="686.8732394366197" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="389.1267605633803" y="188" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="389.1267605633803" dy="0">Synthèse FRAP &amp; Rapport final</tspan></text></g><g id="etape-conclusion-synthese-rapports-t0-table-1-metadonnees-phase-de-conclusion-row-1" data-motion-node="etape-conclusion-synthese-rapports-t0-table-1-metadonnees-phase-de-conclusion-row-1" data-motion-hint="stagger-row"><rect x="52" y="200" width="329.1267605633803" height="28" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="216" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#5F0B14" text-anchor="start"><tspan x="60" dy="0">Norme</tspan></text><rect x="381.1267605633803" y="200" width="686.8732394366197" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="389.1267605633803" y="216" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="389.1267605633803" dy="0">CRIPP 15.1 Communication finale</tspan></text></g><g id="etape-conclusion-synthese-rapports-t0-table-1-metadonnees-phase-de-conclusion-row-2" data-motion-node="etape-conclusion-synthese-rapports-t0-table-1-metadonnees-phase-de-conclusion-row-2" data-motion-hint="stagger-row"><rect x="52" y="228" width="329.1267605633803" height="28" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="244" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#5F0B14" text-anchor="start"><tspan x="60" dy="0">Reference</tspan></text><rect x="381.1267605633803" y="228" width="686.8732394366197" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="389.1267605633803" y="244" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="389.1267605633803" dy="0">CONCL-TRES-2026-01</tspan></text></g>
+  </g>
+<g id="etape-conclusion-synthese-rapports-t1-table-2-synthese-des-frap-validees" data-motion-node="etape-conclusion-synthese-rapports-t1-table-2-synthese-des-frap-validees" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="272" width="1016" height="134" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 272 H1060 Q1068 272 1068 280 V302 H52 V280 Q52 272 60 272 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="291" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 2 · Synthèse des FRAP validées</text>
+    <text x="1056" y="291" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">2 lignes · 4 col.</text>
+    <rect x="52" y="302" width="254" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Réf. FRAP</text><rect x="306" y="302" width="254" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="314" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Thème</text><rect x="560" y="302" width="254" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="568" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Criticité</text><rect x="814" y="302" width="254" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="822" y="320" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Validation Direction</text>
+    <g id="etape-conclusion-synthese-rapports-t1-table-2-synthese-des-frap-validees-row-0" data-motion-node="etape-conclusion-synthese-rapports-t1-table-2-synthese-des-frap-validees-row-0" data-motion-hint="stagger-row"><rect x="52" y="330" width="254" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">FRAP-TRES-001</tspan></text><rect x="306" y="330" width="254" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">Manquant 75 000 FCFA &amp; défaut visa</tspan><tspan x="314" dy="13">Treichville</tspan></text><rect x="560" y="330" width="254" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#B91C1C" text-anchor="start"><tspan x="568" dy="0">Critique</tspan></text><rect x="814" y="330" width="254" height="38" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="346" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#047857" text-anchor="start"><tspan x="822" dy="0">Validé</tspan></text></g><g id="etape-conclusion-synthese-rapports-t1-table-2-synthese-des-frap-validees-row-1" data-motion-node="etape-conclusion-synthese-rapports-t1-table-2-synthese-des-frap-validees-row-1" data-motion-hint="stagger-row"><rect x="52" y="368" width="254" height="38" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="384" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">FRAP-TRES-002</tspan></text><rect x="306" y="368" width="254" height="38" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="384" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">Dépassement plafond coffre Bouaké</tspan><tspan x="314" dy="13">(2,85M)</tspan></text><rect x="560" y="368" width="254" height="38" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="384" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#B91C1C" text-anchor="start"><tspan x="568" dy="0">Élevé</tspan></text><rect x="814" y="368" width="254" height="38" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="384" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="600" fill="#047857" text-anchor="start"><tspan x="822" dy="0">Validé</tspan></text></g>
+  </g>
+<g id="etape-conclusion-synthese-rapports-t2-table-3-suivi-rapport-provisoire-reunion-de-cloture" data-motion-node="etape-conclusion-synthese-rapports-t2-table-3-suivi-rapport-provisoire-reunion-de-cloture" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="422" width="1016" height="114" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 422 H1060 Q1068 422 1068 430 V452 H52 V430 Q52 422 60 422 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="441" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 3 · Suivi Rapport Provisoire &amp; Réunion de clôture</text>
+    <text x="1056" y="441" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">2 lignes · 4 col.</text>
+    <rect x="52" y="452" width="254" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="470" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Jalon</text><rect x="306" y="452" width="254" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="314" y="470" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Date</text><rect x="560" y="452" width="254" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="568" y="470" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Participants</text><rect x="814" y="452" width="254" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="822" y="470" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Réserves direction</text>
+    <g id="etape-conclusion-synthese-rapports-t2-table-3-suivi-rapport-provisoire-reunion-de-cloture-row-0" data-motion-node="etape-conclusion-synthese-rapports-t2-table-3-suivi-rapport-provisoire-reunion-de-cloture-row-0" data-motion-hint="stagger-row"><rect x="52" y="480" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="496" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Transmission Rapport Provisoire</tspan></text><rect x="306" y="480" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="496" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">02/03/2026</tspan></text><rect x="560" y="480" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="496" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="568" dy="0">DAF, Trésorier, DAI</tspan></text><rect x="814" y="480" width="254" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="496" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="822" dy="0">Aucune réserve factuelle</tspan></text></g><g id="etape-conclusion-synthese-rapports-t2-table-3-suivi-rapport-provisoire-reunion-de-cloture-row-1" data-motion-node="etape-conclusion-synthese-rapports-t2-table-3-suivi-rapport-provisoire-reunion-de-cloture-row-1" data-motion-hint="stagger-row"><rect x="52" y="508" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="524" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Réunion de clôture</tspan></text><rect x="306" y="508" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="314" y="524" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="314" dy="0">09/03/2026</tspan></text><rect x="560" y="508" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="568" y="524" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="568" dy="0">DG, DAF, DAI, SEK</tspan></text><rect x="814" y="508" width="254" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="822" y="524" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="822" dy="0">Plans d’action datés T2 2026</tspan></text></g>
+  </g>
+<g id="etape-conclusion-synthese-rapports-t3-table-4-rapport-final-archivage-14-6" data-motion-node="etape-conclusion-synthese-rapports-t3-table-4-rapport-final-archivage-14-6" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="52" y="552" width="1016" height="86" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M60 552 H1060 Q1068 552 1068 560 V582 H52 V560 Q52 552 60 552 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="64" y="571" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">table 4 · Rapport Final &amp; Archivage (14.6)</text>
+    <text x="1056" y="571" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">1 ligne · 4 col.</text>
+    <rect x="52" y="582" width="259.18367346938777" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="60" y="600" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Livrable</text><rect x="311.18367346938777" y="582" width="259.18367346938777" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="319.18367346938777" y="600" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Destinataires</text><rect x="570.3673469387755" y="582" width="259.18367346938777" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="578.3673469387755" y="600" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Score CI</text><rect x="829.5510204081634" y="582" width="238.4489795918367" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="837.5510204081634" y="600" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Statut</text>
+    <g id="etape-conclusion-synthese-rapports-t3-table-4-rapport-final-archivage-14-6-row-0" data-motion-node="etape-conclusion-synthese-rapports-t3-table-4-rapport-final-archivage-14-6-row-0" data-motion-hint="stagger-row"><rect x="52" y="610" width="259.18367346938777" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="60" y="626" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="60" dy="0">Rapport Final Audit Trésorerie 2026</tspan></text><rect x="311.18367346938777" y="610" width="259.18367346938777" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="319.18367346938777" y="626" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="319.18367346938777" dy="0">Comité d’Audit &amp; DG</tspan></text><rect x="570.3673469387755" y="610" width="259.18367346938777" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="578.3673469387755" y="626" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="578.3673469387755" dy="0">Insuffisant (C)</tspan></text><rect x="829.5510204081634" y="610" width="238.4489795918367" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="837.5510204081634" y="626" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="837.5510204081634" dy="0">Diffusé</tspan></text></g>
+  </g>
+  </g>
+</svg>

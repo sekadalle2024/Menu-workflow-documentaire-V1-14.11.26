@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
   Database,
   FolderOpen,
+  HelpCircle,
+  History,
   Layers,
   Link2,
   Send,
   Share2,
-  Users,
   X,
 } from 'lucide-react';
 import type { ClientSessionConfig, WorkflowNatureId, WorkflowTreeNode } from '../types/workflow';
@@ -17,6 +19,11 @@ import {
   type ServiceAuditShareRecord,
 } from '../utils/serviceAuditWorkflowOps';
 import { countDocumentsInNode, findNodePath } from '../utils/workflowTreeOps';
+import {
+  getWorkflowTheme,
+  loadSavedWorkflowTheme,
+  WorkflowThemeId,
+} from '../utils/workflowTheme';
 
 interface KnownDirectoryUser {
   email: string;
@@ -42,6 +49,7 @@ interface ServiceAuditShareModalProps {
     collaboratorNodeId?: string;
   }) => void;
   onOpenUrlShare?: (node: WorkflowTreeNode) => void;
+  workflowThemeId?: WorkflowThemeId;
 }
 
 export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
@@ -57,7 +65,10 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
   docsByNature,
   onShareSuccess,
   onOpenUrlShare,
+  workflowThemeId,
 }) => {
+  const activeTheme = getWorkflowTheme(workflowThemeId ?? loadSavedWorkflowTheme());
+
   const exercices = useMemo(
     () => (sarRoot?.children || []).filter((c) => c.nodeType === 'exercice'),
     [sarRoot]
@@ -75,14 +86,18 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [showPreviewDrawer, setShowPreviewDrawer] = useState(false);
+  const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
+  const [showHeaderTip, setShowHeaderTip] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !sarRoot) return;
     setErrorMsg(null);
     setSuccessMsg(null);
+    setShowPreviewDrawer(false);
+    setShowHistoryDrawer(false);
     setCollaboratorLabel(session.userSignature || 'OHA');
 
-    // Choix par défaut du destinataire différent de l'utilisateur courant si possible
     const altUser = knownUsers.find(
       (u) => u.email.toLowerCase() !== session.email.toLowerCase()
     );
@@ -252,24 +267,79 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label="Partager Workflow service audit & risques"
+      onClick={onClose}
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border shadow-2xl"
+        style={{
+          backgroundColor: activeTheme.surfaceBg,
+          borderColor: activeTheme.surfaceBorder,
+          color: activeTheme.textPrimary,
+        }}
+      >
+        {/* Header harmonisé */}
+        <div
+          className="flex items-center justify-between gap-4 border-b px-6 py-4"
+          style={{
+            backgroundColor: activeTheme.topBarBg,
+            borderColor: activeTheme.surfaceBorder,
+            color: activeTheme.topBarText,
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+              style={{
+                backgroundColor: activeTheme.badgeBg,
+                borderColor: activeTheme.surfaceBorder,
+                color: activeTheme.badgeText,
+              }}
+            >
               <Share2 className="h-4 w-4" aria-hidden="true" />
             </div>
-            <div>
-              <h2 className="font-display text-sm font-semibold text-white">
-                Partager Workflow service audit &amp; risques
-              </h2>
-              <p className="text-xs text-slate-400">
-                Les collections partagées sont encapsulées sous le dossier collaborateur{' '}
-                <span className="font-mono text-amber-300">[{normalizedCollab}]</span> dans la base SQLite du destinataire.
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h2 className="truncate font-display text-sm font-semibold">
+                  Partager Workflow service audit &amp; risques
+                </h2>
+                <span
+                  className="relative inline-flex"
+                  onMouseEnter={() => setShowHeaderTip(true)}
+                  onMouseLeave={() => setShowHeaderTip(false)}
+                >
+                  <button
+                    type="button"
+                    aria-label="Explication partage inter-auditeurs"
+                    onClick={() => setShowHeaderTip((v) => !v)}
+                    className="rounded p-0.5 opacity-75 hover:opacity-100 cursor-pointer"
+                    style={{ color: activeTheme.textSecondary }}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  {showHeaderTip && (
+                    <span
+                      className="pointer-events-none absolute top-full left-0 z-50 mt-2 w-72 rounded-lg border px-3 py-2 text-[11px] leading-relaxed shadow-xl"
+                      style={{
+                        backgroundColor: activeTheme.panelElevatedBg,
+                        borderColor: activeTheme.panelBorder,
+                        color: activeTheme.panelText,
+                      }}
+                    >
+                      Les collections partagées sont encapsulées sous le dossier collaborateur [{normalizedCollab}] dans la base SQLite du destinataire.
+                    </span>
+                  )}
+                </span>
+              </div>
+              <p
+                className="truncate text-xs"
+                style={{ color: activeTheme.textSecondary }}
+              >
+                Compte source : {session.email} [{session.userSignature}] · Natures SQLite : {Object.keys(docsByNature).length}/7
               </p>
             </div>
           </div>
@@ -278,41 +348,70 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer la fenêtre de partage"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+            className="rounded-lg border p-1.5 transition-opacity hover:opacity-80 cursor-pointer shrink-0"
+            style={{
+              backgroundColor: activeTheme.topBarBtnBg,
+              borderColor: activeTheme.topBarBtnBorder,
+              color: activeTheme.topBarBtnText,
+            }}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* Bandeau SQLite par utilisateur & natures */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3.5 py-2.5 text-xs">
-            <div className="flex items-center gap-2 text-slate-300">
-              <Database className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-              <span>Compte source :</span>
-              <span className="font-mono font-semibold text-white">{session.email}</span>
-              <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
-                [{session.userSignature}]
+        <form
+          onSubmit={handleSubmit}
+          className="wf-context-scroll flex-1 space-y-5 overflow-y-auto p-6 text-xs"
+        >
+          {/* Bandeau synthèse léger */}
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5"
+            style={{
+              backgroundColor: activeTheme.surfaceMutedBg,
+              borderColor: activeTheme.surfaceBorder,
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <Database
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: activeTheme.primaryBtnBg }}
+                aria-hidden="true"
+              />
+              <span className="font-mono font-semibold">{session.userSignature}</span>
+              <span style={{ color: activeTheme.textSecondary }}>→ Dossier cible</span>
+              <span
+                className="font-mono font-semibold"
+                style={{ color: activeTheme.primaryBtnBg }}
+              >
+                [{normalizedCollab}]
               </span>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-slate-400">
-              <span>Natures indexées SQLite :</span>
-              <span className="font-mono font-semibold text-emerald-300">
-                {Object.keys(docsByNature).length} / 7
-              </span>
-            </div>
+            <span
+              className="font-mono text-[11px] tabular-nums"
+              style={{ color: activeTheme.textSecondary }}
+            >
+              {totalSelectedDocs} doc(s) sélectionné(s)
+            </span>
           </div>
 
-          {/* Étape 1 : Sélection Exercice & Dossier */}
+          {/* Sélection Exercice & Dossier */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label
+                className="mb-1.5 block text-xs font-medium"
+                style={{ color: activeTheme.textSecondary }}
+              >
                 Exercice cible
               </label>
               <select
                 value={currentExercice?.id || ''}
                 onChange={(e) => handleChangeExercice(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-2 focus:outline-emerald-500"
+                className="w-full rounded-lg border px-3 py-2 text-xs focus:outline-none"
+                style={{
+                  backgroundColor: activeTheme.surfaceMutedBg,
+                  borderColor: activeTheme.surfaceBorder,
+                  color: activeTheme.textPrimary,
+                }}
               >
                 {exercices.map((ex) => (
                   <option key={ex.id} value={ex.id}>
@@ -323,13 +422,21 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label
+                className="mb-1.5 block text-xs font-medium"
+                style={{ color: activeTheme.textSecondary }}
+              >
                 Dossier documentaire
               </label>
               <select
                 value={currentDossier?.id || ''}
                 onChange={(e) => handleChangeDossier(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-2 focus:outline-emerald-500"
+                className="w-full rounded-lg border px-3 py-2 text-xs focus:outline-none"
+                style={{
+                  backgroundColor: activeTheme.surfaceMutedBg,
+                  borderColor: activeTheme.surfaceBorder,
+                  color: activeTheme.textPrimary,
+                }}
               >
                 {dossiersInExercice.map((dos) => (
                   <option key={dos.id} value={dos.id}>
@@ -340,13 +447,23 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
             </div>
           </div>
 
-          {/* Étape 2 : Collections / éléments à partager */}
-          <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3.5">
-            <div className="mb-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-                <Layers className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                <span>
-                  Collections / sections à partager ({selectedNodes.length}/{shareableChildren.length})
+          {/* Collections / éléments à partager */}
+          <div
+            className="rounded-xl border p-4"
+            style={{
+              backgroundColor: activeTheme.surfaceMutedBg,
+              borderColor: activeTheme.surfaceBorder,
+            }}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold">
+                <Layers
+                  className="h-3.5 w-3.5 shrink-0"
+                  style={{ color: activeTheme.primaryBtnBg }}
+                  aria-hidden="true"
+                />
+                <span className="tabular-nums">
+                  Collections &amp; sections ({selectedNodes.length}/{shareableChildren.length})
                 </span>
               </div>
               <div className="flex items-center gap-2 text-[11px]">
@@ -355,15 +472,17 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
                   onClick={() =>
                     setSelectedNodeIds(new Set(shareableChildren.map((c) => c.id)))
                   }
-                  className="text-sky-400 hover:text-sky-300 cursor-pointer"
+                  className="font-medium hover:underline cursor-pointer"
+                  style={{ color: activeTheme.primaryBtnBg }}
                 >
                   Tout cocher
                 </button>
-                <span className="text-slate-600">|</span>
+                <span style={{ color: activeTheme.surfaceBorder }}>|</span>
                 <button
                   type="button"
                   onClick={() => setSelectedNodeIds(new Set())}
-                  className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                  className="hover:underline cursor-pointer"
+                  style={{ color: activeTheme.textSecondary }}
                 >
                   Tout décocher
                 </button>
@@ -371,7 +490,10 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
             </div>
 
             {shareableChildren.length === 0 ? (
-              <p className="text-xs text-slate-500 italic">
+              <p
+                className="text-xs italic"
+                style={{ color: activeTheme.textSecondary }}
+              >
                 Aucune collection dans ce dossier.
               </p>
             ) : (
@@ -382,24 +504,33 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
                   return (
                     <label
                       key={child.id}
-                      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${
-                        checked
-                          ? 'border-emerald-600/70 bg-emerald-950/30 text-white'
-                          : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
-                      }`}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors"
+                      style={{
+                        backgroundColor: checked
+                          ? activeTheme.badgeBg
+                          : activeTheme.surfaceBg,
+                        borderColor: checked
+                          ? activeTheme.primaryBtnBg
+                          : activeTheme.surfaceBorder,
+                        color: activeTheme.textPrimary,
+                      }}
                     >
-                      <span className="flex items-center gap-2 min-w-0">
+                      <span className="flex min-w-0 items-center gap-2">
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleItem(child.id)}
-                          className="h-3.5 w-3.5 accent-emerald-500"
+                          className="h-3.5 w-3.5"
+                          style={{ accentColor: activeTheme.primaryBtnBg }}
                         />
                         <span className="truncate font-medium">
                           {child.nodeType === 'signature' ? `[${child.label}]` : child.label}
                         </span>
                       </span>
-                      <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                      <span
+                        className="shrink-0 font-mono text-[10px] tabular-nums"
+                        style={{ color: activeTheme.textSecondary }}
+                      >
                         {docCount} doc
                       </span>
                     </label>
@@ -409,24 +540,35 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
             )}
           </div>
 
-          {/* Étape 3 : Collaborateur expéditeur & Utilisateur destinataire */}
+          {/* Collaborateur & destinataire */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Nom / code dossier collaborateur (avant les collections)
+              <label
+                className="mb-1.5 block text-xs font-medium"
+                style={{ color: activeTheme.textSecondary }}
+              >
+                Code dossier collaborateur
               </label>
               <input
                 type="text"
                 value={collaboratorLabel}
                 onChange={(e) => setCollaboratorLabel(e.target.value)}
                 placeholder="Ex: SEK, DAL, OHA..."
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-amber-300 focus:outline-2 focus:outline-emerald-500"
+                className="w-full rounded-lg border px-3 py-2 font-mono text-xs focus:outline-none"
+                style={{
+                  backgroundColor: activeTheme.surfaceMutedBg,
+                  borderColor: activeTheme.surfaceBorder,
+                  color: activeTheme.textPrimary,
+                }}
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Utilisateur destinataire (compte e-mail)
+              <label
+                className="mb-1.5 block text-xs font-medium"
+                style={{ color: activeTheme.textSecondary }}
+              >
+                Destinataire (e-mail)
               </label>
               <div className="space-y-1.5">
                 <input
@@ -434,111 +576,235 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
                   value={recipientEmail}
                   onChange={(e) => setRecipientEmail(e.target.value)}
                   placeholder="collaborateur@banqueatlantique.umoa"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-2 focus:outline-emerald-500"
+                  className="w-full rounded-lg border px-3 py-2 text-xs focus:outline-none"
+                  style={{
+                    backgroundColor: activeTheme.surfaceMutedBg,
+                    borderColor: activeTheme.surfaceBorder,
+                    color: activeTheme.textPrimary,
+                  }}
                 />
                 <div className="flex flex-wrap gap-1.5">
-                  {knownUsers.map((u) => (
-                    <button
-                      key={u.email}
-                      type="button"
-                      onClick={() => setRecipientEmail(u.email)}
-                      className={`rounded border px-2 py-0.5 text-[10px] font-mono cursor-pointer ${
-                        recipientEmail.toLowerCase() === u.email.toLowerCase()
-                          ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300'
-                          : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
-                      }`}
-                    >
-                      {u.signature} · {u.email.split('@')[0]}
-                    </button>
-                  ))}
+                  {knownUsers.map((u) => {
+                    const isActiveUser =
+                      recipientEmail.toLowerCase() === u.email.toLowerCase();
+                    return (
+                      <button
+                        key={u.email}
+                        type="button"
+                        onClick={() => setRecipientEmail(u.email)}
+                        className="rounded-md border px-2 py-0.5 font-mono text-[10px] cursor-pointer"
+                        style={
+                          isActiveUser
+                            ? {
+                                backgroundColor: activeTheme.badgeBg,
+                                borderColor: activeTheme.primaryBtnBg,
+                                color: activeTheme.badgeText,
+                              }
+                            : {
+                                backgroundColor: activeTheme.surfaceMutedBg,
+                                borderColor: activeTheme.surfaceBorder,
+                                color: activeTheme.textSecondary,
+                              }
+                        }
+                      >
+                        {u.signature} · {u.email.split('@')[0]}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Aperçu visuel de la hiérarchie créée chez le destinataire */}
-          <div className="rounded-lg border border-slate-800 bg-slate-950 p-3.5">
-            <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-              <FolderOpen className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-              <span>Aperçu arborescence chez le destinataire ({totalSelectedDocs} document(s))</span>
-            </div>
-            <div className="space-y-1 font-mono text-xs text-slate-300">
-              <div>Workflow service audit &amp; risques</div>
-              <div className="pl-4 text-blue-300">└─ {currentExercice?.label || 'Exercice'}</div>
-              <div className="pl-8 text-slate-200">└─ {currentDossier?.label || 'Dossier'}</div>
-              <div className="pl-12 font-semibold text-amber-300">
-                └─ [{normalizedCollab}]
-              </div>
-              {selectedNodes.map((n) => (
-                <div key={n.id} className="pl-16 text-violet-300">
-                  ├─ {n.label} ({countDocumentsInNode(n)} doc)
+          {/* Accordéon Aperçu arborescence */}
+          <div
+            className="overflow-hidden rounded-xl border"
+            style={{
+              backgroundColor: activeTheme.surfaceMutedBg,
+              borderColor: activeTheme.surfaceBorder,
+            }}
+          >
+            <button
+              type="button"
+              aria-expanded={showPreviewDrawer}
+              onClick={() => setShowPreviewDrawer((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left font-semibold cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <FolderOpen
+                  className="h-3.5 w-3.5 shrink-0"
+                  style={{ color: activeTheme.primaryBtnBg }}
+                  aria-hidden="true"
+                />
+                <span>Aperçu arborescence chez le destinataire ({totalSelectedDocs} doc)</span>
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 transition-transform ${
+                  showPreviewDrawer ? 'rotate-180' : ''
+                }`}
+                style={{ color: activeTheme.textSecondary }}
+                aria-hidden="true"
+              />
+            </button>
+            {showPreviewDrawer && (
+              <div
+                className="space-y-1 border-t px-4 py-3 font-mono text-xs"
+                style={{
+                  borderColor: activeTheme.surfaceBorder,
+                  color: activeTheme.textPrimary,
+                }}
+              >
+                <div>Workflow service audit &amp; risques</div>
+                <div className="pl-4">└─ {currentExercice?.label || 'Exercice'}</div>
+                <div className="pl-8">└─ {currentDossier?.label || 'Dossier'}</div>
+                <div
+                  className="pl-12 font-semibold"
+                  style={{ color: activeTheme.primaryBtnBg }}
+                >
+                  └─ [{normalizedCollab}]
                 </div>
-              ))}
-            </div>
+                {selectedNodes.map((n) => (
+                  <div
+                    key={n.id}
+                    className="pl-16"
+                    style={{ color: activeTheme.textSecondary }}
+                  >
+                    ├─ {n.label} ({countDocumentsInNode(n)} doc)
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {errorMsg && (
-            <div className="rounded-lg border border-red-800 bg-red-950/70 px-3 py-2 text-xs text-red-200">
+            <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3.5 py-2 text-xs text-red-500">
               {errorMsg}
             </div>
           )}
           {successMsg && (
-            <div className="flex items-center gap-2 rounded-lg border border-emerald-700 bg-emerald-950/70 px-3 py-2 text-xs text-emerald-200">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+            <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-600">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{successMsg}</span>
             </div>
           )}
 
-          {/* Historique des partages SQLite */}
+          {/* Accordéon Historique SQLite */}
           {(outgoingShares.length > 0 || incomingShares.length > 0) && (
-            <div className="grid grid-cols-1 gap-3 border-t border-slate-800 pt-3 sm:grid-cols-2">
-              <div>
-                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
-                  <Send className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                  <span>Partages envoyés ({outgoingShares.length})</span>
-                </div>
-                <div className="max-h-28 space-y-1 overflow-y-auto pr-1 text-[11px]">
-                  {outgoingShares.slice(0, 6).map((s) => (
-                    <div
-                      key={s.id}
-                      className="rounded border border-slate-800 bg-slate-950 px-2 py-1 text-slate-300"
-                    >
-                      <span className="font-mono text-amber-300">[{s.collaboratorLabel}]</span> →{' '}
-                      <span className="text-white">{s.recipientEmail}</span> · {s.dossierLabel} (
-                      {s.sharedNodeLabels.length})
-                    </div>
-                  ))}
-                  {outgoingShares.length === 0 && (
-                    <p className="text-slate-500 italic">Aucun partage envoyé.</p>
-                  )}
-                </div>
-              </div>
+            <div
+              className="overflow-hidden rounded-xl border"
+              style={{
+                backgroundColor: activeTheme.surfaceMutedBg,
+                borderColor: activeTheme.surfaceBorder,
+              }}
+            >
+              <button
+                type="button"
+                aria-expanded={showHistoryDrawer}
+                onClick={() => setShowHistoryDrawer((v) => !v)}
+                className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left font-semibold cursor-pointer"
+              >
+                <span className="flex items-center gap-2 tabular-nums">
+                  <History
+                    className="h-3.5 w-3.5 shrink-0"
+                    style={{ color: activeTheme.primaryBtnBg }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Historique des partages ({outgoingShares.length} envoyés · {incomingShares.length} reçus)
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 transition-transform ${
+                    showHistoryDrawer ? 'rotate-180' : ''
+                  }`}
+                  style={{ color: activeTheme.textSecondary }}
+                  aria-hidden="true"
+                />
+              </button>
 
-              <div>
-                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
-                  <Users className="h-3 w-3 text-sky-400" aria-hidden="true" />
-                  <span>Partages reçus ({incomingShares.length})</span>
-                </div>
-                <div className="max-h-28 space-y-1 overflow-y-auto pr-1 text-[11px]">
-                  {incomingShares.slice(0, 6).map((s) => (
+              {showHistoryDrawer && (
+                <div
+                  className="grid grid-cols-1 gap-3 border-t p-4 sm:grid-cols-2"
+                  style={{ borderColor: activeTheme.surfaceBorder }}
+                >
+                  <div>
                     <div
-                      key={s.id}
-                      className="rounded border border-slate-800 bg-slate-950 px-2 py-1 text-slate-300"
+                      className="mb-1.5 text-[11px] font-semibold"
+                      style={{ color: activeTheme.textSecondary }}
                     >
-                      De <span className="text-white">{s.senderEmail}</span> sous{' '}
-                      <span className="font-mono text-amber-300">[{s.collaboratorLabel}]</span> ·{' '}
-                      {s.dossierLabel}
+                      Envoyés ({outgoingShares.length})
                     </div>
-                  ))}
-                  {incomingShares.length === 0 && (
-                    <p className="text-slate-500 italic">Aucun partage reçu.</p>
-                  )}
+                    <div className="max-h-28 space-y-1 overflow-y-auto pr-1 text-[11px]">
+                      {outgoingShares.slice(0, 6).map((s) => (
+                        <div
+                          key={s.id}
+                          className="rounded border px-2 py-1"
+                          style={{
+                            backgroundColor: activeTheme.surfaceBg,
+                            borderColor: activeTheme.surfaceBorder,
+                          }}
+                        >
+                          <span
+                            className="font-mono font-semibold"
+                            style={{ color: activeTheme.primaryBtnBg }}
+                          >
+                            [{s.collaboratorLabel}]
+                          </span>{' '}
+                          → {s.recipientEmail} · {s.dossierLabel} ({s.sharedNodeLabels.length})
+                        </div>
+                      ))}
+                      {outgoingShares.length === 0 && (
+                        <p className="italic" style={{ color: activeTheme.textSecondary }}>
+                          Aucun partage envoyé.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div
+                      className="mb-1.5 text-[11px] font-semibold"
+                      style={{ color: activeTheme.textSecondary }}
+                    >
+                      Reçus ({incomingShares.length})
+                    </div>
+                    <div className="max-h-28 space-y-1 overflow-y-auto pr-1 text-[11px]">
+                      {incomingShares.slice(0, 6).map((s) => (
+                        <div
+                          key={s.id}
+                          className="rounded border px-2 py-1"
+                          style={{
+                            backgroundColor: activeTheme.surfaceBg,
+                            borderColor: activeTheme.surfaceBorder,
+                          }}
+                        >
+                          De {s.senderEmail} sous{' '}
+                          <span
+                            className="font-mono font-semibold"
+                            style={{ color: activeTheme.primaryBtnBg }}
+                          >
+                            [{s.collaboratorLabel}]
+                          </span>{' '}
+                          · {s.dossierLabel}
+                        </div>
+                      ))}
+                      {incomingShares.length === 0 && (
+                        <p className="italic" style={{ color: activeTheme.textSecondary }}>
+                          Aucun partage reçu.
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
+          {/* Footer actions */}
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 border-t pt-4"
+            style={{ borderColor: activeTheme.surfaceBorder }}
+          >
             <div>
               {onOpenUrlShare && currentDossier && (
                 <button
@@ -547,9 +813,18 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
                     onClose();
                     onOpenUrlShare(currentDossier);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-opacity hover:opacity-85 whitespace-nowrap cursor-pointer"
+                  style={{
+                    backgroundColor: activeTheme.surfaceMutedBg,
+                    borderColor: activeTheme.surfaceBorder,
+                    color: activeTheme.textPrimary,
+                  }}
                 >
-                  <Link2 className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                  <Link2
+                    className="h-3.5 w-3.5"
+                    style={{ color: activeTheme.primaryBtnBg }}
+                    aria-hidden="true"
+                  />
                   <span>Partager par lien URL</span>
                 </button>
               )}
@@ -559,14 +834,23 @@ export const ServiceAuditShareModal: React.FC<ServiceAuditShareModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-slate-700 cursor-pointer"
+                className="rounded-lg border px-3.5 py-2 text-xs font-medium transition-opacity hover:opacity-85 whitespace-nowrap cursor-pointer"
+                style={{
+                  backgroundColor: activeTheme.surfaceMutedBg,
+                  borderColor: activeTheme.surfaceBorder,
+                  color: activeTheme.textPrimary,
+                }}
               >
                 Fermer
               </button>
               <button
                 type="submit"
                 disabled={submitting || selectedNodes.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-90 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                style={{
+                  backgroundColor: activeTheme.primaryBtnBg,
+                  color: activeTheme.primaryBtnText,
+                }}
               >
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>

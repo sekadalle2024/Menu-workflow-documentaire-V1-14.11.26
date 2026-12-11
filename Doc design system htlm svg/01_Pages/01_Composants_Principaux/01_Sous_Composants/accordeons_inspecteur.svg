@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 240" width="900" height="240" data-design-system="E-audit" data-category="02 · Sous-Composants" data-motion-engine="remotion-three-paper-gsap">
+  <title>Accordéons Inspecteur</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="900" height="240" fill="#F4E5E7"/>
+  <g id="acc-reco-10col" data-motion-node="acc-reco-10col" data-motion-hint="accordion-unfold">
+        <rect x="30" y="28" width="840" height="86" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <rect x="30" y="28" width="840" height="38" rx="10" fill="#FAF1F2"/>
+        <text x="48" y="52" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#5F0B14">REC-TRES-2026-01 · Accordéon 10 colonnes Suivi des Recos</text>
+        <text x="48" y="93" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#334155">Échéance : 30/06/2026 · Responsable : Direction Trésorerie · Statut : Reporté (1 relance n8n envoyée)</text>
+      </g><g id="acc-risk-dmr" data-motion-node="acc-risk-dmr" data-motion-hint="accordion-unfold">
+        <rect x="30" y="132" width="840" height="86" rx="10" fill="#FFFFFF" stroke="#E2C2C7"/>
+        <rect x="30" y="132" width="840" height="38" rx="10" fill="#FAF1F2"/>
+        <text x="48" y="156" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#5F0B14">Risk-DG-01-2025 · Dispositif de Maîtrise des Risques (N1 / N2 / N3)</text>
+        <text x="48" y="197" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#334155">Risque Brut : Critique · DMR N1/N2/N3 actifs · Risque Résiduel : Moyen · Famille Bâle : Stratégique</text>
+      </g>
+</svg>

@@ -395,25 +395,35 @@ export function mergeAuthorizedPhaseChangesIntoTrees(
         ) {
           const prevChildren = ownerNode.children || [];
           const nextChildren = (guestEntry.node.children || []).map(deepCloneNode);
-          if (JSON.stringify(prevChildren) !== JSON.stringify(nextChildren)) {
+          const childrenChanged =
+            JSON.stringify(prevChildren) !== JSON.stringify(nextChildren);
+          const notesChanged =
+            JSON.stringify(ownerNode.reviewNotes || []) !==
+            JSON.stringify(guestEntry.node.reviewNotes || []);
+          const statusChanged = ownerNode.status !== guestEntry.node.status;
+          if (childrenChanged || notesChanged || statusChanged) {
             changed = true;
             updatedPhaseLabels.push(ownerNode.label);
-            const prevIds = new Set<string>();
-            prevChildren.forEach((c) => collectSubtreeNodeIds(c, prevIds));
-            const nextIds = new Set<string>();
-            nextChildren.forEach((c) => collectSubtreeNodeIds(c, nextIds));
-            nextIds.forEach((id) => {
-              if (!prevIds.has(id)) newlyAddedNodeIds.push(id);
-            });
+            if (childrenChanged) {
+              const prevIds = new Set<string>();
+              prevChildren.forEach((c) => collectSubtreeNodeIds(c, prevIds));
+              const nextIds = new Set<string>();
+              nextChildren.forEach((c) => collectSubtreeNodeIds(c, nextIds));
+              nextIds.forEach((id) => {
+                if (!prevIds.has(id)) newlyAddedNodeIds.push(id);
+              });
+            }
             return {
               ...ownerNode,
-              children: nextChildren,
+              ...(notesChanged ? { reviewNotes: guestEntry.node.reviewNotes } : {}),
+              ...(statusChanged ? { status: guestEntry.node.status } : {}),
+              ...(childrenChanged ? { children: nextChildren } : {}),
             };
           }
           return ownerNode;
         }
 
-        // Si l'étape partagée réside dans une phase non validée, on ne fusionne que son statut / auditTrail
+        // Si l'étape partagée réside dans une phase non validée, on ne fusionne que son statut / notes / auditTrail
         if (
           guestSharedStep &&
           ownerNode.id === guestSharedStep.id &&
@@ -421,10 +431,13 @@ export function mergeAuthorizedPhaseChangesIntoTrees(
         ) {
           const statusChanged = ownerNode.status !== guestSharedStep.status;
           const labelChanged = ownerNode.label !== guestSharedStep.label;
+          const notesChanged =
+            JSON.stringify(ownerNode.reviewNotes || []) !==
+            JSON.stringify(guestSharedStep.reviewNotes || []);
           const trailChanged =
             JSON.stringify(ownerNode.auditTrail || []) !==
             JSON.stringify(guestSharedStep.auditTrail || []);
-          if (statusChanged || labelChanged || trailChanged) {
+          if (statusChanged || labelChanged || notesChanged || trailChanged) {
             changed = true;
             if (!updatedPhaseLabels.includes(ownerNode.label)) {
               updatedPhaseLabels.push(ownerNode.label);
@@ -433,6 +446,7 @@ export function mergeAuthorizedPhaseChangesIntoTrees(
               ...ownerNode,
               label: guestSharedStep.label,
               status: guestSharedStep.status,
+              reviewNotes: guestSharedStep.reviewNotes,
               auditTrail: guestSharedStep.auditTrail,
             };
           }
@@ -465,19 +479,29 @@ export function mergeAuthorizedPhaseChangesIntoTrees(
       if (ownerNode.id === guestSubtree.id && !ownerNode.locked) {
         const prevChildren = ownerNode.children || [];
         const nextChildren = (guestSubtree.children || []).map(deepCloneNode);
-        if (JSON.stringify(prevChildren) !== JSON.stringify(nextChildren)) {
+        const childrenChanged =
+          JSON.stringify(prevChildren) !== JSON.stringify(nextChildren);
+        const notesChanged =
+          JSON.stringify(ownerNode.reviewNotes || []) !==
+          JSON.stringify(guestSubtree.reviewNotes || []);
+        const statusChanged = ownerNode.status !== guestSubtree.status;
+        if (childrenChanged || notesChanged || statusChanged) {
           changed = true;
           updatedPhaseLabels.push(ownerNode.label);
-          const prevIds = new Set<string>();
-          prevChildren.forEach((c) => collectSubtreeNodeIds(c, prevIds));
-          const nextIds = new Set<string>();
-          nextChildren.forEach((c) => collectSubtreeNodeIds(c, nextIds));
-          nextIds.forEach((id) => {
-            if (!prevIds.has(id)) newlyAddedNodeIds.push(id);
-          });
+          if (childrenChanged) {
+            const prevIds = new Set<string>();
+            prevChildren.forEach((c) => collectSubtreeNodeIds(c, prevIds));
+            const nextIds = new Set<string>();
+            nextChildren.forEach((c) => collectSubtreeNodeIds(c, nextIds));
+            nextIds.forEach((id) => {
+              if (!prevIds.has(id)) newlyAddedNodeIds.push(id);
+            });
+          }
           return {
             ...ownerNode,
-            children: nextChildren,
+            ...(notesChanged ? { reviewNotes: guestSubtree.reviewNotes } : {}),
+            ...(statusChanged ? { status: guestSubtree.status } : {}),
+            ...(childrenChanged ? { children: nextChildren } : {}),
           };
         }
         return ownerNode;

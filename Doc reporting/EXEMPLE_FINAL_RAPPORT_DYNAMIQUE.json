@@ -1,0 +1,385 @@
+{
+  "schema_version": "1.0.0",
+  "report_id": "rapport-dynamique-suivi-recos-2025",
+  "metadata": {
+    "dashboard_id": "suivi-recos",
+    "titre": "Rapport Exécutif Comité d'Audit — Suivi des Recommandations (Exercice 2025)",
+    "sous_titre": "Reporting analytique dynamique structuré par regroupements thématiques issus des métriques",
+    "date_generation": "2026-12-05T12:52:00Z",
+    "source_donnees": "dashboard_suivi_recos_statistiques_descriptives.json",
+    "perimetre": {
+      "workflow_source": "Workflow (root-workflow)",
+      "exercice_actif": "2025",
+      "exercice_reference": "2024",
+      "total_recommandations": 90,
+      "total_reference_2024": 56,
+      "nombre_missions": 10,
+      "nombre_directions": 18,
+      "nombre_auditeurs": 4
+    },
+    "composant_variable_utilisee": "TOUS",
+    "composants_retenus_codes": ["REC-01", "REC-02", "REC-03", "REC-04", "REC-05", "REC-06", "REC-07", "REC-08", "REC-09"],
+    "composants_retenus_numeros": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    "nombre_chapitres_dynamiques": 4,
+    "visuels_dashboard_integres": true,
+    "nombre_visuels_integres": 9,
+    "logique_structuration": "Regroupement adaptatif de rubriques liées selon la convergence des métriques (aucune alternance figée 1 composant / 1 commentaire), avec intégration directe des composants visuels du dashboard dans chaque chapitre."
+  },
+  "synthese_executive": {
+    "verdict_global": "SOUS VIGILANCE CRITIQUE",
+    "taux_cloture_actuel_pct": 45.6,
+    "cible_comite_audit_pct": 75.0,
+    "ecart_cible_pts": -29.4,
+    "delta_vs_2024_pts": -27.7,
+    "points_cles": [
+      "Retard marqué de clôture (45,6 %, soit 41/90 recos) en retrait de -27,7 pts par rapport à 2024 (73,2 %), principalement lié à une file de 23 dossiers En attente (25,6 %).",
+      "Exposition critique résiduelle concentrée : 17 critiques ouvertes sur 36 (47,2 %), dont 9 sont déjà prêtes pour revue Manager (levier immédiat) et 8 sont bloquées (4 Non réalisées à 0 doc + 4 Reportées).",
+      "Rupture de cadence depuis avril : 100 % des échéances de février (13/13) et mars (26/26) soldées à temps, contre 2/24 en avril et 0/24 en mai, corrélée aux 17 collections sans aucun justificatif (19 %) et aux 12 reports jusqu'en septembre.",
+      "Double concentration missions/directions : 3 missions (SI & PCA, Ventes, Crédits) et 4 directions (DFC, DSI, Achats, Commerciale) portent l'essentiel du risque critique, appelant un pilotage ciblé sur les 17 alertes Watchlist et 6 pilotes audités prioritaires."
+    ]
+  },
+  "chapitres": [
+    {
+      "numero_chapitre": 1,
+      "titre_chapitre": "Performance Globale, Gisement de Clôture Rapide & Exposition Résiduelle Critique",
+      "axe_thematique": "Pilotage exécutif, structure des statuts et criticité résiduelle",
+      "composants_lies": [
+        {
+          "code_svg": "REC-01",
+          "numero": 1,
+          "id": "recos-kpis",
+          "nature_statistique_descriptive": "JAUGE & INDICATEURS EXÉCUTIFS",
+          "titre": "Taux de Mise en Œuvre & Indicateurs Clés"
+        },
+        {
+          "code_svg": "REC-02",
+          "numero": 2,
+          "id": "recos-donut",
+          "nature_statistique_descriptive": "GRAPHIQUE CIRCULAIRE (DONUT)",
+          "titre": "Répartition par Statut des Recommandations"
+        },
+        {
+          "code_svg": "REC-03",
+          "numero": 3,
+          "id": "recos-matrix",
+          "nature_statistique_descriptive": "MATRICE DE CRITICITÉ (HEATMAP)",
+          "titre": "Matrice Risque × Statut"
+        }
+      ],
+      "visuels_dashboard": [
+        {
+          "id_visuel": "chart_ch1_kpi_donut",
+          "titre": "[REC-01, REC-02] Jauge de Mise en Œuvre (45,6 %), KPIs Clés & Donut des Statuts (90 recos)",
+          "codes_svg": ["REC-01", "REC-02"],
+          "composants_numeros": [1, 2],
+          "type_visuel": "Jauge semi-circulaire + 4 cartes KPI + Graphique Donut",
+          "donnees_source": ["composants[0].valeurs_actuelles", "composants[1].valeurs_actuelles"]
+        },
+        {
+          "id_visuel": "chart_ch1_heatmap",
+          "titre": "[REC-03] Matrice Thermique Risque × Statut (Heatmap 3×4)",
+          "codes_svg": ["REC-03"],
+          "composants_numeros": [3],
+          "type_visuel": "Matrice Heatmap colorée",
+          "donnees_source": ["composants[2].valeurs_actuelles"]
+        }
+      ],
+      "justification_regroupement_par_metriques": "Les métriques #1, #2 et #3 forment un bloc indissociable : le déficit de clôture (-27,7 pts vs 2024 et -29,4 pts vs cible) et les 17 critiques ouvertes du tableau KPI (#1) ne peuvent être compris qu'en les croisant avec le Donut (#2), qui révèle 25,6 % de dossiers En attente (23 recos), et avec la Matrice (#3), qui montre que 9 des 17 critiques ouvertes sont précisément dans ce statut En attente tandis que 8 (4 Non réalisées + 4 Reportées) constituent le risque dur.",
+      "tableaux_et_metriques_consolides": {
+        "indicateurs_executifs": [
+          { "indicateur": "Taux de mise en œuvre 2025", "valeur": "45,6 % (41 / 90)", "reference": "Cible 75,0 % · Réf. 2024 : 73,2 % (41/56)", "ecart": "-27,7 pts vs 2024" },
+          { "indicateur": "Recommandations Critiques ouvertes", "valeur": "17 / 36 (47,2 %)", "reference": "0 critique ouverte attendue", "ecart": "8 bloquées · 9 en revue" },
+          { "indicateur": "Reports d'échéance effectifs", "valeur": "12 / 90 (13,3 %)", "reference": "78 mentions « Néant »", "ecart": "Glissement Q2-Q3" },
+          { "indicateur": "Revue Manager & Notes ouvertes", "valeur": "41 / 90 validées (45,6 %)", "reference": "90 / 90 attendues", "ecart": "35 notes ouvertes" }
+        ],
+        "matrice_croisee_risque_statut": [
+          { "criticite": "Critique", "non_realise": 4, "reporte": 4, "en_attente": 9, "realise": 19, "total": 36, "taux_cloture_pct": 52.8 },
+          { "criticite": "Majeur", "non_realise": 9, "reporte": 5, "en_attente": 9, "realise": 17, "total": 40, "taux_cloture_pct": 42.5 },
+          { "criticite": "Modéré", "non_realise": 1, "reporte": 3, "en_attente": 5, "realise": 5, "total": 14, "taux_cloture_pct": 35.7 },
+          { "criticite": "Total (Donut #2)", "non_realise": 14, "reporte": 12, "en_attente": 23, "realise": 41, "total": 90, "taux_cloture_pct": 45.6 }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": [
+          "La priorisation par niveau de risque fonctionne : les recommandations Critiques affichent le meilleur taux de clôture (52,8 %, soit 19/36), devant les Majeures (42,5 %) et Modérées (35,7 %).",
+          "Près du quart du portefeuille (23 recos, soit 25,6 %) est au statut En attente : une validation ciblée permettrait de hisser le taux global de 45,6 % à 71,1 %, quasi au niveau de la référence 2024 (73,2 %)."
+        ],
+        "points_vigilance": [
+          "Le portefeuille compte 49 dossiers encore ouverts (54,4 %), avec 35 notes de revue Manager non résolues qui freinent le passage de « En attente » à « Réalisé ».",
+          "9 recommandations Majeures sont Non réalisées et 5 Reportées, créant un risque de dérive secondaire."
+        ],
+        "alertes_critiques": [
+          "L'écart de -27,7 pts par rapport à 2024 et la présence de 8 recommandations Critiques durement bloquées (4 Critiques Non réalisées et 4 Critiques Reportées dans la matrice) exposent l'entité à des défaillances de contrôle interne non couvertes."
+        ]
+      },
+      "decisions_et_actions_chapitre": [
+        "Déclencher une session exceptionnelle de validation Manager sur les 23 dossiers En attente (priorité aux 9 Critiques) pour récupérer jusqu'à +25,6 pts de clôture sous 7 jours.",
+        "Escalader les 4 Critiques Non réalisées et 4 Critiques Reportées en Comité Exécutif avec plan de remédiation daté."
+      ]
+    },
+    {
+      "numero_chapitre": 2,
+      "titre_chapitre": "Rupture Calendaire d'Avril–Mai & Déficit de Pièces Justificatives",
+      "axe_thematique": "Dynamique temporelle des échéances, glissement des reports et complétude probante",
+      "composants_lies": [
+        {
+          "code_svg": "REC-05",
+          "numero": 5,
+          "id": "recos-timeline",
+          "nature_statistique_descriptive": "CHRONOLOGIE MENSUELLE MIXTE",
+          "titre": "Chronologie Échéances vs Reports"
+        },
+        {
+          "code_svg": "REC-06",
+          "numero": 6,
+          "id": "recos-docs",
+          "nature_statistique_descriptive": "DISTRIBUTION DOCUMENTAIRE (D3)",
+          "titre": "Couverture des Preuves (0 à 4 documents)"
+        }
+      ],
+      "visuels_dashboard": [
+        {
+          "id_visuel": "chart_ch2_timeline",
+          "titre": "[REC-05] Chronologie Mensuelle Échéances Initiales vs Reports & Clôtures (2025)",
+          "codes_svg": ["REC-05"],
+          "composants_numeros": [5],
+          "type_visuel": "Graphique mixte Barres + Courbe",
+          "donnees_source": ["composants[4].valeurs_actuelles"]
+        },
+        {
+          "id_visuel": "chart_ch2_docs",
+          "titre": "[REC-06] Distribution de la Couverture Probante (0 à 4 documents)",
+          "codes_svg": ["REC-06"],
+          "composants_numeros": [6],
+          "type_visuel": "Barres horizontales proportionnelles",
+          "donnees_source": ["composants[5].valeurs_actuelles"]
+        }
+      ],
+      "justification_regroupement_par_metriques": "La chronologie mensuelle (#5) et la couverture des preuves (#6) éclairent le mécanisme opérationnel du retard constaté au Chapitre 1 : la cassure brutale des clôtures après mars (2/24 en avril, 0/24 en mai) et l'étalement des 12 reports jusqu'en septembre coïncident avec l'absence totale de justificatifs sur 17 dossiers (0 document, soit 19 % du portefeuille).",
+      "tableaux_et_metriques_consolides": {
+        "chronologie_vagues_echeances": [
+          { "periode": "Février 2025", "echeances_initiales": 13, "realisees_a_echeance": 13, "reports_accordes": 0, "taux_respect_pct": 100.0 },
+          { "periode": "Mars 2025 (Pic)", "echeances_initiales": 26, "realisees_a_echeance": 26, "reports_accordes": 0, "taux_respect_pct": 100.0 },
+          { "periode": "Avril 2025", "echeances_initiales": 24, "realisees_a_echeance": 2, "reports_accordes": 0, "taux_respect_pct": 8.3 },
+          { "periode": "Mai 2025", "echeances_initiales": 24, "realisees_a_echeance": 0, "reports_accordes": 1, "taux_respect_pct": 0.0 },
+          { "periode": "Juin 2025", "echeances_initiales": 3, "realisees_a_echeance": 0, "reports_accordes": 3, "taux_respect_pct": 0.0 },
+          { "periode": "Juillet – Septembre 2025", "echeances_initiales": 0, "realisees_a_echeance": 0, "reports_accordes": 8, "taux_respect_pct": null }
+        ],
+        "couverture_documentaire": [
+          { "tranche": "0 document (sans justificatif)", "effectif": 17, "part_pct": 19, "statut_probant": "Critique — blocage clôture" },
+          { "tranche": "1 document", "effectif": 13, "part_pct": 14, "statut_probant": "Partiel — à compléter" },
+          { "tranche": "2 documents", "effectif": 24, "part_pct": 27, "statut_probant": "Intermédiaire" },
+          { "tranche": "3 documents", "effectif": 19, "part_pct": 21, "statut_probant": "Probant" },
+          { "tranche": "4 documents (dossier complet)", "effectif": 17, "part_pct": 19, "statut_probant": "Optimal" }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": [
+          "Les échéances du T1 (février : 13/13 ; mars : 26/26) ont été tenues à 100 % dans le délai prévu.",
+          "81,1 % du portefeuille (73/90) dispose d'au moins 1 justificatif, dont 36 dossiers solides à 3–4 documents (40 %), confirmant qu'aucune recommandation clôturée ne manque de preuve."
+        ],
+        "points_vigilance": [
+          "Les 12 reports accordés se décalent fortement hors fenêtre initiale : 1 en mai, 3 en juin, un pic de 5 en juillet, 1 en août et 2 reports tardifs en septembre."
+        ],
+        "alertes_critiques": [
+          "Un goulot d'étranglement s'est installé dès avril (seulement 2 réalisées sur 24 échéances) et mai (0/24). Les 17 dossiers à 0 document (19 %) constituent le frein matériel immédiat empêchant la validation de la vague Q2."
+        ]
+      },
+      "decisions_et_actions_chapitre": [
+        "Lancer une collecte documentaire automatisée ciblée sur les 17 collections à 0 document avant toute nouvelle validation.",
+        "Geler l'octroi de reports au-delà du T3 et instaurer un jalon de contrôle J-15 pour les échéances reportées en juin (3), juillet (5) et septembre (2)."
+      ]
+    },
+    {
+      "numero_chapitre": 3,
+      "titre_chapitre": "Cartographie des Foyers de Risque — Missions Critiques & Directions Exposées",
+      "axe_thematique": "Localisation organisationnelle des retards et des expositions critiques",
+      "composants_lies": [
+        {
+          "code_svg": "REC-04",
+          "numero": 4,
+          "id": "recos-missions",
+          "nature_statistique_descriptive": "BARRES EMPILÉES PAR MISSION",
+          "titre": "Avancement par Mission d'Audit"
+        },
+        {
+          "code_svg": "REC-07",
+          "numero": 7,
+          "id": "recos-directions",
+          "nature_statistique_descriptive": "EXPOSITION PAR DIRECTION",
+          "titre": "Avancement & Exposition par Direction"
+        }
+      ],
+      "visuels_dashboard": [
+        {
+          "id_visuel": "chart_ch3_missions",
+          "titre": "[REC-04] Avancement par Mission d'Audit (10 missions, barres empilées)",
+          "codes_svg": ["REC-04"],
+          "composants_numeros": [4],
+          "type_visuel": "Barres horizontales empilées",
+          "donnees_source": ["composants[3].valeurs_actuelles"]
+        },
+        {
+          "id_visuel": "chart_ch3_directions",
+          "titre": "[REC-07] Exposition par Direction (réalisées vs ouvertes)",
+          "codes_svg": ["REC-07"],
+          "composants_numeros": [7],
+          "type_visuel": "Barres horizontales groupées",
+          "donnees_source": ["composants[6].valeurs_actuelles"]
+        }
+      ],
+      "justification_regroupement_par_metriques": "L'analyse conjointe des missions (#4) et des directions (#7) démontre que l'exposition résiduelle n'est pas diffuse mais fortement polarisée : 3 missions concentrent 10 des 17 critiques ouvertes (58,8 %), qui correspondent directement aux 4 directions portant 13 des 17 critiques ouvertes (76,5 %) et 34 des 49 points non clôturés.",
+      "tableaux_et_metriques_consolides": {
+        "top_missions_exposees_vs_maitrisees": [
+          { "mission": "Audit Systèmes d'Information, Sécurité & PCA", "total": 9, "realise": 3, "ouvertes": 6, "critOpen": 4, "cloture_pct": 33.3 },
+          { "mission": "Audit Cycle Ventes, Facturation & Clients", "total": 9, "realise": 4, "ouvertes": 5, "critOpen": 3, "cloture_pct": 44.4 },
+          { "mission": "Audit Crédits, Garanties & Contentieux", "total": 9, "realise": 3, "ouvertes": 6, "critOpen": 3, "cloture_pct": 33.3 },
+          { "mission": "Audit Cycle Trésorerie, Caisse & Banques", "total": 9, "realise": 4, "ouvertes": 5, "critOpen": 2, "cloture_pct": 44.4 },
+          { "mission": "5 missions intermédiaires (Comptable, Achats, Immo, Paie/RH, Stocks)", "total": 45, "realise": 22, "ouvertes": 23, "critOpen": 5, "cloture_pct": 48.9 },
+          { "mission": "Audit Conformité LBC-FT, Gouvernance & Juridique", "total": 9, "realise": 5, "ouvertes": 4, "critOpen": 0, "cloture_pct": 55.6 }
+        ],
+        "directions_prioritaires_et_synthese": [
+          { "direction": "Direction Financière et Comptable (DFC)", "total": 36, "realise": 18, "open": 18, "critOpen": 5, "withDocs": 29, "cloture_pct": 50.0 },
+          { "direction": "Direction des Systèmes d'Information (DSI)", "total": 9, "realise": 3, "open": 6, "critOpen": 4, "withDocs": 7, "cloture_pct": 33.3 },
+          { "direction": "Direction des Achats & Logistique", "total": 8, "realise": 2, "open": 6, "critOpen": 2, "withDocs": 5, "cloture_pct": 25.0 },
+          { "direction": "Direction Commerciale", "total": 5, "realise": 1, "open": 4, "critOpen": 2, "withDocs": 4, "cloture_pct": 20.0 },
+          { "direction": "4 autres directions à 1 critOpen (DRH, Risques, Engag., Jurid.&Engag.)", "total": 13, "realise": 5, "open": 8, "critOpen": 4, "withDocs": 11, "cloture_pct": 38.5 },
+          { "direction": "10 directions à 0 critOpen (dont 4 soldées à 100 % + Audit Interne 80 %)", "total": 19, "realise": 12, "open": 7, "critOpen": 0, "withDocs": 17, "cloture_pct": 63.2 }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": [
+          "4 directions affichent 100 % de clôture (Moyens Généraux, Technique & Qualité, Opérations, Conformité) et la Direction de l'Audit Interne atteint 80,0 % (4/5) sans critique ouverte.",
+          "La mission Conformité LBC-FT, Gouvernance & Juridique est la seule mission à 0 critique ouverte (55,6 % clôturé)."
+        ],
+        "points_vigilance": [
+          "La DFC porte 40 % du volume total (36/90) ; bien qu'à 50,0 % de réalisation, elle conserve 18 points ouverts dont 7 collections sans justificatif (36 - 29).",
+          "Les Achats & Logistique (25,0 % de clôture) et la Direction Commerciale (20,0 %) cumulent retards de mise en œuvre et 2 critiques ouvertes chacune."
+        ],
+        "alertes_critiques": [
+          "Convergence critique IT/Crédits/Finance : les missions SI & PCA (33,3 %, 4 crit. ouv.) et Crédits & Contentieux (33,3 %, 3 crit. ouv.) ainsi que la DSI (4 crit. ouv.) et la DFC (5 crit. ouv.) forment le cœur de l'exposition résiduelle de l'entreprise."
+        ]
+      },
+      "decisions_et_actions_chapitre": [
+        "Convoquer des revues bilatérales Direction Générale / Audit avec la DFC, la DSI, les Achats et la Direction Commerciale.",
+        "Prioriser le déblocage des 3 missions les plus en retard (SI/PCA, Crédits, Ventes) qui pèsent 10 critiques ouvertes."
+      ]
+    },
+    {
+      "numero_chapitre": 4,
+      "titre_chapitre": "Dispositif d'Exécution Interne, Watchlist Prioritaire & Plan de Relance Nominatif",
+      "axe_thematique": "Charge auditeurs, arbitrages Watchlist et responsabilités nominatives",
+      "composants_lies": [
+        {
+          "code_svg": "REC-08",
+          "numero": 8,
+          "id": "recos-auditeurs",
+          "nature_statistique_descriptive": "PERFORMANCE PAR AUDITEUR",
+          "titre": "Performance & Portefeuille par Auditeur"
+        },
+        {
+          "code_svg": "REC-09",
+          "numero": 9,
+          "id": "recos-watchlist-manager",
+          "nature_statistique_descriptive": "RADAR WATCHLIST & RELANCES MANAGER",
+          "titre": "Watchlist Manager & Top Responsables à relancer"
+        }
+      ],
+      "visuels_dashboard": [
+        {
+          "id_visuel": "chart_ch4_auditeurs_watchlist",
+          "titre": "[REC-08, REC-09] Performance par Auditeur, Watchlist Manager & Top Responsables",
+          "codes_svg": ["REC-08", "REC-09"],
+          "composants_numeros": [8, 9],
+          "type_visuel": "Cartes de progression + Cartes d'alerte Watchlist + Barres horizontales",
+          "donnees_source": ["composants[7].valeurs_actuelles", "composants[8].valeurs_actuelles"]
+        }
+      ],
+      "justification_regroupement_par_metriques": "La performance par auditeur (#8) et la Watchlist Manager (#9) traduisent les constats macroéconomiques des chapitres 1 à 3 en plan d'exécution nominatif : les 17 critiques ouvertes réparties sur Auditeur 1 (8), Auditeur 2 (5) et Auditeur 3 (4) correspondent exactement aux 17 alertes de la Watchlist (8 alertes critiques côté audités + 9 alertes en attente de revue Manager) et pointent vers 6 pilotes audités prioritaires.",
+      "tableaux_et_metriques_consolides": {
+        "portefeuilles_auditeurs": [
+          { "auditeur": "Auditeur 1", "total": 33, "realisees": 16, "taux_pct": 48.5, "crit_ouvertes": 8, "revues_ok": 16 },
+          { "auditeur": "Auditeur 2", "total": 28, "realisees": 11, "taux_pct": 39.3, "crit_ouvertes": 5, "revues_ok": 11 },
+          { "auditeur": "Auditeur 3", "total": 25, "realisees": 11, "taux_pct": 44.0, "crit_ouvertes": 4, "revues_ok": 11 },
+          { "auditeur": "Auditeur Senior", "total": 4, "realisees": 3, "taux_pct": 75.0, "crit_ouvertes": 0, "revues_ok": 3 }
+        ],
+        "watchlist_critique_escalade_8_dossiers": [
+          { "ref": "Recos-TRE-05-2025", "intitule": "Exigence de pièces probantes avant paiement caisse", "responsable": "Responsable Régie Dépenses", "statut_alerte": "Critique Non réalisée · 0 doc", "echeance": "15/05/2025" },
+          { "ref": "Recos-ACH-01-2025", "intitule": "Blocage système du fractionnement des commandes", "responsable": "Directeur des Achats", "statut_alerte": "Critique Non réalisée · 0 doc", "echeance": "30/04/2025" },
+          { "ref": "Recos-VTE-03-2025", "intitule": "Ségrégation stricte et validation duale des avoirs", "responsable": "Responsable Administration Ventes", "statut_alerte": "Critique Non réalisée · 0 doc", "echeance": "15/04/2025" },
+          { "ref": "Recos-DSI-05-2025", "intitule": "Activation des logs d'audit sur tables sensibles", "responsable": "Administrateur BDD & DSI", "statut_alerte": "Critique Non réalisée · 0 doc", "echeance": "15/04/2025" },
+          { "ref": "Recos-TRE-04-2025", "intitule": "Respect strict du plafond d'encaisse et convoyage", "responsable": "Trésorier Général", "statut_alerte": "Critique reportée au 30/06/2025", "echeance": "30/06/2025" },
+          { "ref": "Recos-DSI-02-2025", "intitule": "Désactivation immédiate des accès des sortants", "responsable": "Responsable Sécurité IT (RSSI)", "statut_alerte": "Critique reportée au 30/06/2025", "echeance": "30/06/2025" },
+          { "ref": "Recos-CRE-05-2025", "intitule": "Respect du ratio prudentiel de division des risques", "responsable": "Directeur des Risques", "statut_alerte": "Critique reportée au 31/07/2025", "echeance": "31/07/2025" },
+          { "ref": "Recos-DSI-09-2025", "intitule": "Formalisation et test annuel du PCA", "responsable": "DSI & Directeur des Risques", "statut_alerte": "Critique reportée au 30/09/2025", "echeance": "30/09/2025" }
+        ],
+        "top_responsables_a_relancer": [
+          { "responsable": "Chef Comptable", "direction": "Direction Financière et Comptable", "ouvertes": 3, "crit_ouvertes": 1 },
+          { "responsable": "Trésorier Général", "direction": "Direction Financière et Comptable", "ouvertes": 2, "crit_ouvertes": 1 },
+          { "responsable": "Responsable Régie Dépenses", "direction": "Direction Financière et Comptable", "ouvertes": 1, "crit_ouvertes": 1 },
+          { "responsable": "Directeur des Achats", "direction": "Direction des Achats & Logistique", "ouvertes": 1, "crit_ouvertes": 1 },
+          { "responsable": "Directeur Commercial & Logistique", "direction": "Direction Commerciale", "ouvertes": 1, "crit_ouvertes": 1 },
+          { "responsable": "Responsable Administration Ventes", "direction": "Direction Commerciale", "ouvertes": 1, "crit_ouvertes": 1 }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": [
+          "Auditeur Senior atteint la cible (75,0 % de clôture, 0 critique ouverte) et la discipline de validation est totale (100 % des 41 fiches réalisées ont une revue Manager OK, 0 recommandation clôturée sans preuve)."
+        ],
+        "points_vigilance": [
+          "Auditeur 1 porte le portefeuille le plus lourd (33 recos, 8 critiques ouvertes) tandis qu'Auditeur 2 affiche le plus faible taux d'avancement (39,3 %, 5 critiques ouvertes).",
+          "9 alertes Watchlist warning (VTE-01, VTE-07, DRH-09, IMM-05, STK-01, CPT-01, CRE-01, CRE-02, DSI-04) relèvent d'un simple arbitrage interne Manager."
+        ],
+        "alertes_critiques": [
+          "4 recommandations Critiques Non réalisées à 0 document (TRE-05, ACH-01, VTE-03, DSI-05) dont 2 échues dès le 15/04/2025 nécessitent une relance formelle immédiate auprès de leurs responsables nommés."
+        ]
+      },
+      "decisions_et_actions_chapitre": [
+        "Envoyer dès J+1 les 4 courriels de mise en demeure sur TRE-05, ACH-01, VTE-03 et DSI-05 ainsi que les relances groupées au Chef Comptable (3 ouvertes) et au Trésorier Général (2 ouvertes).",
+        "Réaffecter du temps de revue Manager en appui d'Auditeur 1 et Auditeur 2 pour solder les 9 alertes Critiques En attente."
+      ]
+    }
+  ],
+  "plan_actions_consolide": [
+    {
+      "priorite": "P1 — Immédiat (J+7)",
+      "chapitres_sources": ["Chapitre 1 (#1,#2,#3)", "Chapitre 4 (#8,#9)"],
+      "constat_chiffre": "9 Critiques En attente (+ 14 Majeures/Modérées En attente) sur 23 dossiers prêts pour arbitrage",
+      "action_requise": "Organiser une session dédiée de Revue Manager (appui Auditeur 1, 2, 3) pour statuer sur les 23 dossiers En attente",
+      "impact_attendu": "Réduction des critiques ouvertes de 17 à 8 et hausse potentielle du taux de clôture de 45,6 % à 71,1 %",
+      "responsable": "Managers d'Audit & Auditeurs 1, 2, 3"
+    },
+    {
+      "priorite": "P1 — Immédiat (J+7)",
+      "chapitres_sources": ["Chapitre 1 (#3)", "Chapitre 4 (#9)"],
+      "constat_chiffre": "4 Critiques Non réalisées à 0 document (TRE-05, ACH-01, VTE-03, DSI-05)",
+      "action_requise": "Relance formelle nominative + escalade Comité Exécutif avec obligation de dépôt de preuve sous 7 jours",
+      "impact_attendu": "Résorption des risques critiques non couverts sur Caisse, Commandes, Avoirs et Logs BDD",
+      "responsable": "Régie Dépenses, Dir. Achats, Resp. ADV, Admin BDD & DSI"
+    },
+    {
+      "priorite": "P2 — Court terme (J+15)",
+      "chapitres_sources": ["Chapitre 2 (#5,#6)", "Chapitre 4 (#9)"],
+      "constat_chiffre": "17 collections à 0 document (19 %) · 46 échéances d'avril–mai non clôturées · 35 notes ouvertes",
+      "action_requise": "Campagne automatisée de collecte des justificatifs manquants et clôture des 35 notes de revue avec le Chef Comptable et le Trésorier Général",
+      "impact_attendu": "Déblocage documentaire du goulot Q2 et alignement complet des dossiers",
+      "responsable": "Direction Audit Interne & Top Responsables audités"
+    },
+    {
+      "priorite": "P2 — Court terme (J+21)",
+      "chapitres_sources": ["Chapitre 3 (#4,#7)"],
+      "constat_chiffre": "3 missions (SI/PCA 4 crit., Ventes 3 crit., Crédits 3 crit.) & 4 directions (DFC 5 crit., DSI 4 crit., Achats 2 crit., Commerciale 2 crit.)",
+      "action_requise": "Tenir 4 comités de recadrage bilatéraux avec DFC, DSI, Achats & Commerciale",
+      "impact_attendu": "Traitement coordonné de 76,5 % de l'exposition critique par direction",
+      "responsable": "Directeurs de Pôles (DFC, DSI, Achats, Commerciale)"
+    },
+    {
+      "priorite": "P3 — Suivi Q3",
+      "chapitres_sources": ["Chapitre 2 (#5)", "Chapitre 4 (#9)"],
+      "constat_chiffre": "4 Critiques reportées (TRE-04 & DSI-02 au 30/06, CRE-05 au 31/07, DSI-09 au 30/09) sur 12 reports totaux",
+      "action_requise": "Instaurer un point d'avancement obligatoire à J-15 avant chaque date de report et interdire tout report supplémentaire",
+      "impact_attendu": "Garantie de clôture effective au T3 2025 sans nouvelle dérive calendaire",
+      "responsable": "Trésorier Général, RSSI, Dir. Risques, DSI"
+    }
+  ]
+}

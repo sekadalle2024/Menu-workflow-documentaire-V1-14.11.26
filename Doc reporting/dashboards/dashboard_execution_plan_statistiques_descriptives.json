@@ -1,0 +1,303 @@
+{
+  "schema_version": "1.0.0",
+  "dashboard_id": "execution-plan",
+  "trigramme": "EXE",
+  "titre": "Pilotage Quotidien 08h/j, Gantt, Conformité CRIPP & Évaluation Auditeurs",
+  "exported_at": "2026-12-06T16:44:41.069Z",
+  "perimetre": {
+    "regime_horaire": "08h / jour ouvrable",
+    "fenetre_gantt_jours": 10,
+    "total_taches": 888,
+    "nombre_auditeurs_evalues": 5
+  },
+  "catalogue_natures_statistiques_descriptives": [
+    {
+      "numero": 1,
+      "code_svg": "EXE-01",
+      "id": "exec-kpi",
+      "nature_statistique_descriptive": "PILOTAGE QUOTIDIEN · RÉGIME 08H/J"
+    },
+    {
+      "numero": 2,
+      "code_svg": "EXE-02",
+      "id": "exec-gantt",
+      "nature_statistique_descriptive": "GANTT QUOTIDIEN · SURCHARGES PAR AUDITEUR"
+    },
+    {
+      "numero": 3,
+      "code_svg": "EXE-03",
+      "id": "exec-manager-recrutement",
+      "nature_statistique_descriptive": "CAPACITÉ & ARBITRAGE BUDGÉTAIRE (+ETP)"
+    },
+    {
+      "numero": 4,
+      "code_svg": "EXE-04",
+      "id": "exec-evaluation",
+      "nature_statistique_descriptive": "PERFORMANCE INDIVIDUELLE · SCORE /100"
+    }
+  ],
+  "composants": [
+    {
+      "numero": 1,
+      "code_svg": "EXE-01",
+      "id": "exec-kpi",
+      "nature_statistique_descriptive": "PILOTAGE QUOTIDIEN · RÉGIME 08H/J",
+      "description_statistique_descriptive": {
+        "titre": "Bandeau KPI d’Exécution & Charge temps réel",
+        "nature_du_composant": "Bandeau de 6 indicateurs temps réel calculés sur l’ensemble initial des 888 tâches d’audit.",
+        "ce_qu_il_explique": "Suit l’avancement des tâches, la consommation horaire vs planifié, l’écart cumulé, la conformité aux normes CRIPP, les blocages et le besoin en renfort ETP.",
+        "constats_cles_initiaux": [
+          "Avancement global : 63% (558/888 tâches clôturées).",
+          "Heures réelles : 2643.8h pour 4032h planifiées (écart cumulé net -44.2h).",
+          "Conformité CRIPP : 100% · Blocages : 0 · Renfort estimé : +45.85 ETP."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Écart Cumulé positif (+Xh)",
+            "tonalite": "critical",
+            "interpretation": "Les heures consommées dépassent les prévisions : risque de dérive budgétaire."
+          },
+          {
+            "condition_ou_etat": "Écart Cumulé négatif (-Xh)",
+            "tonalite": "positive",
+            "interpretation": "Exécution plus rapide que le budget horaire alloué."
+          },
+          {
+            "condition_ou_etat": "Besoin Recrutement (+X ETP)",
+            "tonalite": "warning",
+            "interpretation": "Charge projetée supérieure à la capacité disponible sur la fenêtre."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "avancement_plan_pct": 63,
+        "taches_cloturees": 558,
+        "taches_totales": 888,
+        "heures_reelles": 2643.8,
+        "heures_planifiees": 4032,
+        "ecart_cumule_heures": -44.2,
+        "conformite_cripp_pct": 100,
+        "taches_bloquees": 0,
+        "renfort_etp_requis": 45.85
+      }
+    },
+    {
+      "numero": 2,
+      "code_svg": "EXE-02",
+      "id": "exec-gantt",
+      "nature_statistique_descriptive": "GANTT QUOTIDIEN · SURCHARGES PAR AUDITEUR",
+      "description_statistique_descriptive": {
+        "titre": "Diagramme de Gantt Quotidien & Surcharges",
+        "nature_du_composant": "Planning journalier par auditeur répartissant les 888 tâches sur les jours ouvrables selon la règle stricte de 08h/j.",
+        "ce_qu_il_explique": "Révèle la distribution des volumes horaires prévus vs pointés et les écarts par intervenant.",
+        "constats_cles_initiaux": [
+          "Volume total réparti sur 5 auditeurs : TAK (1104h prév. / 668h pointées, -68h), OHA (1008h / 585,4h), JFK (816h / 525,6h), SEK (576h / 465,6h, +33,6h), MGR (528h / 399,2h, +23,2h).",
+          "0 surcharge sur la fenêtre courante de 10 jours ouvrés."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Écart > 0 (+h en rouge)",
+            "tonalite": "critical",
+            "interpretation": "Dépassement des heures pointées sur la durée prévue des tâches clôturées."
+          },
+          {
+            "condition_ou_etat": "Écart <= 0 (-h en vert)",
+            "tonalite": "positive",
+            "interpretation": "Bonne maîtrise du temps passé par rapport au prévisionnel."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "total_taches": 888,
+        "surcharges_fenetre_courante": 0,
+        "groupes_auditeurs": [
+          {
+            "key": "JFK",
+            "label": "JFK · Auditeur Confirmé",
+            "count": 184,
+            "planned": 816,
+            "actual": 525.6,
+            "variance": -26.4
+          },
+          {
+            "key": "TAK",
+            "label": "TAK · Auditeur Junior",
+            "count": 238,
+            "planned": 1104,
+            "actual": 668,
+            "variance": -68
+          },
+          {
+            "key": "SEK",
+            "label": "SEK · Senior Audit",
+            "count": 132,
+            "planned": 576,
+            "actual": 465.6,
+            "variance": 33.6
+          },
+          {
+            "key": "OHA",
+            "label": "OHA · Auditeur Interne",
+            "count": 222,
+            "planned": 1008,
+            "actual": 585.4,
+            "variance": -6.6
+          },
+          {
+            "key": "MGR",
+            "label": "MGR · Manager Revue",
+            "count": 112,
+            "planned": 528,
+            "actual": 399.2,
+            "variance": 23.2
+          }
+        ]
+      }
+    },
+    {
+      "numero": 3,
+      "code_svg": "EXE-03",
+      "id": "exec-manager-recrutement",
+      "nature_statistique_descriptive": "CAPACITÉ & ARBITRAGE BUDGÉTAIRE (+ETP)",
+      "description_statistique_descriptive": {
+        "titre": "Pilotage Manager, CRIPP & Recrutement",
+        "nature_du_composant": "Comparaison quantitative entre capacité théorique de l’équipe sur une fenêtre 10j×08h (4 ETP = 320h) et charge annuelle cumulée projetée.",
+        "ce_qu_il_explique": "Mesure le taux d’utilisation, le déficit capacitaire et la conformité méthodologique CRIPP.",
+        "constats_cles_initiaux": [
+          "Capacité fenêtre (4 ETP × 10j × 8h) : 320h face à une charge projetée totale de 3987.8h (1246% d’utilisation).",
+          "Déficit sur la fenêtre simulée : 3667.8h soit +45.85 ETP · Conformité CRIPP à 100% (558 évaluations conformes)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Taux d’utilisation > 100 %",
+            "tonalite": "critical",
+            "interpretation": "Déficit horaire justifiant l’étalement sur plusieurs quinzaines ou un renfort ETP."
+          },
+          {
+            "condition_ou_etat": "Taux d’utilisation <= 100 %",
+            "tonalite": "positive",
+            "interpretation": "Capacité interne suffisante dans le régime 08h/j."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "capacite_disponible_heures": 320,
+        "charge_projetee_heures": 3987.8,
+        "taux_utilisation_pct": 1246,
+        "deficit_heures": 3667.8,
+        "renfort_etp_recommande": 45.85,
+        "taches_en_depassement": 20,
+        "conformite_cripp_pct": 100,
+        "cripp_conformes": 558,
+        "justification": "Déficit de capacité de 3667.8h sur un régime de 8h/jour ouvrable (10 j ouvrés), compte tenu d’un dépassement constaté de +0h. Recrutement recommandé : +45.85 ETP auditeur(s) pour respecter le plan d’audit et les normes CRIPP."
+      }
+    },
+    {
+      "numero": 4,
+      "code_svg": "EXE-04",
+      "id": "exec-evaluation",
+      "nature_statistique_descriptive": "PERFORMANCE INDIVIDUELLE · SCORE /100",
+      "description_statistique_descriptive": {
+        "titre": "Dashboard d’Évaluation Annuelle des Auditeurs",
+        "nature_du_composant": "Fiches synthétiques individuelles combinant taux d’exécution, écart horaire (+h / -h), efficience temps et conformité CRIPP.",
+        "ce_qu_il_explique": "Fournit une lecture objective de la performance sur score /100 et oriente le plan de coaching.",
+        "constats_cles_initiaux": [
+          "3 profils Exceptionnel (JFK 97/100, TAK 96/100, OHA 96/100) avec efficiences >= 101 % et écarts négatifs.",
+          "2 profils Conforme aux attentes (SEK 74/100 avec +33,6h d’écart, MGR 73/100 avec +23,2h) nécessitant un recalibrage de charge."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Score annuel >= 85/100 (Vert)",
+            "tonalite": "positive",
+            "interpretation": "Maîtrise des délais, efficience horaire et conformité CRIPP exemplaire."
+          },
+          {
+            "condition_ou_etat": "Score annuel < 80/100 (Bleu/Ambre)",
+            "tonalite": "warning",
+            "interpretation": "Dérives horaires positives nécessitant un accompagnement méthodologique ou rééquilibrage."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "nombre_auditeurs": 5,
+        "auditeurs": [
+          {
+            "auditor": "TAK",
+            "name": "TAK · Auditeur Junior",
+            "role": "Auditeur Junior",
+            "score": 96,
+            "rating": "Exceptionnel",
+            "done": 142,
+            "total": 238,
+            "actual": 668,
+            "variance": -68,
+            "openRev": 0,
+            "resRev": 0,
+            "cripp": 100,
+            "eff": 110
+          },
+          {
+            "auditor": "OHA",
+            "name": "OHA · Auditeur Interne",
+            "role": "Auditeur interne",
+            "score": 96,
+            "rating": "Exceptionnel",
+            "done": 132,
+            "total": 222,
+            "actual": 585.4,
+            "variance": -6.6,
+            "openRev": 0,
+            "resRev": 0,
+            "cripp": 100,
+            "eff": 101
+          },
+          {
+            "auditor": "JFK",
+            "name": "JFK · Auditeur Confirmé",
+            "role": "Auditeur Confirmé",
+            "score": 97,
+            "rating": "Exceptionnel",
+            "done": 114,
+            "total": 184,
+            "actual": 525.6,
+            "variance": -26.4,
+            "openRev": 0,
+            "resRev": 0,
+            "cripp": 100,
+            "eff": 105
+          },
+          {
+            "auditor": "SEK",
+            "name": "SEK · Senior Audit",
+            "role": "Auditeur Senior",
+            "score": 74,
+            "rating": "Conforme aux attentes",
+            "done": 96,
+            "total": 132,
+            "actual": 465.6,
+            "variance": 33.6,
+            "openRev": 0,
+            "resRev": 0,
+            "cripp": 100,
+            "eff": 93
+          },
+          {
+            "auditor": "MGR",
+            "name": "MGR · Manager Revue",
+            "role": "Chef de mission / Manager",
+            "score": 73,
+            "rating": "Conforme aux attentes",
+            "done": 74,
+            "total": 112,
+            "actual": 399.2,
+            "variance": 23.2,
+            "openRev": 0,
+            "resRev": 0,
+            "cripp": 100,
+            "eff": 94
+          }
+        ]
+      }
+    }
+  ]
+}

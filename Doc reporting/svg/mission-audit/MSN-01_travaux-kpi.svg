@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" font-family="Arial,Helvetica,sans-serif" data-code="MSN-01" data-id="travaux-kpi">
+  <rect width="860" height="320" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <g id="MSN-01-header">
+    <text x="20" y="32" font-size="15.5" font-weight="700" fill="#0F172A">[MSN-01] Bandeau KPI d’avancement des travaux</text>
+    <text x="840" y="32" text-anchor="end" font-size="11" fill="#64748B">Périmètre total : 2956 documents (tous workflows)</text>
+  </g>
+  <g id="MSN-01-kpi-valid">
+    <rect x="20" y="48" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="34" y="70" font-size="11.5" font-weight="600" fill="#64748B">Documents validés</text>
+    <text x="34" y="114" font-size="28" font-weight="800" fill="#16A34A">892</text>
+    <text x="108" y="114" font-size="13.5" font-weight="600" fill="#64748B">/ 2956 (30%)</text>
+    <rect x="34" y="132" width="238" height="8" rx="4" fill="#E2E8F0"/>
+    <rect x="34" y="132" width="71" height="8" rx="4" fill="#16A34A"/>
+  </g>
+  <g id="MSN-01-kpi-notes">
+    <rect x="297" y="48" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="311" y="70" font-size="11.5" font-weight="600" fill="#64748B">Notes de revue Manager</text>
+    <text x="311" y="114" font-size="28" font-weight="800" fill="#EA580C">94</text>
+    <text x="366" y="114" font-size="13" font-weight="600" fill="#64748B">ouverte(s)</text>
+    <text x="311" y="146" font-size="11" fill="#64748B">0 levée(s) · Points en suspens</text>
+  </g>
+  <g id="MSN-01-kpi-echues">
+    <rect x="574" y="48" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="588" y="70" font-size="11.5" font-weight="600" fill="#64748B">Échéances échues non validées</text>
+    <text x="588" y="114" font-size="28" font-weight="800" fill="#DC2626">1062</text>
+    <text x="588" y="146" font-size="11" font-weight="700" fill="#DC2626">35,9 % du stock documentaire</text>
+  </g>
+  <g id="MSN-01-kpi-sans-revue">
+    <rect x="20" y="176" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="34" y="198" font-size="11.5" font-weight="600" fill="#64748B">Sans revue Manager</text>
+    <text x="34" y="242" font-size="28" font-weight="800" fill="#0284C7">2198</text>
+    <text x="34" y="274" font-size="11" fill="#64748B">74,4 % en attente d'examen</text>
+  </g>
+  <g id="MSN-01-kpi-vierges">
+    <rect x="297" y="176" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="311" y="198" font-size="11.5" font-weight="600" fill="#64748B">Contenus vierges (Word vides)</text>
+    <text x="311" y="242" font-size="28" font-weight="800" fill="#EA580C">2300</text>
+    <text x="311" y="274" font-size="11" fill="#64748B">77,8 % à rédiger</text>
+  </g>
+  <g id="MSN-01-kpi-pin">
+    <rect x="574" y="176" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="588" y="198" font-size="11.5" font-weight="600" fill="#64748B">Éléments verrouillés (PIN)</text>
+    <text x="588" y="242" font-size="28" font-weight="800" fill="#0F172A">0</text>
+    <text x="588" y="274" font-size="11" fill="#64748B">Aucun blocage PIN actif</text>
+  </g>
+</svg>

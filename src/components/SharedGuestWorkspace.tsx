@@ -1,13 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
+  Clipboard,
   ClipboardCheck,
   Copy,
+  CopyPlus,
   Download,
   Eye,
   FileDown,
@@ -20,18 +25,22 @@ import {
   FolderPlus,
   Layers,
   Lock,
+  Menu,
+  MessageSquareWarning,
   MoreVertical,
   MoveHorizontal,
   PanelRight,
   Pencil,
   RefreshCw,
   Save,
+  Search,
   ShieldCheck,
   Table2,
   Trash2,
   Upload,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import {
   buildFormatageDataForNode,
@@ -39,6 +48,7 @@ import {
   ParsedBaseTable,
   resolveMissionStepClassification,
 } from '../data/missionStepsFormatData';
+import type { MissionStepDocumentData } from '../types/missionStepDocument';
 import { SharedRecoRowSnapshot, SharedWorkspaceRoom } from '../types/share';
 import {
   ClientSessionConfig,
@@ -56,10 +66,12 @@ import {
   loadEAuditSqliteDb,
   tablesToMarkdown,
 } from '../utils/eAuditSqliteStore';
+import { buildDefaultMissionStepReportDocument } from '../utils/missionStepDocumentModel';
 import { exportMissionStepToDoc } from '../utils/missionStepDocExporter';
 import { exportMissionStepReportToDoc } from '../utils/missionStepDocReportExporter';
 import { exportMissionStepToExcel } from '../utils/missionStepExcelExporter';
 import {
+  detectNodePhaseKey,
   filterMissionTreeForStepAndPhases,
   filterNodeByAllowedPhases,
   findPreferredAuthorizedPhaseNode,
@@ -77,20 +89,82 @@ import { parseImportedFiles } from '../utils/workflowArchive';
 import {
   WORKFLOW_STATUS_LABELS,
   addChildNodeToTarget,
+  addReviewNoteToNode,
   cloneNodeWithFreshIds,
   deleteNodesInTree,
+  deleteReviewNoteInTree,
   findNodeById,
   findNodePath,
   insertNodesAtTarget,
+  moveNodesByDirection,
   renameNodeInTree,
   resolveContainerTargetId,
   setNodesStatusInTree,
+  toggleReviewNoteStatusInTree,
 } from '../utils/workflowTreeOps';
 import { MissionStepTableViewer } from './MissionStepTableViewer';
 import {
   applyWorkflowThemeToDocument,
+  getWorkflowTheme,
   loadSavedWorkflowTheme,
 } from '../utils/workflowTheme';
+
+type GuestPieceNatureId =
+  | 'excel-workbook'
+  | 'word-report'
+  | 'step-type-1'
+  | 'step-type-2'
+  | 'step-type-3'
+  | 'doc-source-docx'
+  | 'doc-source-pdf'
+  | 'doc-source-csv';
+
+const GUEST_PIECE_NATURES: Array<{
+  id: GuestPieceNatureId;
+  label: string;
+  ext: SourceDocFormat;
+}> = [
+  { id: 'excel-workbook', label: 'Classeur Excel (.xlsx · Multi-onglets)', ext: 'xlsx' },
+  { id: 'word-report', label: 'Rapport Word A4 (.docx · Mode Page Word)', ext: 'docx' },
+  { id: 'step-type-1', label: 'Étape standard (2 tables liées)', ext: 'docx' },
+  { id: 'step-type-2', label: 'Feuille de couverture / révision (Multi-tables)', ext: 'docx' },
+  { id: 'step-type-3', label: 'FRAP / Reco (6 tables liées)', ext: 'docx' },
+  { id: 'doc-source-docx', label: 'Document source (.docx)', ext: 'docx' },
+  { id: 'doc-source-pdf', label: 'Document source (.pdf)', ext: 'pdf' },
+  { id: 'doc-source-csv', label: 'Document source (.csv)', ext: 'csv' },
+];
+
+function buildStarterExcelTablesForGuestNode(
+  title: string,
+  clientName: string,
+  note?: string
+): ParsedBaseTable[] {
+  const ts = Date.now();
+  return [
+    {
+      id: `tbl-xlsx-1-${ts}`,
+      title: `${title} — Synthèse`,
+      sheetName: 'Feuille 1 · Synthèse',
+      headers: ['Rubrique', 'Description'],
+      rows: [
+        ['Document', title],
+        ['Client / Exercice', `${clientName} · 2026`],
+        ['Nature', 'Classeur Excel multi-onglets (.xlsx)'],
+        ['Observations initiales', note?.trim() || 'À compléter collaborativement'],
+      ],
+    },
+    {
+      id: `tbl-xlsx-2-${ts}`,
+      title: 'Données & Contrôles',
+      sheetName: 'Feuille 2 · Analyses',
+      headers: ['no', 'Élément / Compte', 'Valeur N', 'Valeur N-1', 'Écart', 'Observation'],
+      rows: [
+        ['1', 'Rubrique contrôle 01', '0', '0', '0', '—'],
+        ['2', 'Rubrique contrôle 02', '0', '0', '0', '—'],
+      ],
+    },
+  ];
+}
 
 interface SharedGuestWorkspaceProps {
   token: string;
@@ -125,6 +199,81 @@ function collectExpandableIds(
   return out;
 }
 
+function readGuestFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const base64 = result.includes(',') ? result.split(',').pop() || '' : result;
+      resolve(base64);
+    };
+    reader.onerror = () =>
+      reject(new Error(`Impossible de lire le fichier « ${file.name} ».`));
+    reader.readAsDataURL(file);
+  });
+}
+
+interface ParsedImportedFileResponse {
+  kind: 'word' | 'excel' | 'text';
+  document?: MissionStepDocumentData;
+  tables?: ParsedBaseTable[];
+  sheets?: string[];
+  textPreview?: string;
+}
+
+async function parseImportedFileViaServer(
+  file: File,
+  stepLabel?: string
+): Promise<ParsedImportedFileResponse | null> {
+  try {
+    const fileBase64 = await readGuestFileAsBase64(file);
+    const res = await fetch('/api/files/parse-imported', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: file.name,
+        fileBase64,
+        stepLabel: stepLabel || file.name,
+      }),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as ParsedImportedFileResponse;
+  } catch {
+    return null;
+  }
+}
+
+function filterWorkflowTreeByQuery(
+  node: WorkflowTreeNode,
+  rawQuery: string
+): WorkflowTreeNode | null {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return node;
+  const selfMatches =
+    node.label.toLowerCase().includes(q) ||
+    (node.owner || '').toLowerCase().includes(q);
+  const filteredChildren = (node.children || [])
+    .map((child) => filterWorkflowTreeByQuery(child, rawQuery))
+    .filter((child): child is WorkflowTreeNode => Boolean(child));
+  if (selfMatches || filteredChildren.length > 0) {
+    return {
+      ...node,
+      children: filteredChildren.length > 0 ? filteredChildren : node.children,
+    };
+  }
+  return null;
+}
+
+function isProtectedPhaseFolder(node: WorkflowTreeNode): boolean {
+  if (node.nodeType === 'document' || node.nodeType === 'collection') return false;
+  const norm = node.label
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  return /^phase\s+(de\s+)?(preparation|realisation|conclusion)\b/.test(norm);
+}
+
 const STATUT_OPTIONS: Array<{
   label: 'Réalisé' | 'En attente' | 'Reporté' | 'Non réalisé';
   status: WorkflowNodeStatus;
@@ -143,8 +292,13 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    applyWorkflowThemeToDocument(loadSavedWorkflowTheme());
-  }, []);
+    applyWorkflowThemeToDocument(room?.workflowThemeId ?? loadSavedWorkflowTheme());
+  }, [room?.workflowThemeId]);
+
+  const activeTheme = useMemo(
+    () => getWorkflowTheme(room?.workflowThemeId ?? loadSavedWorkflowTheme()),
+    [room?.workflowThemeId]
+  );
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [guestActor, setGuestActor] = useState<string>(() => {
@@ -167,11 +321,15 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   const [newCollectionLabel, setNewCollectionLabel] = useState('');
   const [newSubSectionLabel, setNewSubSectionLabel] = useState('');
   const [newPieceLabel, setNewPieceLabel] = useState('');
-  const [newPieceFormat, setNewPieceFormat] = useState<SourceDocFormat>('docx');
+  const [newPieceNature, setNewPieceNature] =
+    useState<GuestPieceNatureId>('excel-workbook');
   const [newPieceNote, setNewPieceNote] = useState('');
   const [renamingNodeId, setRenamingNodeId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [confirmDeleteNodeId, setConfirmDeleteNodeId] = useState<string | null>(null);
+  const [clipboardNodeId, setClipboardNodeId] = useState<string | null>(null);
+  const [notesInspectorNodeId, setNotesInspectorNodeId] = useState<string | null>(null);
+  const [newReviewNoteDraft, setNewReviewNoteDraft] = useState('');
   const [docBodyDraft, setDocBodyDraft] = useState('');
   const [docBodyDirty, setDocBodyDirty] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
@@ -188,6 +346,8 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   } | null>(null);
   const [recoSearch, setRecoSearch] = useState('');
   const [showWorkflowPane, setShowWorkflowPane] = useState(true);
+  const [showGuestSidebarMenu, setShowGuestSidebarMenu] = useState(false);
+  const [guestTreeSearch, setGuestTreeSearch] = useState('');
   const [showStepImportSubmenu, setShowStepImportSubmenu] = useState(false);
   const [showStepExportSubmenu, setShowStepExportSubmenu] = useState(false);
   const [guestStepInitialViewMode, setGuestStepInitialViewMode] = useState<
@@ -217,8 +377,11 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   const mutationSeqRef = useRef(0);
   const isPatchingRef = useRef(false);
   const guestSplitContainerRef = useRef<HTMLDivElement | null>(null);
+  const guestSidebarMenuRef = useRef<HTMLDivElement | null>(null);
   const fileUploadInputRef = useRef<HTMLInputElement | null>(null);
   const importTargetIdRef = useRef<string | null>(null);
+  const replaceDocUploadInputRef = useRef<HTMLInputElement | null>(null);
+  const replaceDocTargetNodeRef = useRef<WorkflowTreeNode | null>(null);
   const stepDocUploadInputRef = useRef<HTMLInputElement | null>(null);
   const stepReportDocUploadInputRef = useRef<HTMLInputElement | null>(null);
   const stepExcelUploadInputRef = useRef<HTMLInputElement | null>(null);
@@ -237,7 +400,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   }, [guestActor]);
 
   useEffect(() => {
-    if (!contextMenu && !recoContextMenu) return;
+    if (!contextMenu && !recoContextMenu && !showGuestSidebarMenu) return;
     const handlePointerDown = (e: MouseEvent) => {
       if (
         contextMenu &&
@@ -253,11 +416,19 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
       ) {
         setRecoContextMenu(null);
       }
+      if (
+        showGuestSidebarMenu &&
+        guestSidebarMenuRef.current &&
+        !guestSidebarMenuRef.current.contains(e.target as Node)
+      ) {
+        setShowGuestSidebarMenu(false);
+      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setContextMenu(null);
         setRecoContextMenu(null);
+        setShowGuestSidebarMenu(false);
       }
     };
     window.addEventListener('mousedown', handlePointerDown);
@@ -266,7 +437,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
       window.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [contextMenu, recoContextMenu]);
+  }, [contextMenu, recoContextMenu, showGuestSidebarMenu]);
 
   const loadRoom = useCallback(
     async (isInitial = false) => {
@@ -375,6 +546,12 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     room?.allowedPhases,
   ]);
 
+  const displayedWorkflowTree = useMemo(() => {
+    if (!visibleWorkflowTree) return null;
+    if (!guestTreeSearch.trim()) return visibleWorkflowTree;
+    return filterWorkflowTreeByQuery(visibleWorkflowTree, guestTreeSearch);
+  }, [visibleWorkflowTree, guestTreeSearch]);
+
   const showWorkflowSplit = useMemo(() => {
     if (!room) return false;
     return room.shareType === 'workflow-dossier' || room.shareType === 'mission-step';
@@ -449,19 +626,57 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     );
   }, [room, visibleWorkflowTree, selectedNodeId]);
 
+  const activeIsSpreadsheetOrStep = useMemo(() => {
+    if (!activeNode || !room || activeNode.nodeType !== 'document') return false;
+    return (
+      resolveMissionStepClassification(activeNode).isStep ||
+      (room.tablesByNodeId?.[activeNode.id]?.length ?? 0) > 0 ||
+      Boolean(room.stepDocumentsByNodeId?.[activeNode.id]) ||
+      activeNode.sourceDocFormat === 'xlsx' ||
+      activeNode.missionStepKey === 'excel-workbook' ||
+      activeNode.missionStepKey === 'word-report'
+    );
+  }, [activeNode, room]);
+
   const activeStepTables: ParsedBaseTable[] = useMemo(() => {
-    if (!activeNode || !room) return [];
+    if (!activeNode || !room || !activeIsSpreadsheetOrStep) return [];
+    const saved = room.tablesByNodeId?.[activeNode.id];
+    if (saved && saved.length > 0) {
+      return normalizeWorkflowBaseTables(saved);
+    }
     if (
-      activeNode.nodeType !== 'document' ||
-      !resolveMissionStepClassification(activeNode).isStep
+      activeNode.sourceDocFormat === 'xlsx' ||
+      activeNode.missionStepKey === 'excel-workbook'
     ) {
-      return [];
+      return normalizeWorkflowBaseTables(
+        buildStarterExcelTablesForGuestNode(
+          activeNode.label,
+          room.clientName,
+          room.wordBodies?.[activeNode.id]
+        )
+      );
     }
     return normalizeWorkflowBaseTables(
-      room.tablesByNodeId[activeNode.id] ||
-        buildFormatageDataForNode(activeNode, room.clientName, '2026').baseTables
+      buildFormatageDataForNode(activeNode, room.clientName, '2026').baseTables
     );
-  }, [activeNode, room?.tablesByNodeId, room?.clientName]);
+  }, [activeNode, activeIsSpreadsheetOrStep, room?.tablesByNodeId, room?.clientName, room?.wordBodies]);
+
+  const resolvedStepInitialViewMode: 'tables' | 'document' | undefined = useMemo(() => {
+    if (guestStepInitialViewMode) return guestStepInitialViewMode;
+    if (
+      activeNode &&
+      (activeNode.missionStepKey === 'word-report' ||
+        room?.stepDocumentsByNodeId?.[activeNode.id]?.sourceFileName)
+    ) {
+      return 'document';
+    }
+    return undefined;
+  }, [guestStepInitialViewMode, activeNode, room?.stepDocumentsByNodeId]);
+
+  const notesInspectorNode: WorkflowTreeNode | null = useMemo(() => {
+    if (!notesInspectorNodeId || !visibleWorkflowTree) return null;
+    return findNodeById([visibleWorkflowTree], notesInspectorNodeId);
+  }, [notesInspectorNodeId, visibleWorkflowTree]);
 
   // Cible autorisée pour la création de collections / ajout de pièces dans la TreeView
   const targetContainerNode: WorkflowTreeNode | null = useMemo(() => {
@@ -615,6 +830,120 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     }
   };
 
+  const handleGuestStepDocumentChange = async (
+    targetNode: WorkflowTreeNode,
+    nextDoc: MissionStepDocumentData,
+    reason: string
+  ) => {
+    if (!room || !room.active || !room.allowEdit) {
+      setErrorBanner('Modification refusée : accès en lecture seule ou partage désactivé.');
+      return;
+    }
+    setErrorBanner(null);
+    mutationSeqRef.current += 1;
+    isPatchingRef.current = true;
+    const actor = guestActor.trim() || 'Collaborateur invité';
+    const optimistic: SharedWorkspaceRoom = {
+      ...room,
+      stepDocumentsByNodeId: {
+        ...(room.stepDocumentsByNodeId || {}),
+        [targetNode.id]: nextDoc,
+      },
+      updatedAt: Math.max(Date.now(), room.updatedAt + 1),
+      lastModifiedBy: actor,
+    };
+    setRoom(optimistic);
+
+    try {
+      const updated = await patchShareRoom(room.token, {
+        stepDocumentsByNodeId: {
+          [targetNode.id]: nextDoc,
+        },
+        actor,
+        changeSummary: `${targetNode.label} : ${reason}`,
+      });
+      if (updated) {
+        setRoom(updated);
+        showToast(
+          `Rapport Word synchronisé chez ${room.ownerName} (${new Date().toLocaleTimeString('fr-FR')})`
+        );
+      }
+    } finally {
+      isPatchingRef.current = false;
+    }
+  };
+
+  const handleGuestStepTablesAndDocChange = async (
+    targetNode: WorkflowTreeNode,
+    nextTables: ParsedBaseTable[],
+    nextDoc: MissionStepDocumentData | null | undefined,
+    reason: string,
+    wordBodyText?: string
+  ) => {
+    if (!room || !room.active || !room.allowEdit) {
+      setErrorBanner('Modification refusée : accès en lecture seule ou partage désactivé.');
+      return;
+    }
+    setErrorBanner(null);
+    mutationSeqRef.current += 1;
+    isPatchingRef.current = true;
+    const actor = guestActor.trim() || 'Collaborateur invité';
+    const optimistic: SharedWorkspaceRoom = {
+      ...room,
+      tablesByNodeId: {
+        ...room.tablesByNodeId,
+        [targetNode.id]: nextTables,
+      },
+      stepDocumentsByNodeId: nextDoc
+        ? {
+            ...(room.stepDocumentsByNodeId || {}),
+            [targetNode.id]: nextDoc,
+          }
+        : room.stepDocumentsByNodeId,
+      wordBodies: wordBodyText
+        ? {
+            ...(room.wordBodies || {}),
+            [targetNode.id]: wordBodyText,
+          }
+        : room.wordBodies,
+      updatedAt: Math.max(Date.now(), room.updatedAt + 1),
+      lastModifiedBy: actor,
+    };
+    setRoom(optimistic);
+
+    try {
+      const updated = await patchShareRoom(room.token, {
+        tablesByNodeId: {
+          [targetNode.id]: nextTables,
+        },
+        ...(nextDoc
+          ? {
+              stepDocumentsByNodeId: {
+                [targetNode.id]: nextDoc,
+              },
+            }
+          : {}),
+        ...(wordBodyText
+          ? {
+              wordBodies: {
+                [targetNode.id]: wordBodyText,
+              },
+            }
+          : {}),
+        actor,
+        changeSummary: `${targetNode.label} : ${reason}`,
+      });
+      if (updated) {
+        setRoom(updated);
+        showToast(
+          `Document importé et synchronisé chez ${room.ownerName} (${new Date().toLocaleTimeString('fr-FR')})`
+        );
+      }
+    } finally {
+      isPatchingRef.current = false;
+    }
+  };
+
   const handleGuestStepDocUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -703,9 +1032,10 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
       const modeTag =
         importOpts.designMode === 'with-design' ? ' · [Modélisation design]' : '';
       setGuestStepInitialViewMode('document');
-      await handleGuestStepTablesChange(
+      await handleGuestStepTablesAndDocChange(
         targetNode,
         result.tables,
+        result.document ?? null,
         `Import Rapport Word (${file.name} · ${result.tables.length} tables${modeTag})`
       );
       setSelectedNodeId(targetNode.id);
@@ -819,7 +1149,8 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     wordBodiesPatch?: Record<string, string>,
     nextSelectedId?: string,
     expandAlsoIds?: string[],
-    tablesPatch?: Record<string, ParsedBaseTable[]>
+    tablesPatch?: Record<string, ParsedBaseTable[]>,
+    stepDocumentsPatch?: Record<string, MissionStepDocumentData>
   ) => {
     if (!room || !room.active || !room.allowEdit) {
       setErrorBanner('Action refusée : accès en lecture seule ou partage désactivé.');
@@ -870,6 +1201,9 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
       tablesByNodeId: tablesPatch
         ? { ...room.tablesByNodeId, ...tablesPatch }
         : room.tablesByNodeId,
+      stepDocumentsByNodeId: stepDocumentsPatch
+        ? { ...(room.stepDocumentsByNodeId || {}), ...stepDocumentsPatch }
+        : room.stepDocumentsByNodeId,
       updatedAt: Math.max(Date.now(), room.updatedAt + 1),
       lastModifiedBy: actor,
     };
@@ -885,6 +1219,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
           : { node: nextTreeNode }),
         wordBodies: wordBodiesPatch,
         tablesByNodeId: tablesPatch,
+        stepDocumentsByNodeId: stepDocumentsPatch,
         actor,
         changeSummary,
       });
@@ -957,7 +1292,6 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
       label,
       nodeType: 'sous-section',
       natureId: targetContainerNode.natureId || 'ex-audit',
-      missionPhase: targetContainerNode.missionPhase,
       owner: sig,
       ownerEmail: room.ownerEmail,
       status: 'todo',
@@ -996,38 +1330,127 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     const rawLabel = newPieceLabel.trim();
     if (!rawLabel) return;
 
+    const natureMeta =
+      GUEST_PIECE_NATURES.find((n) => n.id === newPieceNature) ?? GUEST_PIECE_NATURES[0];
     const hasExt = /\.(docx|xlsx|pdf|txt|csv|md)$/i.test(rawLabel);
-    const label = hasExt ? rawLabel : `${rawLabel}.${newPieceFormat}`;
+    const label =
+      newPieceNature === 'step-type-1' ||
+      newPieceNature === 'step-type-2' ||
+      newPieceNature === 'step-type-3'
+        ? rawLabel
+        : hasExt
+        ? rawLabel
+        : `${rawLabel}.${natureMeta.ext}`;
+
     const actor = guestActor.trim() || 'Collaborateur invité';
     const sig = actor.slice(0, 6).toUpperCase() || 'EXT';
     const docId = `doc-guest-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const bodyContent =
+      newPieceNote.trim() ||
+      `Pièce ajoutée par ${actor} dans « ${targetContainerNode.label} » le ${new Date().toLocaleDateString('fr-FR')}.`;
+
+    let isStep = false;
+    let formatType: 1 | 2 | 3 | 4 = 4;
+    let stepKey: WorkflowTreeNode['missionStepKey'] = 'doc-source';
+    let sourceFmt: SourceDocFormat = natureMeta.ext;
+
+    if (newPieceNature === 'excel-workbook') {
+      isStep = true;
+      formatType = 2;
+      stepKey = 'excel-workbook';
+      sourceFmt = 'xlsx';
+    } else if (newPieceNature === 'word-report') {
+      isStep = true;
+      formatType = 1;
+      stepKey = 'word-report';
+      sourceFmt = 'docx';
+    } else if (newPieceNature === 'step-type-1') {
+      isStep = true;
+      formatType = 1;
+      stepKey = 'programme-travail';
+      sourceFmt = 'docx';
+    } else if (newPieceNature === 'step-type-2') {
+      isStep = true;
+      formatType = 2;
+      stepKey = 'rencontre-direction';
+      sourceFmt = 'docx';
+    } else if (newPieceNature === 'step-type-3') {
+      isStep = true;
+      formatType = 3;
+      stepKey = 'frap';
+      sourceFmt = 'docx';
+    }
+
     const newDoc: WorkflowTreeNode = {
       id: docId,
       label,
       nodeType: 'document',
       natureId: targetContainerNode.natureId || 'ex-audit',
+      missionPhase: targetContainerNode.missionPhase,
       driveId: `1drv_${Math.random().toString(36).slice(2, 10)}`,
       owner: sig,
       ownerEmail: room.ownerEmail,
       status: 'todo',
-      isMissionStep: false,
-      missionStepFormatType: 4,
-      missionStepKey: 'doc-source',
-      sourceDocFormat: newPieceFormat,
+      isMissionStep: isStep,
+      missionStepFormatType: formatType,
+      missionStepKey: stepKey,
+      sourceDocFormat: sourceFmt,
       auditTrail: [
         {
           id: `aud-${Date.now()}`,
           timestamp: new Date().toISOString(),
           actor,
-          action: 'Ajout pièce (invité)',
-          detail: label,
+          action: 'Ajout document (invité)',
+          detail: `${label} (${natureMeta.label})`,
         },
       ],
     };
 
-    const bodyContent =
-      newPieceNote.trim() ||
-      `Pièce ajoutée par ${actor} dans « ${targetContainerNode.label} » le ${new Date().toLocaleDateString('fr-FR')}.`;
+    let tablesPatch: Record<string, ParsedBaseTable[]> | undefined;
+    let stepDocsPatch: Record<string, MissionStepDocumentData> | undefined;
+
+    if (newPieceNature === 'excel-workbook') {
+      const xlsxTables = normalizeWorkflowBaseTables(
+        buildStarterExcelTablesForGuestNode(label, room.clientName, bodyContent)
+      );
+      tablesPatch = { [docId]: xlsxTables };
+      setGuestStepInitialViewMode('tables');
+    } else if (newPieceNature === 'word-report') {
+      const starterTables = normalizeWorkflowBaseTables([
+        {
+          id: `tbl-word-1-${Date.now()}`,
+          title: 'Informations générales du rapport',
+          headers: ['Rubrique', 'Description'],
+          rows: [
+            ['Document', label],
+            ['Mission / Client', room.clientName],
+            ['Auteur', actor],
+            ['Objet', bodyContent],
+          ],
+        },
+      ]);
+      const starterDoc = buildDefaultMissionStepReportDocument(
+        newDoc,
+        starterTables,
+        room.clientName,
+        bodyContent
+      );
+      tablesPatch = { [docId]: starterTables };
+      stepDocsPatch = { [docId]: starterDoc };
+      setGuestStepInitialViewMode('document');
+    } else if (
+      newPieceNature === 'step-type-1' ||
+      newPieceNature === 'step-type-2' ||
+      newPieceNature === 'step-type-3'
+    ) {
+      const generated = buildFormatageDataForNode(newDoc, room.clientName, '2026');
+      tablesPatch = {
+        [docId]: normalizeWorkflowBaseTables(generated.baseTables),
+      };
+      setGuestStepInitialViewMode('tables');
+    } else {
+      setGuestStepInitialViewMode(undefined);
+    }
 
     const nextTrees = addChildNodeToTarget(
       [visibleWorkflowTree],
@@ -1040,10 +1463,12 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     setCreationTargetId(null);
     await handleGuestTreeMutation(
       nextTrees[0],
-      `Pièce ajoutée dans « ${targetContainerNode.label} » : ${label}`,
+      `Document (${natureMeta.label}) ajouté dans « ${targetContainerNode.label} » : ${label}`,
       { [docId]: bodyContent },
       docId,
-      [targetContainerNode.id]
+      [targetContainerNode.id],
+      tablesPatch,
+      stepDocsPatch
     );
   };
 
@@ -1058,11 +1483,12 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     importTargetIdRef.current = null;
     if (!preferredTarget) return;
 
+    const fileArr = Array.from(files);
     const actor = guestActor.trim() || 'Collaborateur invité';
     const sig = actor.slice(0, 6).toUpperCase() || 'EXT';
     try {
       const { nodes: importedNodes, restoredWordBodies } = await parseImportedFiles(
-        files,
+        fileArr,
         sig,
         room.ownerEmail
       );
@@ -1070,16 +1496,111 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
         setErrorBanner('Aucun fichier valide sélectionné.');
         return;
       }
+
+      const fileByName = new Map<string, File>();
+      fileArr.forEach((f) => fileByName.set(f.name.toLowerCase(), f));
+
       const enrichedBodies: Record<string, string> = { ...restoredWordBodies };
-      const tagImported = (n: WorkflowTreeNode): WorkflowTreeNode => {
-        if (n.nodeType === 'document' && !enrichedBodies[n.id]) {
+      const tablesPatch: Record<string, ParsedBaseTable[]> = {};
+      const stepDocsPatch: Record<string, MissionStepDocumentData> = {};
+      let firstImportedViewMode: 'tables' | 'document' | undefined;
+
+      const enrichNodeFromSourceFile = async (n: WorkflowTreeNode): Promise<WorkflowTreeNode> => {
+        const mappedChildren = n.children
+          ? await Promise.all(n.children.map((c) => enrichNodeFromSourceFile(c)))
+          : undefined;
+
+        if (n.nodeType !== 'document') {
+          return { ...n, children: mappedChildren };
+        }
+
+        const lower = n.label.toLowerCase();
+        const isExcel =
+          n.sourceDocFormat === 'xlsx' || /\.(xlsx|xls|xlsm|ods|csv)$/i.test(lower);
+        const isWord = /\.(docx|doc|rtf)$/i.test(lower);
+        const matchedFile =
+          fileByName.get(lower) ??
+          (fileArr.length === 1 && importedNodes.length === 1 ? fileArr[0] : undefined);
+
+        let nextIsStep = n.isMissionStep ?? false;
+        let nextFormatType: 1 | 2 | 3 | 4 = n.missionStepFormatType ?? 4;
+        let nextStepKey = n.missionStepKey ?? 'doc-source';
+        let nextSourceFmt: SourceDocFormat | undefined = n.sourceDocFormat;
+
+        if (matchedFile && (isExcel || isWord)) {
+          const parsed = await parseImportedFileViaServer(matchedFile, n.label);
+          if (parsed?.kind === 'excel' && parsed.tables && parsed.tables.length > 0) {
+            const norm = normalizeWorkflowBaseTables(parsed.tables);
+            tablesPatch[n.id] = norm;
+            enrichedBodies[n.id] = parsed.textPreview || tablesToMarkdown(norm);
+            nextIsStep = true;
+            nextFormatType = 2;
+            nextStepKey = 'excel-workbook';
+            nextSourceFmt = 'xlsx';
+            if (!firstImportedViewMode) firstImportedViewMode = 'tables';
+          } else if (parsed?.kind === 'word') {
+            const parsedTables = normalizeWorkflowBaseTables(parsed.tables || []);
+            if (parsed.document && parsed.document.blocks?.length > 0) {
+              stepDocsPatch[n.id] = parsed.document;
+              tablesPatch[n.id] =
+                parsedTables.length > 0
+                  ? parsedTables
+                  : normalizeWorkflowBaseTables([
+                      {
+                        id: `tbl-word-imp-${Date.now()}`,
+                        title: n.label,
+                        headers: ['Rubrique', 'Description'],
+                        rows: [
+                          ['Document importé', matchedFile.name],
+                          ['Client / Mission', room.clientName],
+                          ['Importé par', actor],
+                        ],
+                      },
+                    ]);
+              nextIsStep = true;
+              nextFormatType = 1;
+              nextStepKey = 'word-report';
+              nextSourceFmt = 'docx';
+              if (!firstImportedViewMode) firstImportedViewMode = 'document';
+            } else if (parsedTables.length > 0) {
+              tablesPatch[n.id] = parsedTables;
+              nextIsStep = true;
+              nextFormatType = 2;
+              nextStepKey = 'rencontre-direction';
+              nextSourceFmt = 'docx';
+              if (!firstImportedViewMode) firstImportedViewMode = 'tables';
+            }
+            if (parsed.textPreview) {
+              enrichedBodies[n.id] = parsed.textPreview;
+            }
+          }
+        }
+
+        if (isExcel && !tablesPatch[n.id]) {
+          tablesPatch[n.id] = normalizeWorkflowBaseTables(
+            buildStarterExcelTablesForGuestNode(
+              n.label,
+              room.clientName,
+              enrichedBodies[n.id]
+            )
+          );
+          nextIsStep = true;
+          nextFormatType = 2;
+          nextStepKey = 'excel-workbook';
+          nextSourceFmt = 'xlsx';
+          if (!firstImportedViewMode) firstImportedViewMode = 'tables';
+        }
+
+        if (!enrichedBodies[n.id]) {
           enrichedBodies[n.id] = `Pièce importée par ${actor} (${new Date().toLocaleString('fr-FR')}) dans « ${preferredTarget.label} ».`;
         }
+
         return {
           ...n,
-          isMissionStep: n.isMissionStep ?? false,
-          missionStepFormatType: n.missionStepFormatType ?? 4,
-          missionStepKey: n.missionStepKey ?? 'doc-source',
+          isMissionStep: nextIsStep,
+          missionStepFormatType: nextFormatType,
+          missionStepKey: nextStepKey,
+          sourceDocFormat: nextSourceFmt,
           auditTrail: [
             ...(n.auditTrail || []),
             {
@@ -1090,24 +1611,145 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
               detail: n.label,
             },
           ],
-          children: n.children?.map(tagImported),
+          children: mappedChildren,
         };
       };
-      const taggedNodes = importedNodes.map(tagImported);
+
+      const taggedNodes = await Promise.all(
+        importedNodes.map((n) => enrichNodeFromSourceFile(n))
+      );
       const nextTrees = insertNodesAtTarget(
         [visibleWorkflowTree],
         preferredTarget.id,
         taggedNodes
       );
+      setGuestStepInitialViewMode(firstImportedViewMode);
       await handleGuestTreeMutation(
         nextTrees[0],
         `${taggedNodes.length} pièce(s) importée(s) dans « ${preferredTarget.label} »`,
         enrichedBodies,
         taggedNodes[0].id,
-        [preferredTarget.id]
+        [preferredTarget.id],
+        Object.keys(tablesPatch).length > 0 ? tablesPatch : undefined,
+        Object.keys(stepDocsPatch).length > 0 ? stepDocsPatch : undefined
       );
     } catch {
       setErrorBanner("Erreur lors de l'importation des pièces.");
+    }
+  };
+
+  const handleReplaceGuestDocumentFromFile = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    const targetNode = replaceDocTargetNodeRef.current;
+    e.target.value = '';
+    replaceDocTargetNodeRef.current = null;
+    if (!file || !targetNode || !visibleWorkflowTree || !room || !room.allowEdit) return;
+
+    const actor = guestActor.trim() || 'Collaborateur invité';
+    try {
+      const lower = file.name.toLowerCase();
+      if (/\.(txt|md|json)$/i.test(lower)) {
+        const txt = await file.text();
+        await handleGuestTreeMutation(
+          visibleWorkflowTree,
+          `Contenu mis à jour depuis « ${file.name} » pour ${targetNode.label}`,
+          { [targetNode.id]: txt },
+          targetNode.id
+        );
+        return;
+      }
+
+      const parsed = await parseImportedFileViaServer(file, targetNode.label);
+      if (!parsed) {
+        setErrorBanner(`Impossible d'extraire le contenu de « ${file.name} ».`);
+        return;
+      }
+
+      if (parsed.kind === 'excel' && parsed.tables && parsed.tables.length > 0) {
+        const norm = normalizeWorkflowBaseTables(parsed.tables);
+        setGuestStepInitialViewMode('tables');
+        await handleGuestStepTablesAndDocChange(
+          targetNode,
+          norm,
+          null,
+          `Import Excel dans pièce (${file.name} · ${norm.length} table(s))`,
+          parsed.textPreview
+        );
+        setSelectedNodeId(targetNode.id);
+        return;
+      }
+
+      if (parsed.kind === 'word') {
+        const normTables = normalizeWorkflowBaseTables(
+          parsed.tables && parsed.tables.length > 0
+            ? parsed.tables
+            : [
+                {
+                  id: `tbl-word-rep-${Date.now()}`,
+                  title: targetNode.label,
+                  headers: ['Rubrique', 'Description'],
+                  rows: [
+                    ['Fichier source', file.name],
+                    ['Client', room.clientName],
+                    ['Importé par', actor],
+                  ],
+                },
+              ]
+        );
+        const targetIsStep = resolveMissionStepClassification(targetNode).isStep;
+        if (!targetIsStep && parsed.document?.blocks?.length) {
+          const upgradeNode = (n: WorkflowTreeNode): WorkflowTreeNode => {
+            if (n.id === targetNode.id) {
+              return {
+                ...n,
+                isMissionStep: true,
+                missionStepFormatType: 1,
+                missionStepKey: 'word-report',
+                sourceDocFormat: 'docx',
+              };
+            }
+            return n.children ? { ...n, children: n.children.map(upgradeNode) } : n;
+          };
+          setGuestStepInitialViewMode('document');
+          await handleGuestTreeMutation(
+            upgradeNode(visibleWorkflowTree),
+            `Contenu Word importé dans « ${targetNode.label} » (${file.name})`,
+            parsed.textPreview ? { [targetNode.id]: parsed.textPreview } : undefined,
+            targetNode.id,
+            undefined,
+            { [targetNode.id]: normTables },
+            { [targetNode.id]: parsed.document }
+          );
+        } else {
+          setGuestStepInitialViewMode('document');
+          await handleGuestStepTablesAndDocChange(
+            targetNode,
+            normTables,
+            parsed.document ?? null,
+            `Import Word dans pièce (${file.name})`,
+            parsed.textPreview
+          );
+          setSelectedNodeId(targetNode.id);
+        }
+        return;
+      }
+
+      if (parsed.textPreview) {
+        await handleGuestTreeMutation(
+          visibleWorkflowTree,
+          `Contenu importé dans « ${targetNode.label} » (${file.name})`,
+          { [targetNode.id]: parsed.textPreview },
+          targetNode.id
+        );
+      }
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error
+          ? err.message
+          : `Impossible d'importer le fichier « ${file.name} ».`
+      );
     }
   };
 
@@ -1141,6 +1783,41 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     );
   };
 
+  const cloneGuestSubtreeWithAssets = (
+    node: WorkflowTreeNode,
+    sig: string,
+    labelSuffix = ' (copie)'
+  ) => {
+    const cloned = cloneNodeWithFreshIds(node, sig);
+    if (labelSuffix) {
+      cloned.label = `${node.label}${labelSuffix}`;
+    }
+    const wordBodiesPatch: Record<string, string> = {};
+    const tablesPatch: Record<string, ParsedBaseTable[]> = {};
+    const stepDocsPatch: Record<string, MissionStepDocumentData> = {};
+
+    const mapAssets = (src: WorkflowTreeNode, dst: WorkflowTreeNode) => {
+      if (room?.wordBodies?.[src.id]) {
+        wordBodiesPatch[dst.id] = room.wordBodies[src.id];
+      }
+      if (room?.tablesByNodeId?.[src.id]) {
+        tablesPatch[dst.id] = room.tablesByNodeId[src.id];
+      }
+      if (room?.stepDocumentsByNodeId?.[src.id]) {
+        stepDocsPatch[dst.id] = room.stepDocumentsByNodeId[src.id];
+      }
+      if (src.children && dst.children) {
+        src.children.forEach((sc, idx) => {
+          const dc = dst.children?.[idx];
+          if (dc) mapAssets(sc, dc);
+        });
+      }
+    };
+    mapAssets(node, cloned);
+
+    return { cloned, wordBodiesPatch, tablesPatch, stepDocsPatch };
+  };
+
   const handleDuplicateGuestNode = async (node: WorkflowTreeNode) => {
     if (!visibleWorkflowTree || !room) return;
     const path = findNodePath([visibleWorkflowTree], node.id);
@@ -1148,26 +1825,8 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     const parent = path[path.length - 2];
     const actor = guestActor.trim() || 'Collaborateur invité';
     const sig = actor.slice(0, 6).toUpperCase() || 'EXT';
-    const cloned = cloneNodeWithFreshIds(node, sig);
-    cloned.label = `${node.label} (copie)`;
-
-    const wordBodiesPatch: Record<string, string> = {};
-    const tablesPatch: Record<string, ParsedBaseTable[]> = {};
-    const mapBodies = (src: WorkflowTreeNode, dst: WorkflowTreeNode) => {
-      if (room.wordBodies?.[src.id]) {
-        wordBodiesPatch[dst.id] = room.wordBodies[src.id];
-      }
-      if (room.tablesByNodeId?.[src.id]) {
-        tablesPatch[dst.id] = room.tablesByNodeId[src.id];
-      }
-      if (src.children && dst.children) {
-        src.children.forEach((sc, idx) => {
-          const dc = dst.children?.[idx];
-          if (dc) mapBodies(sc, dc);
-        });
-      }
-    };
-    mapBodies(node, cloned);
+    const { cloned, wordBodiesPatch, tablesPatch, stepDocsPatch } =
+      cloneGuestSubtreeWithAssets(node, sig, ' (copie)');
 
     const insertAfterTarget = (list: WorkflowTreeNode[]): WorkflowTreeNode[] =>
       list.map((item) => {
@@ -1190,7 +1849,170 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
       Object.keys(wordBodiesPatch).length > 0 ? wordBodiesPatch : undefined,
       cloned.id,
       [parent.id],
-      Object.keys(tablesPatch).length > 0 ? tablesPatch : undefined
+      Object.keys(tablesPatch).length > 0 ? tablesPatch : undefined,
+      Object.keys(stepDocsPatch).length > 0 ? stepDocsPatch : undefined
+    );
+  };
+
+  const handlePasteGuestNode = async (targetContainerId: string) => {
+    if (!visibleWorkflowTree || !room || !clipboardNodeId) return;
+    const srcNode = findNodeById([visibleWorkflowTree], clipboardNodeId);
+    const targetNode = findNodeById([visibleWorkflowTree], targetContainerId);
+    if (!srcNode || !targetNode) {
+      setClipboardNodeId(null);
+      setErrorBanner('Élément copié introuvable dans l’arborescence.');
+      return;
+    }
+    const actor = guestActor.trim() || 'Collaborateur invité';
+    const sig = actor.slice(0, 6).toUpperCase() || 'EXT';
+    const { cloned, wordBodiesPatch, tablesPatch, stepDocsPatch } =
+      cloneGuestSubtreeWithAssets(srcNode, sig, ' (copie)');
+
+    const nextTrees = addChildNodeToTarget(
+      [visibleWorkflowTree],
+      targetNode.id,
+      cloned
+    );
+    await handleGuestTreeMutation(
+      nextTrees[0],
+      `Collage dans « ${targetNode.label} » : « ${cloned.label} »`,
+      Object.keys(wordBodiesPatch).length > 0 ? wordBodiesPatch : undefined,
+      cloned.id,
+      [targetNode.id],
+      Object.keys(tablesPatch).length > 0 ? tablesPatch : undefined,
+      Object.keys(stepDocsPatch).length > 0 ? stepDocsPatch : undefined
+    );
+  };
+
+  const handleMoveGuestNodeDirection = async (
+    node: WorkflowTreeNode,
+    direction: 'up' | 'down' | 'left' | 'right'
+  ) => {
+    if (!visibleWorkflowTree || !room || !room.allowEdit) return;
+    if (
+      node.id === visibleWorkflowTree.id ||
+      isProtectedPhaseFolder(node) ||
+      node.locked
+    ) {
+      return;
+    }
+
+    const path = findNodePath([visibleWorkflowTree], node.id);
+    if (!path || path.length < 2) return;
+    const parent = path[path.length - 2];
+    const grandParent = path.length >= 3 ? path[path.length - 3] : null;
+    const siblings = parent.children || [];
+    const idx = siblings.findIndex((c) => c.id === node.id);
+
+    const parentIsPhaseOrRoot =
+      parent.id === visibleWorkflowTree.id ||
+      isProtectedPhaseFolder(parent) ||
+      detectNodePhaseKey(parent) !== null;
+
+    if (direction === 'left' && parentIsPhaseOrRoot) {
+      setErrorBanner(
+        'Déplacement limité : impossible de sortir cet élément de sa phase autorisée.'
+      );
+      return;
+    }
+    if (
+      direction === 'up' &&
+      idx === 0 &&
+      (parentIsPhaseOrRoot ||
+        !grandParent ||
+        !isNodeInsideAuthorizedPhase(visibleWorkflowTree, grandParent.id, room.allowedPhases))
+    ) {
+      setErrorBanner('Élément déjà en première position dans ce dossier autorisé.');
+      return;
+    }
+    if (
+      direction === 'down' &&
+      idx === siblings.length - 1 &&
+      (parentIsPhaseOrRoot ||
+        !grandParent ||
+        !isNodeInsideAuthorizedPhase(visibleWorkflowTree, grandParent.id, room.allowedPhases))
+    ) {
+      setErrorBanner('Élément déjà en dernière position dans ce dossier autorisé.');
+      return;
+    }
+
+    const res = moveNodesByDirection([visibleWorkflowTree], [node.id], direction);
+    if (!res.movedCount || res.trees.length === 0) {
+      setErrorBanner(res.error || 'Déplacement impossible dans cette direction.');
+      return;
+    }
+
+    if (
+      !isNodeInsideAuthorizedPhase(res.trees[0], node.id, room.allowedPhases)
+    ) {
+      setErrorBanner(
+        'Déplacement bloqué : l’élément doit rester dans une phase autorisée.'
+      );
+      return;
+    }
+
+    const dirLabels: Record<'up' | 'down' | 'left' | 'right', string> = {
+      up: 'monté',
+      down: 'descendu',
+      left: 'déplacé à gauche',
+      right: 'déplacé à droite',
+    };
+    await handleGuestTreeMutation(
+      res.trees[0],
+      `Élément ${dirLabels[direction]} : « ${node.label} »`,
+      undefined,
+      node.id,
+      res.expandedParentIds
+    );
+  };
+
+  const handleAddGuestReviewNote = async (nodeId: string, text: string) => {
+    if (!visibleWorkflowTree || !room || !room.allowEdit) return;
+    const clean = text.trim();
+    if (!clean) return;
+    const targetNode = findNodeById([visibleWorkflowTree], nodeId);
+    if (!targetNode) return;
+    const actor = guestActor.trim() || 'Collaborateur invité';
+    const nextTrees = addReviewNoteToNode([visibleWorkflowTree], nodeId, actor, clean);
+    setNewReviewNoteDraft('');
+    await handleGuestTreeMutation(
+      nextTrees[0],
+      `Note de revue ajoutée sur « ${targetNode.label} »`,
+      undefined,
+      nodeId
+    );
+  };
+
+  const handleToggleGuestReviewNote = async (nodeId: string, noteId: string) => {
+    if (!visibleWorkflowTree || !room || !room.allowEdit) return;
+    const targetNode = findNodeById([visibleWorkflowTree], nodeId);
+    if (!targetNode) return;
+    const actor = guestActor.trim() || 'Collaborateur invité';
+    const nextTrees = toggleReviewNoteStatusInTree(
+      [visibleWorkflowTree],
+      nodeId,
+      noteId,
+      actor
+    );
+    await handleGuestTreeMutation(
+      nextTrees[0],
+      `Note de revue mise à jour sur « ${targetNode.label} »`,
+      undefined,
+      nodeId
+    );
+  };
+
+  const handleDeleteGuestReviewNote = async (nodeId: string, noteId: string) => {
+    if (!visibleWorkflowTree || !room || !room.allowEdit) return;
+    const targetNode = findNodeById([visibleWorkflowTree], nodeId);
+    if (!targetNode) return;
+    const actor = guestActor.trim() || 'Collaborateur invité';
+    const nextTrees = deleteReviewNoteInTree([visibleWorkflowTree], nodeId, noteId, actor);
+    await handleGuestTreeMutation(
+      nextTrees[0],
+      `Note de revue supprimée sur « ${targetNode.label} »`,
+      undefined,
+      nodeId
     );
   };
 
@@ -1204,7 +2026,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
 
     if (isStep) {
       const tbls = normalizeWorkflowBaseTables(
-        room.tablesByNodeId[node.id] ||
+        room.tablesByNodeId?.[node.id] ||
           buildFormatageDataForNode(node, room.clientName, '2026').baseTables
       );
       content += tablesToMarkdown(tbls);
@@ -1238,6 +2060,12 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   const handleDeleteGuestNode = async (node: WorkflowTreeNode) => {
     if (!visibleWorkflowTree || !room) return;
     setConfirmDeleteNodeId(null);
+    if (notesInspectorNodeId === node.id) {
+      setNotesInspectorNodeId(null);
+    }
+    if (clipboardNodeId === node.id) {
+      setClipboardNodeId(null);
+    }
     const nextTrees = deleteNodesInTree([visibleWorkflowTree], new Set([node.id]));
     const fallback =
       room.shareType === 'mission-step'
@@ -1303,7 +2131,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     mutationSeqRef.current += 1;
     isPatchingRef.current = true;
     const actor = guestActor.trim() || 'Opérationnel invité';
-    const prevUpdate = room.recoUpdatesByNodeId[row.nodeId];
+    const prevUpdate = room.recoUpdatesByNodeId?.[row.nodeId];
     const nextUpdate = {
       recoMeta: {
         ...(prevUpdate?.recoMeta || {}),
@@ -1334,9 +2162,23 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-200">
-        <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900 px-6 py-4 text-sm">
-          <RefreshCw className="h-4 w-4 animate-spin text-emerald-400" aria-hidden="true" />
+      <div
+        className="app-theme-shell wf-themed-scope flex min-h-screen items-center justify-center"
+        style={{ backgroundColor: activeTheme.appBg, color: activeTheme.textPrimary }}
+      >
+        <div
+          className="flex items-center gap-3 rounded-xl border px-6 py-4 text-sm shadow-lg"
+          style={{
+            backgroundColor: activeTheme.surfaceBg,
+            borderColor: activeTheme.surfaceBorder,
+            color: activeTheme.textPrimary,
+          }}
+        >
+          <RefreshCw
+            className="h-4 w-4 animate-spin"
+            style={{ color: activeTheme.primaryBtnBg }}
+            aria-hidden="true"
+          />
           <span>Chargement de l&apos;espace collaboratif partagé...</span>
         </div>
       </div>
@@ -1345,19 +2187,32 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
 
   if (!room) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-slate-100">
-        <div className="max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 text-center shadow-xl">
-          <AlertTriangle className="mx-auto h-10 w-10 text-amber-400" aria-hidden="true" />
-          <h1 className="mt-3 font-display text-lg font-semibold text-white">
+      <div
+        className="app-theme-shell wf-themed-scope flex min-h-screen items-center justify-center p-6"
+        style={{ backgroundColor: activeTheme.appBg, color: activeTheme.textPrimary }}
+      >
+        <div
+          className="max-w-md rounded-xl border p-6 text-center shadow-xl"
+          style={{
+            backgroundColor: activeTheme.surfaceBg,
+            borderColor: activeTheme.surfaceBorder,
+          }}
+        >
+          <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" aria-hidden="true" />
+          <h1 className="mt-3 font-display text-lg font-semibold">
             Lien de partage introuvable
           </h1>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs" style={{ color: activeTheme.textSecondary }}>
             Ce lien collaboratif (<span className="font-mono">{token}</span>) n&apos;existe plus ou a été supprimé par son propriétaire.
           </p>
           <button
             type="button"
             onClick={onExitGuestMode}
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-xs font-medium text-white hover:bg-slate-700 cursor-pointer"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium transition-opacity hover:opacity-90 cursor-pointer"
+            style={{
+              backgroundColor: activeTheme.primaryBtnBg,
+              color: activeTheme.primaryBtnText,
+            }}
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Revenir à l&apos;application</span>
@@ -1369,19 +2224,32 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
 
   if (!room.active) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-slate-100">
-        <div className="max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 text-center shadow-xl">
-          <Lock className="mx-auto h-10 w-10 text-amber-400" aria-hidden="true" />
-          <h1 className="mt-3 font-display text-lg font-semibold text-white">
+      <div
+        className="app-theme-shell wf-themed-scope flex min-h-screen items-center justify-center p-6"
+        style={{ backgroundColor: activeTheme.appBg, color: activeTheme.textPrimary }}
+      >
+        <div
+          className="max-w-md rounded-xl border p-6 text-center shadow-xl"
+          style={{
+            backgroundColor: activeTheme.surfaceBg,
+            borderColor: activeTheme.surfaceBorder,
+          }}
+        >
+          <Lock className="mx-auto h-10 w-10 text-amber-500" aria-hidden="true" />
+          <h1 className="mt-3 font-display text-lg font-semibold">
             Partage temporairement désactivé
           </h1>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs" style={{ color: activeTheme.textSecondary }}>
             Le propriétaire ({room.ownerName}) a suspendu l&apos;accès à « {room.title} ».
           </p>
           <button
             type="button"
             onClick={onExitGuestMode}
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-xs font-medium text-white hover:bg-slate-700 cursor-pointer"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium transition-opacity hover:opacity-90 cursor-pointer"
+            style={{
+              backgroundColor: activeTheme.primaryBtnBg,
+              color: activeTheme.primaryBtnText,
+            }}
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Fermer la vue partagée</span>
@@ -1396,8 +2264,11 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     clientY: number,
     node: WorkflowTreeNode
   ) => {
-    const menuWidth = 264;
-    const menuHeight = 380;
+    const menuWidth = 272;
+    const menuHeight =
+      typeof window !== 'undefined'
+        ? Math.min(460, Math.round(window.innerHeight * 0.68))
+        : 420;
     const maxX =
       typeof window !== 'undefined' ? window.innerWidth - menuWidth - 12 : clientX;
     const maxY =
@@ -1413,29 +2284,36 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
 
   const renderTreeNode = (node: WorkflowTreeNode, depth = 0): React.ReactNode => {
     const hasChildren = Boolean(node.children && node.children.length > 0);
-    const isExpanded = expandedIds.has(node.id);
+    const isExpanded =
+      guestTreeSearch.trim().length > 0 ? true : expandedIds.has(node.id);
     const isSelected = activeNode?.id === node.id;
     const isContextTarget = contextMenu?.node.id === node.id;
     const isSharedPrimaryStep =
       room.shareType === 'mission-step' &&
       (node.id === room.nodeId || node.id === room.node?.id);
     const isStep = resolveMissionStepClassification(node).isStep;
-    const hasCustomData = Boolean(room.tablesByNodeId[node.id]);
+    const hasCustomData = Boolean(
+      room.tablesByNodeId?.[node.id] || room.stepDocumentsByNodeId?.[node.id]
+    );
     const inAuthorizedPhase =
       Boolean(visibleWorkflowTree) &&
       isNodeInsideAuthorizedPhase(visibleWorkflowTree!, node.id, room.allowedPhases);
-    const isPhaseFolder = Boolean(node.missionPhase && node.nodeType !== 'document');
-    const canRename =
+    const isPhaseFolder = isProtectedPhaseFolder(node);
+    const canCrudRow =
       room.allowEdit &&
       inAuthorizedPhase &&
       !node.locked &&
-      !isStep &&
       !isPhaseFolder &&
       depth > 0 &&
       (node.nodeType === 'collection' ||
         node.nodeType === 'document' ||
-        node.nodeType === 'sous-section');
-    const canDelete = canRename && !isSharedPrimaryStep;
+        node.nodeType === 'sous-section' ||
+        node.nodeType === 'section');
+    const canRename = canCrudRow;
+    const canDelete = canCrudRow && !isSharedPrimaryStep;
+    const totalNotes = node.reviewNotes?.length || 0;
+    const openNotesCount =
+      node.reviewNotes?.filter((n) => n.status === 'open').length || 0;
 
     const isRenamingThis = renamingNodeId === node.id;
     const isConfirmDeleteThis = confirmDeleteNodeId === node.id;
@@ -1443,18 +2321,24 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
     return (
       <div key={node.id}>
         <div
-          style={{ paddingLeft: `${depth * 14 + 8}px` }}
+          style={{
+            paddingLeft: `${depth * 14 + 8}px`,
+            backgroundColor: isContextTarget
+              ? activeTheme.treeActiveBg
+              : isSelected
+              ? activeTheme.treeActiveBg
+              : undefined,
+            color: activeTheme.panelText,
+          }}
           onContextMenu={(e) => {
             e.preventDefault();
             e.stopPropagation();
             openContextMenuAt(e.clientX, e.clientY, node);
           }}
           className={`group flex items-center gap-1.5 rounded-md py-1.5 pr-2 text-xs transition-colors ${
-            isContextTarget
-              ? 'bg-sky-950/80 text-sky-100 ring-1 ring-sky-500/70'
-              : isSelected
-              ? 'bg-emerald-950/70 text-emerald-100 ring-1 ring-emerald-500/60'
-              : 'text-slate-200 hover:bg-slate-800/80'
+            isContextTarget || isSelected
+              ? 'ring-1 ring-current/25 font-medium'
+              : 'hover:bg-[var(--wf-tree-hover)]'
           }`}
         >
           <button
@@ -1469,8 +2353,9 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                 return next;
               });
             }}
-            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 ${
-              hasChildren ? 'hover:bg-slate-700 cursor-pointer' : 'opacity-30'
+            style={{ color: activeTheme.panelMutedText }}
+            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded ${
+              hasChildren ? 'hover:opacity-80 cursor-pointer' : 'opacity-30'
             }`}
           >
             {hasChildren ? (
@@ -1480,7 +2365,10 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                 <ChevronRight className="h-3.5 w-3.5" />
               )
             ) : (
-              <span className="h-1 w-1 rounded-full bg-slate-600" />
+              <span
+                className="h-1 w-1 rounded-full opacity-40"
+                style={{ backgroundColor: activeTheme.panelMutedText }}
+              />
             )}
           </button>
 
@@ -1500,11 +2388,20 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') setRenamingNodeId(null);
                 }}
-                className="min-w-0 flex-1 rounded border border-emerald-500 bg-slate-950 px-1.5 py-0.5 text-xs text-white focus:outline-none"
+                style={{
+                  backgroundColor: activeTheme.panelElevatedBg,
+                  borderColor: activeTheme.primaryBtnBg,
+                  color: activeTheme.panelText,
+                }}
+                className="min-w-0 flex-1 rounded border px-1.5 py-0.5 text-xs focus:outline-none"
               />
               <button
                 type="submit"
-                className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
+                style={{
+                  backgroundColor: activeTheme.primaryBtnBg,
+                  color: activeTheme.primaryBtnText,
+                }}
+                className="rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer"
               >
                 OK
               </button>
@@ -1513,6 +2410,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => {
+                setGuestStepInitialViewMode(undefined);
                 setSelectedNodeId(node.id);
                 if (hasChildren && !isExpanded) {
                   setExpandedIds((prev) => {
@@ -1527,24 +2425,39 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
               {node.nodeType === 'collection' ? (
                 <Layers className="h-3.5 w-3.5 shrink-0 text-violet-400" />
               ) : node.nodeType === 'document' ? (
-                <FileText
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    isStep ? 'text-emerald-400' : 'text-sky-400'
-                  }`}
-                />
+                node.sourceDocFormat === 'xlsx' || node.label.toLowerCase().endsWith('.xlsx') ? (
+                  <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                ) : node.missionStepKey === 'word-report' ? (
+                  <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                ) : (
+                  <FileText
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      isStep ? 'text-emerald-400' : 'text-sky-400'
+                    }`}
+                  />
+                )
               ) : isExpanded ? (
                 <FolderOpen className="h-3.5 w-3.5 shrink-0 text-blue-400" />
               ) : (
-                <Folder className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <Folder
+                  className="h-3.5 w-3.5 shrink-0"
+                  style={{ color: activeTheme.panelMutedText }}
+                />
               )}
               <span className="min-w-0 flex-1 truncate">{node.label}</span>
               {isSharedPrimaryStep && (
-                <span className="shrink-0 rounded bg-emerald-500/20 px-1 py-0.5 font-mono text-[9px] font-semibold text-emerald-300">
+                <span
+                  className="shrink-0 rounded px-1 py-0.5 font-mono text-[9px] font-semibold"
+                  style={{
+                    backgroundColor: activeTheme.badgeBg,
+                    color: activeTheme.badgeText,
+                  }}
+                >
                   PARTAGÉE
                 </span>
               )}
               {node.nodeType === 'collection' && (
-                <span className="shrink-0 rounded bg-violet-500/20 px-1 py-0.5 font-mono text-[9px] text-violet-300">
+                <span className="shrink-0 rounded bg-violet-500/20 px-1 py-0.5 font-mono text-[9px] text-violet-400 tabular-nums">
                   {node.children?.length || 0}
                 </span>
               )}
@@ -1553,13 +2466,41 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                   title={`Statut : ${WORKFLOW_STATUS_LABELS[node.status]}`}
                   className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold ${
                     node.status === 'validated'
-                      ? 'bg-emerald-500/20 text-emerald-300'
+                      ? 'bg-emerald-500/20 text-emerald-400'
                       : node.status === 'in-review'
-                      ? 'bg-amber-500/20 text-amber-300'
-                      : 'bg-sky-500/20 text-sky-300'
+                      ? 'bg-amber-500/20 text-amber-400'
+                      : 'bg-sky-500/20 text-sky-400'
                   }`}
                 >
                   {WORKFLOW_STATUS_LABELS[node.status]}
+                </span>
+              )}
+              {totalNotes > 0 && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  title={`${totalNotes} note(s) de revue (${openNotesCount} ouverte(s))`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setNotesInspectorNodeId(node.id);
+                    setNewReviewNoteDraft('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setNotesInspectorNodeId(node.id);
+                      setNewReviewNoteDraft('');
+                    }
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 font-mono text-[9px] font-semibold cursor-pointer ${
+                    openNotesCount > 0
+                      ? 'bg-amber-500/20 text-amber-400'
+                      : 'bg-emerald-500/20 text-emerald-400'
+                  }`}
+                >
+                  <MessageSquareWarning className="h-2.5 w-2.5" aria-hidden="true" />
+                  <span>{openNotesCount > 0 ? openNotesCount : totalNotes}</span>
                 </span>
               )}
               {hasCustomData && (
@@ -1585,13 +2526,30 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteNodeId(null)}
-                    className="rounded bg-slate-700 px-1.5 py-0.5 text-[10px] text-slate-200 cursor-pointer"
+                    style={{
+                      backgroundColor: activeTheme.panelElevatedBg,
+                      color: activeTheme.panelText,
+                    }}
+                    className="rounded px-1.5 py-0.5 text-[10px] cursor-pointer"
                   >
                     Non
                   </button>
                 </div>
               ) : (
                 <div className="hidden items-center gap-0.5 group-hover:flex">
+                  <button
+                    type="button"
+                    title="Notes de revue"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setNotesInspectorNodeId(node.id);
+                      setNewReviewNoteDraft('');
+                    }}
+                    style={{ color: activeTheme.panelMutedText }}
+                    className="rounded p-1 hover:bg-[var(--wf-tree-hover)] hover:text-amber-400 cursor-pointer"
+                  >
+                    <MessageSquareWarning className="h-3 w-3" aria-hidden="true" />
+                  </button>
                   {canRename && (
                     <button
                       type="button"
@@ -1601,7 +2559,8 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         setRenamingNodeId(node.id);
                         setRenameDraft(node.label);
                       }}
-                      className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white cursor-pointer"
+                      style={{ color: activeTheme.panelMutedText }}
+                      className="rounded p-1 hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                     >
                       <Pencil className="h-3 w-3" aria-hidden="true" />
                     </button>
@@ -1614,7 +2573,8 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         e.stopPropagation();
                         setConfirmDeleteNodeId(node.id);
                       }}
-                      className="rounded p-1 text-slate-400 hover:bg-red-900/60 hover:text-red-300 cursor-pointer"
+                      style={{ color: activeTheme.panelMutedText }}
+                      className="rounded p-1 hover:bg-red-500/20 hover:text-red-400 cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" aria-hidden="true" />
                     </button>
@@ -1627,7 +2587,8 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       const rect = e.currentTarget.getBoundingClientRect();
                       openContextMenuAt(rect.right - 220, rect.bottom + 4, node);
                     }}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white cursor-pointer"
+                    style={{ color: activeTheme.panelMutedText }}
+                    className="rounded p-1 hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                   >
                     <MoreVertical className="h-3 w-3" aria-hidden="true" />
                   </button>
@@ -1646,7 +2607,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
 
   const mergedRecoRows = (room.recoRowsSnapshot || [])
     .map((baseRow) => {
-      const upd = room.recoUpdatesByNodeId[baseRow.nodeId];
+      const upd = room.recoUpdatesByNodeId?.[baseRow.nodeId];
       const mergedRecord: RecoSourceMetadata = {
         ...baseRow.record,
         ...(upd?.recoMeta || {}),
@@ -1674,7 +2635,10 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
   const isSplitViewActive = showWorkflowSplit && showWorkflowPane;
 
   return (
-    <div className="flex h-screen flex-col bg-slate-950 text-slate-100">
+    <div
+      className="app-theme-shell wf-themed-scope flex h-screen flex-col"
+      style={{ backgroundColor: activeTheme.appBg, color: activeTheme.textPrimary }}
+    >
       <input
         ref={stepDocUploadInputRef}
         type="file"
@@ -1702,77 +2666,111 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
           void handleGuestStepExcelUpload(e);
         }}
       />
+      <input
+        ref={replaceDocUploadInputRef}
+        type="file"
+        accept=".doc,.docx,.xlsx,.xls,.xlsm,.ods,.csv,.txt,.md,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+        className="hidden"
+        onChange={(e) => {
+          void handleReplaceGuestDocumentFromFile(e);
+        }}
+      />
       {/* Bandeau supérieur uniquement lorsque la TreeView latérale est masquée ou pour Suivi des Recos */}
       {!isSplitViewActive && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-4 py-2 text-xs">
+        <header
+          className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-xs"
+          style={{
+            backgroundColor: activeTheme.topBarBg,
+            borderColor: activeTheme.topBarBorder,
+            color: activeTheme.topBarText,
+          }}
+        >
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600/20 text-emerald-400">
+            <div
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
+              style={{
+                backgroundColor: activeTheme.badgeBg,
+                borderColor: activeTheme.surfaceBorder,
+                color: activeTheme.badgeText,
+              }}
+            >
               <Users className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-display text-sm font-semibold text-white truncate">
+                <span className="font-display text-sm font-semibold truncate">
                   {room.title}
                 </span>
-                <span className="rounded border border-emerald-700/70 bg-emerald-950/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  Accès collaboratif sans compte
-                </span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold ${
-                    room.allowEdit
-                      ? 'bg-sky-950/70 text-sky-300 border border-sky-700/70'
-                      : 'bg-amber-950/70 text-amber-300 border border-amber-700/70'
-                  }`}
+                  className="text-[11px] font-medium"
+                  style={{ color: activeTheme.textSecondary }}
                 >
-                  {room.allowEdit ? (
-                    <>
-                      <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                      <span>Édition synchronisée</span>
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-3 w-3" aria-hidden="true" />
-                      <span>Lecture seule</span>
-                    </>
-                  )}
+                  · {room.allowEdit ? 'Édition synchronisée' : 'Lecture seule'}
                 </span>
                 {(room.shareType === 'workflow-dossier' ||
                   (room.shareType === 'mission-step' && room.includeMissionWorkflow)) &&
                   enabledPhaseLabels.length > 0 && (
-                    <span className="rounded border border-indigo-700/70 bg-indigo-950/60 px-2 py-0.5 text-[10px] font-semibold text-indigo-200">
-                      Phases validées : {enabledPhaseLabels.join(' · ')}
+                    <span
+                      className="text-[11px]"
+                      style={{ color: activeTheme.textSecondary }}
+                    >
+                      · {enabledPhaseLabels.join(' · ')}
                     </span>
                   )}
               </div>
-              <p className="mt-0.5 truncate text-[11px] text-slate-400">
-                Partagé par <strong className="text-slate-200">{room.ownerName}</strong> [{room.ownerSignature}] · {room.clientName}
+              <p
+                className="mt-0.5 truncate text-[11px]"
+                style={{ color: activeTheme.textSecondary }}
+              >
+                Partagé par <strong style={{ color: activeTheme.topBarText }}>{room.ownerName}</strong> [{room.ownerSignature}] · {room.clientName}
                 {room.subtitle ? ` · ${room.subtitle}` : ''}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-300">
-              <UserCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-              <span className="hidden sm:inline text-slate-400">Intervenant :</span>
+            <label
+              className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px]"
+              style={{
+                backgroundColor: activeTheme.surfaceBg,
+                borderColor: activeTheme.surfaceBorder,
+                color: activeTheme.textPrimary,
+              }}
+            >
+              <UserCheck
+                className="h-3.5 w-3.5"
+                style={{ color: activeTheme.primaryBtnBg }}
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline" style={{ color: activeTheme.textSecondary }}>
+                Intervenant :
+              </span>
               <input
                 type="text"
                 value={guestActor}
                 onChange={(e) => setGuestActor(e.target.value)}
                 placeholder="Votre nom / service"
-                className="w-40 bg-transparent text-xs font-medium text-white focus:outline-none"
+                className="w-40 bg-transparent text-xs font-medium focus:outline-none"
+                style={{ color: activeTheme.textPrimary }}
               />
             </label>
 
             {syncMessage && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-700/70 bg-emerald-950/70 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+              <span
+                className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium"
+                style={{
+                  backgroundColor: activeTheme.badgeBg,
+                  borderColor: activeTheme.primaryBtnBg,
+                  color: activeTheme.badgeText,
+                }}
+              >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 {syncMessage}
               </span>
             )}
 
             {errorBanner && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-red-700/70 bg-red-950/70 px-2.5 py-1 text-[11px] font-medium text-red-300">
+              <span className="inline-flex items-center gap-1 rounded-md border border-red-500/50 bg-red-500/15 px-2.5 py-1 text-[11px] font-medium text-red-400">
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                 {errorBanner}
               </span>
@@ -1782,9 +2780,13 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setShowWorkflowPane(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/80 bg-indigo-600/25 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-600/35 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-opacity hover:opacity-90 whitespace-nowrap cursor-pointer"
+                style={{
+                  backgroundColor: activeTheme.primaryBtnBg,
+                  color: activeTheme.primaryBtnText,
+                }}
               >
-                <PanelRight className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
+                <PanelRight className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Afficher workflow</span>
               </button>
             )}
@@ -1792,16 +2794,26 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => void loadRoom(false)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-opacity hover:opacity-85 whitespace-nowrap cursor-pointer"
+              style={{
+                backgroundColor: activeTheme.topBarBtnBg,
+                borderColor: activeTheme.topBarBtnBorder,
+                color: activeTheme.topBarBtnText,
+              }}
             >
-              <RefreshCw className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Actualiser</span>
             </button>
 
             <button
               type="button"
               onClick={onExitGuestMode}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-opacity hover:opacity-85 whitespace-nowrap cursor-pointer"
+              style={{
+                backgroundColor: activeTheme.topBarBtnBg,
+                borderColor: activeTheme.topBarBtnBorder,
+                color: activeTheme.topBarBtnText,
+              }}
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Quitter vue partagée</span>
@@ -1819,21 +2831,34 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
           {/* Gauche : Tables / Documents sur toute la hauteur */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {hasPendingPhaseValidation ? (
-              <div className="flex flex-1 flex-col items-center justify-center bg-slate-950 p-6 text-center">
-                <div className="max-w-lg rounded-xl border border-amber-700/60 bg-slate-900 p-6 shadow-xl">
-                  <Lock className="mx-auto h-10 w-10 text-amber-400" aria-hidden="true" />
-                  <h2 className="mt-3 font-display text-base font-semibold text-white">
+              <div
+                className="flex flex-1 flex-col items-center justify-center p-6 text-center"
+                style={{ backgroundColor: activeTheme.appBg }}
+              >
+                <div
+                  className="max-w-lg rounded-xl border p-6 shadow-xl"
+                  style={{
+                    backgroundColor: activeTheme.surfaceBg,
+                    borderColor: activeTheme.surfaceBorder,
+                  }}
+                >
+                  <Lock
+                    className="mx-auto h-10 w-10"
+                    style={{ color: activeTheme.primaryBtnBg }}
+                    aria-hidden="true"
+                  />
+                  <h2 className="mt-3 font-display text-base font-semibold">
                     En attente de validation des phases par le propriétaire
                   </h2>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                    <strong className="text-white">{room.ownerName}</strong> doit valider les phases partagées (<em>Phase de préparation</em>, <em>Phase de réalisation</em>, <em>Phase de conclusion</em>) dans la fenêtre de partage pour ouvrir l&apos;arborescence correspondante.
-                  </p>
-                  <p className="mt-3 text-[11px] text-slate-400">
-                    La page se met à jour automatiquement dès que les phases sont validées.
+                  <p
+                    className="mt-2 text-xs leading-relaxed"
+                    style={{ color: activeTheme.textSecondary }}
+                  >
+                    <strong style={{ color: activeTheme.textPrimary }}>{room.ownerName}</strong> doit valider les phases partagées (<em>Phase de préparation</em>, <em>Phase de réalisation</em>, <em>Phase de conclusion</em>) dans la fenêtre de partage.
                   </p>
                 </div>
               </div>
-            ) : activeNode && activeIsStep ? (
+            ) : activeNode && activeIsSpreadsheetOrStep ? (
               <MissionStepTableViewer
                 node={activeNode}
                 session={guestSession}
@@ -1841,10 +2866,14 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                 hideSendToChat
                 flushTop
                 compactHeader
-                initialViewMode={guestStepInitialViewMode}
+                initialViewMode={resolvedStepInitialViewMode}
                 externalTables={activeStepTables}
                 onExternalTablesChange={(nextTables, reason) =>
                   void handleGuestStepTablesChange(activeNode, nextTables, reason)
+                }
+                externalDocument={room.stepDocumentsByNodeId?.[activeNode.id] ?? null}
+                onExternalDocumentChange={(nextDoc, reason) =>
+                  void handleGuestStepDocumentChange(activeNode, nextDoc, reason)
                 }
                 onSendStepToChat={() => undefined}
                 onClose={() => {
@@ -1861,23 +2890,37 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                 }}
               />
             ) : activeNode && activeNode.nodeType === 'collection' ? (
-              <div className="flex flex-1 flex-col overflow-hidden bg-slate-950 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-700/60 bg-slate-900 px-5 py-4">
+              <div
+                className="flex flex-1 flex-col overflow-hidden p-5"
+                style={{ backgroundColor: activeTheme.appBg }}
+              >
+                <div
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-5 py-4"
+                  style={{
+                    backgroundColor: activeTheme.surfaceBg,
+                    borderColor: activeTheme.surfaceBorder,
+                  }}
+                >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-600/20 text-violet-300">
+                    <div
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border"
+                      style={{
+                        backgroundColor: activeTheme.badgeBg,
+                        borderColor: activeTheme.surfaceBorder,
+                        color: activeTheme.badgeText,
+                      }}
+                    >
                       <Layers className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h2 className="font-display text-base font-semibold text-white">
-                          {activeNode.label}
-                        </h2>
-                        <span className="rounded bg-violet-500/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-200">
-                          COLLECTION ({activeNode.children?.length || 0} pièce(s))
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-slate-400">
-                        Collection synchronisée dans la TreeView du propriétaire ({room.ownerName}).
+                      <h2 className="font-display text-base font-semibold">
+                        {activeNode.label}
+                      </h2>
+                      <p
+                        className="mt-0.5 text-xs"
+                        style={{ color: activeTheme.textSecondary }}
+                      >
+                        Collection ({activeNode.children?.length || 0} pièce(s)) · Synchronisée avec {room.ownerName}
                       </p>
                     </div>
                   </div>
@@ -1889,32 +2932,53 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           setCreationMode('piece');
                           setNewPieceLabel('');
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 whitespace-nowrap cursor-pointer"
+                        style={{
+                          backgroundColor: activeTheme.primaryBtnBg,
+                          color: activeTheme.primaryBtnText,
+                        }}
                       >
                         <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>+ Ajouter une pièce</span>
+                        <span>+ Ajouter une pièce / document</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => fileUploadInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-85 whitespace-nowrap cursor-pointer"
+                        style={{
+                          backgroundColor: activeTheme.surfaceMutedBg,
+                          borderColor: activeTheme.surfaceBorder,
+                          color: activeTheme.textPrimary,
+                        }}
                       >
-                        <Upload className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Importer fichiers</span>
                       </button>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-4 flex-1 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                <div
+                  className="wf-context-scroll mt-4 flex-1 overflow-y-auto rounded-xl border p-4"
+                  style={{
+                    backgroundColor: activeTheme.surfaceBg,
+                    borderColor: activeTheme.surfaceBorder,
+                  }}
+                >
                   {!activeNode.children || activeNode.children.length === 0 ? (
-                    <div className="flex h-full min-h-[220px] flex-col items-center justify-center text-center text-slate-400">
-                      <FileText className="h-9 w-9 text-slate-600" aria-hidden="true" />
-                      <p className="mt-2 text-sm font-medium text-slate-200">
+                    <div
+                      className="flex h-full min-h-[220px] flex-col items-center justify-center text-center"
+                      style={{ color: activeTheme.textSecondary }}
+                    >
+                      <FileText className="h-9 w-9 opacity-50" aria-hidden="true" />
+                      <p
+                        className="mt-2 text-sm font-medium"
+                        style={{ color: activeTheme.textPrimary }}
+                      >
                         Collection vide
                       </p>
-                      <p className="mt-1 max-w-md text-xs text-slate-400">
-                        Ajoutez ou importez des pièces justificatives dans cette collection pour les intégrer automatiquement au dossier du propriétaire.
+                      <p className="mt-1 max-w-md text-xs">
+                        Ajoutez ou importez des pièces, classeurs Excel ou rapports Word dans cette collection.
                       </p>
                     </div>
                   ) : (
@@ -1923,16 +2987,30 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         <button
                           key={child.id}
                           type="button"
-                          onClick={() => setSelectedNodeId(child.id)}
-                          className="flex items-start gap-3 rounded-lg border border-slate-800 bg-slate-950/80 p-3 text-left transition-colors hover:border-sky-600/70 hover:bg-slate-900 cursor-pointer"
+                          onClick={() => {
+                            setGuestStepInitialViewMode(undefined);
+                            setSelectedNodeId(child.id);
+                          }}
+                          className="flex items-start gap-3 rounded-lg border p-3 text-left transition-opacity hover:opacity-90 cursor-pointer"
+                          style={{
+                            backgroundColor: activeTheme.surfaceMutedBg,
+                            borderColor: activeTheme.surfaceBorder,
+                          }}
                         >
-                          <FileText className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                          <FileText
+                            className="mt-0.5 h-4 w-4 shrink-0"
+                            style={{ color: activeTheme.primaryBtnBg }}
+                            aria-hidden="true"
+                          />
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-xs font-semibold text-white">
+                            <div className="truncate text-xs font-semibold">
                               {child.label}
                             </div>
-                            <div className="mt-0.5 text-[11px] text-slate-400">
-                              {child.owner ? `Par ${child.owner}` : 'Pièce justificative'}
+                            <div
+                              className="mt-0.5 text-[11px]"
+                              style={{ color: activeTheme.textSecondary }}
+                            >
+                              {child.owner ? `Par ${child.owner}` : 'Document'}
                               {child.sourceDocFormat ? ` · .${child.sourceDocFormat}` : ''}
                             </div>
                           </div>
@@ -1942,59 +3020,182 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                   )}
                 </div>
               </div>
-            ) : activeNode && activeNode.nodeType === 'document' ? (
-              <div className="flex flex-1 flex-col overflow-hidden bg-slate-950 p-5">
-                <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950 px-5 py-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <FileText className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
-                      <div className="min-w-0">
-                        <h2 className="truncate font-display text-sm font-semibold text-white">
-                          {activeNode.label}
-                        </h2>
-                        <p className="text-[11px] text-slate-400">
-                          Pièce de dossier · Propriétaire / Auteur : {activeNode.owner || room.ownerSignature}
-                        </p>
+            ) : activeNode && activeNode.nodeType === 'document' ? (() => {
+              const lowerName = activeNode.label.toLowerCase();
+              const inferredExt: 'xlsx' | 'pdf' | 'csv' | 'docx' =
+                activeNode.sourceDocFormat === 'xlsx' || lowerName.endsWith('.xlsx')
+                  ? 'xlsx'
+                  : activeNode.sourceDocFormat === 'pdf' || lowerName.endsWith('.pdf')
+                  ? 'pdf'
+                  : activeNode.sourceDocFormat === 'csv' || lowerName.endsWith('.csv')
+                  ? 'csv'
+                  : 'docx';
+              const headerBg =
+                inferredExt === 'xlsx' || inferredExt === 'csv'
+                  ? 'bg-[#217346]'
+                  : inferredExt === 'pdf'
+                  ? 'bg-[#B91C1C]'
+                  : 'bg-[#185ABD]';
+              const badgeText =
+                inferredExt === 'xlsx'
+                  ? 'XLSX'
+                  : inferredExt === 'csv'
+                  ? 'CSV'
+                  : inferredExt === 'pdf'
+                  ? 'PDF'
+                  : 'W';
+              const displayFileName = lowerName.endsWith(`.${inferredExt}`)
+                ? activeNode.label
+                : `${activeNode.label}.${inferredExt}`;
+              const sourcePayload = buildFormatageDataForNode(
+                activeNode,
+                room.clientName,
+                '2026'
+              );
+
+              return (
+                <div
+                  className="flex flex-1 flex-col overflow-hidden p-4"
+                  style={{ backgroundColor: activeTheme.appBg }}
+                >
+                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-300 bg-white text-slate-900 shadow-lg">
+                    <div
+                      className={`flex shrink-0 items-center justify-between gap-2 ${headerBg} px-4 py-2 text-xs text-white`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="inline-flex h-5 min-w-[24px] shrink-0 items-center justify-center rounded bg-white/15 px-1.5 font-mono text-[10px] font-bold">
+                          {badgeText}
+                        </span>
+                        <span className="truncate font-medium" title={displayFileName}>
+                          {displayFileName}
+                        </span>
+                        <span className="hidden text-[11px] opacity-85 sm:inline">
+                          · Document source .{inferredExt}
+                        </span>
+                      </div>
+                      {room.allowEdit && (
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveDocBody()}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded bg-white/20 px-3 py-1 text-[11px] font-semibold text-white hover:bg-white/30 cursor-pointer"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Enregistrer</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-100 px-4 py-1.5 text-[11px] text-slate-600">
+                      <div className="flex items-center gap-2">
+                        {inferredExt === 'pdf' ? (
+                          <span className="rounded border border-red-300 bg-red-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-red-800">
+                            Document PDF · Pièce probante
+                          </span>
+                        ) : inferredExt === 'csv' ? (
+                          <span className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
+                            Données structurées CSV
+                          </span>
+                        ) : (
+                          <>
+                            <span className="rounded border border-slate-300 bg-white px-1.5 py-0.5 font-sans">
+                              Calibri · 11
+                            </span>
+                            <span className="font-bold">G</span>
+                            <span className="italic">I</span>
+                            <span className="underline">S</span>
+                            <span className="ml-2 hidden text-[10px] text-slate-500 sm:inline">
+                              Mise en page · A4 Portrait
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <span className="font-mono text-[10px] text-slate-500">
+                        Auteur : {activeNode.owner || room.ownerSignature}
+                      </span>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto bg-slate-200/80 p-4 lg:p-6">
+                      <div className="mx-auto flex min-h-[480px] max-w-[840px] flex-col rounded border border-slate-300 bg-white px-8 py-7 shadow-md lg:min-h-full lg:px-10 lg:py-8">
+                        <div className="border-b border-slate-200 pb-3">
+                          <div className="text-base font-bold text-slate-900">
+                            {activeNode.label}
+                          </div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            Réf. Drive : {activeNode.driveId || 'N/A'} · Client : {room.clientName} · Format : .{inferredExt}
+                          </div>
+                        </div>
+
+                        {sourcePayload && sourcePayload.baseTables.length > 0 && (
+                          <div className="mt-4 space-y-4">
+                            {sourcePayload.baseTables.map((tbl) => (
+                              <div
+                                key={tbl.id}
+                                className="overflow-hidden rounded-lg border border-slate-300/90 bg-white shadow-sm"
+                              >
+                                <div className="overflow-x-auto">
+                                  <table className="w-full border-collapse text-left text-xs">
+                                    <thead>
+                                      <tr className="wf-table-head-row divide-x text-[12px] font-semibold">
+                                        {tbl.headers.map((h, i) => (
+                                          <th key={i} className="px-3.5 py-2 whitespace-nowrap">
+                                            {h}
+                                          </th>
+                                        ))}
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-200 bg-white">
+                                      {tbl.rows.map((r, rIdx) => (
+                                        <tr key={rIdx} className="divide-x divide-slate-200 bg-white">
+                                          {r.map((cell, cIdx) => (
+                                            <td key={cIdx} className="px-3.5 py-2 text-slate-800">
+                                              {cell || '—'}
+                                            </td>
+                                          ))}
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <textarea
+                          rows={sourcePayload && sourcePayload.baseTables.length > 0 ? 7 : 18}
+                          readOnly={!room.allowEdit}
+                          value={docBodyDraft}
+                          onChange={(e) => {
+                            setDocBodyDraft(e.target.value);
+                            setDocBodyDirty(true);
+                          }}
+                          placeholder="Saisissez le contenu ou les observations de cette pièce..."
+                          className="mt-4 min-h-[160px] w-full flex-1 resize-none border-0 bg-transparent text-sm leading-relaxed text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                        />
                       </div>
                     </div>
-                    {room.allowEdit && (
-                      <button
-                        type="button"
-                        onClick={() => void handleSaveDocBody()}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
-                      >
-                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Enregistrer la pièce</span>
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col p-4">
-                    <label className="mb-1.5 text-[11px] font-medium text-slate-400">
-                      Contenu / Notes justificatives de la pièce (synchronisé avec {room.ownerName}) :
-                    </label>
-                    <textarea
-                      readOnly={!room.allowEdit}
-                      value={docBodyDraft}
-                      onChange={(e) => {
-                        setDocBodyDraft(e.target.value);
-                        setDocBodyDirty(true);
-                      }}
-                      placeholder="Saisissez le contenu ou les commentaires de cette pièce..."
-                      className="flex-1 resize-none rounded-lg border border-slate-800 bg-slate-950 p-3.5 font-mono text-xs leading-relaxed text-slate-100 focus:border-emerald-500 focus:outline-none"
-                    />
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div className="flex flex-1 flex-col items-center justify-center bg-slate-950 p-6 text-center text-slate-400">
-                <Table2 className="h-10 w-10 text-slate-600" aria-hidden="true" />
-                <p className="mt-3 text-sm font-medium text-slate-200">
+              );
+            })() : (
+              <div
+                className="flex flex-1 flex-col items-center justify-center p-6 text-center"
+                style={{
+                  backgroundColor: activeTheme.appBg,
+                  color: activeTheme.textSecondary,
+                }}
+              >
+                <Table2 className="h-10 w-10 opacity-50" aria-hidden="true" />
+                <p
+                  className="mt-3 text-sm font-medium"
+                  style={{ color: activeTheme.textPrimary }}
+                >
                   {activeNode
                     ? `Dossier sélectionné : ${activeNode.label}`
                     : 'Sélectionnez une phase, collection ou étape dans l’arborescence'}
                 </p>
-                <p className="mt-1 max-w-md text-xs text-slate-400">
-                  Dans les phases validées par {room.ownerName} ({enabledPhaseLabels.join(', ') || 'autorisées'}), vous pouvez ouvrir et modifier les étapes de mission, créer des collections et ajouter des pièces dans la TreeView à droite.
+                <p className="mt-1 max-w-md text-xs">
+                  Dans les phases validées par {room.ownerName} ({enabledPhaseLabels.join(', ') || 'autorisées'}), ouvrez les étapes de mission, créez des collections et ajoutez des pièces.
                 </p>
                 {room.allowEdit && targetContainerNode && (
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -2004,7 +3205,12 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         setCreationMode('collection');
                         setNewCollectionLabel('');
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-opacity hover:opacity-90 cursor-pointer"
+                      style={{
+                        backgroundColor: activeTheme.surfaceBg,
+                        borderColor: activeTheme.surfaceBorder,
+                        color: activeTheme.textPrimary,
+                      }}
                     >
                       <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>+ Créer une collection</span>
@@ -2015,10 +3221,14 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         setCreationMode('piece');
                         setNewPieceLabel('');
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-opacity hover:opacity-90 cursor-pointer"
+                      style={{
+                        backgroundColor: activeTheme.primaryBtnBg,
+                        color: activeTheme.primaryBtnText,
+                      }}
                     >
                       <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>+ Ajouter une pièce</span>
+                      <span>+ Ajouter un document</span>
                     </button>
                   </div>
                 )}
@@ -2071,279 +3281,461 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                   });
                 }
               }}
-              className={`hidden lg:flex relative z-30 w-2.5 shrink-0 select-none items-center justify-center cursor-ew-resize group transition-colors ${
-                isResizingGuestSplit
-                  ? 'bg-sky-500/35'
-                  : 'bg-slate-800/90 hover:bg-sky-500/25'
-              }`}
+              className="hidden lg:flex relative z-30 w-2.5 shrink-0 select-none items-center justify-center cursor-ew-resize group transition-colors"
+              style={{
+                backgroundColor: isResizingGuestSplit
+                  ? activeTheme.badgeBg
+                  : activeTheme.surfaceMutedBg,
+              }}
             >
               <div
-                className={`h-full w-[1.5px] transition-colors ${
-                  isResizingGuestSplit
-                    ? 'bg-sky-400'
-                    : 'bg-slate-600/80 group-hover:bg-sky-400'
-                }`}
+                className="h-full w-[1.5px] transition-colors"
+                style={{
+                  backgroundColor: isResizingGuestSplit
+                    ? activeTheme.primaryBtnBg
+                    : activeTheme.surfaceBorder,
+                }}
               />
               <div
-                className={`absolute flex h-12 w-5 items-center justify-center rounded-full border shadow-lg transition-all ${
-                  isResizingGuestSplit
-                    ? 'scale-105 border-sky-300 bg-sky-600 text-white'
-                    : 'border-slate-500/90 bg-slate-800 text-slate-100 group-hover:border-sky-400 group-hover:bg-sky-600 group-hover:text-white'
-                }`}
+                className="absolute flex h-12 w-5 items-center justify-center rounded-full border shadow-lg transition-all"
+                style={{
+                  backgroundColor: isResizingGuestSplit
+                    ? activeTheme.primaryBtnBg
+                    : activeTheme.surfaceBg,
+                  borderColor: isResizingGuestSplit
+                    ? activeTheme.primaryBtnBg
+                    : activeTheme.surfaceBorder,
+                  color: isResizingGuestSplit
+                    ? activeTheme.primaryBtnText
+                    : activeTheme.textPrimary,
+                }}
               >
                 <MoveHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               </div>
             </div>
           )}
 
-          {/* Droite : Infos de partage en haut + TreeView workflow */}
+          {/* Droite : Barre compacte "Menu & Recherche" en haut + TreeView workflow pleine profondeur */}
           {showWorkflowPane && (
             <aside
               aria-label="Arborescence partagée"
-              style={{ '--guest-tree-width': `${guestTreeWidthPx}px` } as React.CSSProperties}
-              className="flex min-h-[280px] w-full flex-1 flex-col border-t border-slate-800 bg-slate-900 lg:w-[var(--guest-tree-width)] lg:flex-none min-w-0 lg:border-t-0"
+              style={{
+                '--guest-tree-width': `${guestTreeWidthPx}px`,
+                backgroundColor: activeTheme.panelBg,
+                borderColor: activeTheme.panelBorder,
+                color: activeTheme.panelText,
+              } as React.CSSProperties}
+              className="wf-sliding-aside wf-theme-chrome flex min-h-[280px] w-full flex-1 flex-col border-t lg:w-[var(--guest-tree-width)] lg:flex-none min-w-0 lg:border-t-0"
             >
-              {/* Infos de session collaborative placées en haut de la TreeView */}
-              <div className="shrink-0 space-y-2 border-b border-slate-800 bg-slate-950/80 px-3.5 py-2.5 text-xs">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-600/20 text-emerald-400">
-                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate font-display text-xs font-semibold text-white" title={room.title}>
-                        {room.title}
+              {/* Input caché pour l'import de fichiers dans le dossier cible */}
+              <input
+                ref={fileUploadInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  void handleImportPiecesFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+
+              {/* Barre compacte unifiée "Menu & Recherche" (modèle RightSlidingMenu) */}
+              <div
+                className="relative shrink-0 border-b px-3 py-2 text-xs"
+                style={{
+                  backgroundColor: activeTheme.panelElevatedBg,
+                  borderColor: activeTheme.panelBorder,
+                  color: activeTheme.panelText,
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div ref={guestSidebarMenuRef} className="relative min-w-0">
+                    <button
+                      type="button"
+                      aria-expanded={showGuestSidebarMenu}
+                      onClick={() => setShowGuestSidebarMenu((v) => !v)}
+                      style={
+                        showGuestSidebarMenu || guestTreeSearch.trim().length > 0
+                          ? {
+                              backgroundColor: activeTheme.treeActiveBg,
+                              borderColor: activeTheme.primaryBtnBg,
+                              color: activeTheme.panelText,
+                            }
+                          : {
+                              backgroundColor: activeTheme.panelBg,
+                              borderColor: activeTheme.panelBorder,
+                              color: activeTheme.panelText,
+                            }
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-90 cursor-pointer"
+                    >
+                      <Menu
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: activeTheme.primaryBtnBg }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">Menu &amp; Recherche</span>
+                      {guestTreeSearch.trim().length > 0 && (
+                        <span
+                          className="rounded px-1 font-mono text-[10px]"
+                          style={{
+                            backgroundColor: activeTheme.badgeBg,
+                            color: activeTheme.badgeText,
+                          }}
+                        >
+                          filtre
+                        </span>
+                      )}
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                          showGuestSidebarMenu ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {showGuestSidebarMenu && (
+                      <div
+                        role="menu"
+                        aria-label="Menu de l'espace partagé"
+                        style={{
+                          backgroundColor: activeTheme.panelElevatedBg,
+                          borderColor: activeTheme.panelBorder,
+                          color: activeTheme.panelText,
+                        }}
+                        className="wf-context-menu wf-context-scroll absolute left-0 top-full z-[92] mt-1.5 w-[min(340px,calc(100vw-2rem))] max-h-[min(540px,74vh)] overflow-y-auto rounded-xl border shadow-2xl divide-y divide-white/10"
+                      >
+                        {/* Recherche TreeView */}
+                        <div className="space-y-2 p-2.5">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="truncate font-semibold" title={room.title}>
+                              {room.title}
+                            </span>
+                            <span
+                              className="shrink-0 font-mono text-[10px]"
+                              style={{ color: activeTheme.panelMutedText }}
+                            >
+                              {room.ownerSignature} · {room.allowEdit ? 'Édition' : 'Lecture'}
+                            </span>
+                          </div>
+                          <div className="relative">
+                            <Search
+                              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2"
+                              style={{ color: activeTheme.panelMutedText }}
+                              aria-hidden="true"
+                            />
+                            <input
+                              type="text"
+                              autoFocus
+                              value={guestTreeSearch}
+                              onChange={(e) => setGuestTreeSearch(e.target.value)}
+                              placeholder="Rechercher un dossier, une étape, une pièce..."
+                              style={{
+                                backgroundColor: activeTheme.panelBg,
+                                borderColor: activeTheme.panelBorder,
+                                color: activeTheme.panelText,
+                              }}
+                              className="w-full rounded-md border py-1.5 pr-7 pl-8 text-xs focus:outline-none"
+                            />
+                            {guestTreeSearch && (
+                              <button
+                                type="button"
+                                onClick={() => setGuestTreeSearch('')}
+                                aria-label="Effacer la recherche"
+                                style={{ color: activeTheme.panelMutedText }}
+                                className="absolute top-1/2 right-2 -translate-y-1/2 hover:opacity-80 cursor-pointer"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Infos de session & Intervenant */}
+                        <div className="space-y-2 p-2.5">
+                          <p
+                            className="text-[11px]"
+                            style={{ color: activeTheme.panelMutedText }}
+                          >
+                            Partagé par <strong style={{ color: activeTheme.panelText }}>{room.ownerName}</strong> · {room.clientName}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className="rounded border px-1.5 py-0.5 text-[10px] font-semibold"
+                              style={{
+                                backgroundColor: activeTheme.badgeBg,
+                                borderColor: activeTheme.panelBorder,
+                                color: activeTheme.badgeText,
+                              }}
+                            >
+                              Sans compte
+                            </span>
+                            <span
+                              className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold"
+                              style={{
+                                backgroundColor: activeTheme.panelBg,
+                                borderColor: activeTheme.panelBorder,
+                                color: activeTheme.panelText,
+                              }}
+                            >
+                              {room.allowEdit ? (
+                                <>
+                                  <ShieldCheck className="h-2.5 w-2.5 text-emerald-400" aria-hidden="true" />
+                                  <span>Édition synchronisée</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="h-2.5 w-2.5 text-amber-400" aria-hidden="true" />
+                                  <span>Lecture seule</span>
+                                </>
+                              )}
+                            </span>
+                            {enabledPhaseLabels.length > 0 && (
+                              <span
+                                className="rounded border px-1.5 py-0.5 text-[10px]"
+                                style={{
+                                  backgroundColor: activeTheme.panelBg,
+                                  borderColor: activeTheme.panelBorder,
+                                  color: activeTheme.panelMutedText,
+                                }}
+                              >
+                                {enabledPhaseLabels.join(' · ')}
+                              </span>
+                            )}
+                          </div>
+                          <label
+                            className="flex items-center gap-1.5 rounded border px-2 py-1 text-[11px]"
+                            style={{
+                              backgroundColor: activeTheme.panelBg,
+                              borderColor: activeTheme.panelBorder,
+                              color: activeTheme.panelText,
+                            }}
+                          >
+                            <UserCheck
+                              className="h-3 w-3 shrink-0"
+                              style={{ color: activeTheme.primaryBtnBg }}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className="shrink-0 text-[10px]"
+                              style={{ color: activeTheme.panelMutedText }}
+                            >
+                              Intervenant :
+                            </span>
+                            <input
+                              type="text"
+                              value={guestActor}
+                              onChange={(e) => setGuestActor(e.target.value)}
+                              placeholder="Votre nom / service"
+                              className="min-w-0 flex-1 bg-transparent text-[11px] font-medium focus:outline-none"
+                              style={{ color: activeTheme.panelText }}
+                            />
+                          </label>
+                        </div>
+
+                        {/* Actions création & import dans le dossier cible */}
+                        {!hasPendingPhaseValidation &&
+                          room.allowEdit &&
+                          targetContainerNode &&
+                          (room.shareType !== 'mission-step' ||
+                            (room.includeMissionWorkflow && visibleWorkflowTree)) && (
+                            <div className="py-1.5 px-1.5 space-y-0.5">
+                              <div
+                                className="truncate px-2 py-1 text-[10px]"
+                                style={{ color: activeTheme.panelMutedText }}
+                              >
+                                Dossier cible :{' '}
+                                <strong style={{ color: activeTheme.panelText }}>
+                                  {targetContainerNode.label}
+                                </strong>
+                              </div>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setCreationTargetId(targetContainerNode.id);
+                                  setCreationMode('collection');
+                                  setNewCollectionLabel('');
+                                  setShowGuestSidebarMenu(false);
+                                }}
+                                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                              >
+                                <FolderPlus className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                                <span>+ Créer une collection</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setCreationTargetId(targetContainerNode.id);
+                                  setCreationMode('piece');
+                                  setNewPieceLabel('');
+                                  setShowGuestSidebarMenu(false);
+                                }}
+                                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                              >
+                                <FilePlus2 className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                                <span>+ Ajouter une pièce / document</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setCreationTargetId(targetContainerNode.id);
+                                  setCreationMode('sous-section');
+                                  setNewSubSectionLabel('');
+                                  setShowGuestSidebarMenu(false);
+                                }}
+                                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                              >
+                                <Folder className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
+                                <span>+ Ajouter une sous-section</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  importTargetIdRef.current = targetContainerNode.id;
+                                  setShowGuestSidebarMenu(false);
+                                  fileUploadInputRef.current?.click();
+                                }}
+                                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                              >
+                                <Upload className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                <span>Importer des fichiers (.docx, .xlsx...)</span>
+                              </button>
+                            </div>
+                          )}
+
+                        {/* Navigation rapide & dépliage */}
+                        <div className="py-1.5 px-1.5 space-y-0.5">
+                          {room.shareType === 'mission-step' &&
+                            room.nodeId &&
+                            activeNode?.id !== room.nodeId && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setSelectedNodeId(room.nodeId || null);
+                                  setShowGuestSidebarMenu(false);
+                                }}
+                                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                                <span>Revenir à l&apos;étape partagée</span>
+                              </button>
+                            )}
+                          {visibleWorkflowTree && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setExpandedIds(collectExpandableIds(visibleWorkflowTree));
+                                setShowGuestSidebarMenu(false);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                            >
+                              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Tout déplier</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setExpandedIds(new Set());
+                              setShowGuestSidebarMenu(false);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                          >
+                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Tout replier</span>
+                          </button>
+                        </div>
                       </div>
-                      <p className="truncate text-[10px] text-slate-400" title={`${room.ownerName} · ${room.clientName}${room.subtitle ? ` · ${room.subtitle}` : ''}`}>
-                        Par <strong className="text-slate-200">{room.ownerName}</strong> [{room.ownerSignature}] · {room.clientName}
-                      </p>
-                    </div>
+                    )}
                   </div>
+
                   <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       title="Actualiser"
                       onClick={() => void loadRoom(false)}
-                      className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                      style={{
+                        backgroundColor: activeTheme.panelBg,
+                        borderColor: activeTheme.panelBorder,
+                        color: activeTheme.panelText,
+                      }}
+                      className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-medium hover:opacity-85 whitespace-nowrap cursor-pointer"
                     >
-                      <RefreshCw className="h-3 w-3 text-sky-400" aria-hidden="true" />
-                      <span className="hidden xl:inline">Actualiser</span>
+                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       title="Masquer la TreeView pour agrandir les tables"
                       onClick={() => setShowWorkflowPane(false)}
-                      className="inline-flex items-center gap-1 rounded border border-indigo-700/70 bg-indigo-950/60 px-2 py-1 text-[10px] font-medium text-indigo-200 hover:bg-indigo-900/70 cursor-pointer"
+                      style={{
+                        backgroundColor: activeTheme.badgeBg,
+                        borderColor: activeTheme.panelBorder,
+                        color: activeTheme.badgeText,
+                      }}
+                      className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-medium hover:opacity-85 whitespace-nowrap cursor-pointer"
                     >
-                      <PanelRight className="h-3 w-3 text-indigo-400" aria-hidden="true" />
+                      <PanelRight className="h-3 w-3" aria-hidden="true" />
                       <span>Masquer</span>
                     </button>
                     <button
                       type="button"
                       title="Quitter vue partagée"
                       onClick={onExitGuestMode}
-                      className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                      style={{
+                        backgroundColor: activeTheme.panelBg,
+                        borderColor: activeTheme.panelBorder,
+                        color: activeTheme.panelText,
+                      }}
+                      className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-medium hover:opacity-85 whitespace-nowrap cursor-pointer"
                     >
                       <ArrowLeft className="h-3 w-3" aria-hidden="true" />
-                      <span className="hidden xl:inline">Quitter</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded border border-emerald-700/70 bg-emerald-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                    Sans compte
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                      room.allowEdit
-                        ? 'bg-sky-950/70 text-sky-300 border border-sky-700/70'
-                        : 'bg-amber-950/70 text-amber-300 border border-amber-700/70'
-                    }`}
-                  >
-                    {room.allowEdit ? (
-                      <>
-                        <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
-                        <span>Édition synchronisée</span>
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                        <span>Lecture seule</span>
-                      </>
-                    )}
-                  </span>
-                  {(room.shareType === 'workflow-dossier' ||
-                    (room.shareType === 'mission-step' && room.includeMissionWorkflow)) &&
-                    enabledPhaseLabels.length > 0 && (
-                      <span
-                        title={enabledPhaseLabels.join(' · ')}
-                        className="truncate max-w-full rounded border border-indigo-700/70 bg-indigo-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-200"
+                {(syncMessage || errorBanner) && (
+                  <div className="mt-1.5 space-y-1">
+                    {syncMessage && (
+                      <div
+                        className="flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-medium"
+                        style={{
+                          backgroundColor: activeTheme.badgeBg,
+                          borderColor: activeTheme.primaryBtnBg,
+                          color: activeTheme.badgeText,
+                        }}
                       >
-                        Phases : {enabledPhaseLabels.join(' · ')}
-                      </span>
+                        <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{syncMessage}</span>
+                      </div>
                     )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300">
-                    <UserCheck className="h-3 w-3 shrink-0 text-emerald-400" aria-hidden="true" />
-                    <span className="shrink-0 text-[10px] text-slate-400">Intervenant :</span>
-                    <input
-                      type="text"
-                      value={guestActor}
-                      onChange={(e) => setGuestActor(e.target.value)}
-                      placeholder="Votre nom / service"
-                      className="min-w-0 flex-1 bg-transparent text-[11px] font-medium text-white focus:outline-none"
-                    />
-                  </label>
-                </div>
-
-                {syncMessage && (
-                  <div className="flex items-center gap-1 rounded border border-emerald-700/70 bg-emerald-950/70 px-2 py-1 text-[10px] font-medium text-emerald-300">
-                    <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{syncMessage}</span>
+                    {errorBanner && (
+                      <div className="flex items-center gap-1 rounded border border-red-500/50 bg-red-500/15 px-2 py-1 text-[10px] font-medium text-red-400">
+                        <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{errorBanner}</span>
+                      </div>
+                    )}
                   </div>
                 )}
 
-                {errorBanner && (
-                  <div className="flex items-center gap-1 rounded border border-red-700/70 bg-red-950/70 px-2 py-1 text-[10px] font-medium text-red-300">
-                    <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{errorBanner}</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="border-b border-slate-800 px-3.5 py-2">
-                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-200">
-                  <span className="truncate text-[11px]">
-                    {room.shareType === 'mission-step'
-                      ? 'Workflow documentaire · Étape & Phases'
-                      : 'TreeView partagée · Phases autorisées'}
-                  </span>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {room.shareType === 'mission-step' &&
-                      room.nodeId &&
-                      activeNode?.id !== room.nodeId && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedNodeId(room.nodeId || null)}
-                          className="rounded border border-emerald-700/70 bg-emerald-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 hover:bg-emerald-900/70 cursor-pointer"
-                        >
-                          Étape partagée
-                        </button>
-                      )}
-                    {enabledPhaseLabels.length > 0 && (
-                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
-                        {enabledPhaseLabels.length} phase(s)
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <p className="mt-0.5 text-[10px] text-slate-400">
-                  Clic droit ou <span className="font-mono text-slate-300">⋮</span> sur un élément pour le menu contextuel.
-                </p>
-
-                {!hasPendingPhaseValidation &&
-                  room.allowEdit &&
-                  targetContainerNode &&
-                  (room.shareType !== 'mission-step' ||
-                    (room.includeMissionWorkflow && visibleWorkflowTree)) && (
-                    <div className="mt-2 space-y-2">
-                      <div className="truncate text-[10px] text-slate-400">
-                        Dossier cible :{' '}
-                        <strong className="text-emerald-300">
-                          {targetContainerNode.label}
-                        </strong>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCreationTargetId(targetContainerNode.id);
-                            setCreationMode((prev) =>
-                              prev === 'collection' ? null : 'collection'
-                            );
-                            setNewCollectionLabel('');
-                          }}
-                          className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                            creationMode === 'collection'
-                              ? 'bg-violet-600 text-white'
-                              : 'border border-violet-700/70 bg-violet-950/50 text-violet-200 hover:bg-violet-900/60'
-                          }`}
-                        >
-                          <FolderPlus className="h-3 w-3" aria-hidden="true" />
-                          <span>+ Collection</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCreationTargetId(targetContainerNode.id);
-                            setCreationMode((prev) => (prev === 'piece' ? null : 'piece'));
-                            setNewPieceLabel('');
-                          }}
-                          className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                            creationMode === 'piece'
-                              ? 'bg-sky-600 text-white'
-                              : 'border border-sky-700/70 bg-sky-950/50 text-sky-200 hover:bg-sky-900/60'
-                          }`}
-                        >
-                          <FilePlus2 className="h-3 w-3" aria-hidden="true" />
-                          <span>+ Pièce</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCreationTargetId(targetContainerNode.id);
-                            setCreationMode((prev) =>
-                              prev === 'sous-section' ? null : 'sous-section'
-                            );
-                            setNewSubSectionLabel('');
-                          }}
-                          className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                            creationMode === 'sous-section'
-                              ? 'bg-indigo-600 text-white'
-                              : 'border border-indigo-700/70 bg-indigo-950/50 text-indigo-200 hover:bg-indigo-900/60'
-                          }`}
-                        >
-                          <Folder className="h-3 w-3" aria-hidden="true" />
-                          <span>+ Sous-section</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            importTargetIdRef.current = targetContainerNode.id;
-                            fileUploadInputRef.current?.click();
-                          }}
-                          className="inline-flex items-center gap-1 rounded border border-emerald-700/70 bg-emerald-950/50 px-2 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-900/60 cursor-pointer"
-                        >
-                          <Upload className="h-3 w-3" aria-hidden="true" />
-                          <span>Importer</span>
-                        </button>
-                        <input
-                          ref={fileUploadInputRef}
-                          type="file"
-                          multiple
-                          className="hidden"
-                          onChange={(e) => {
-                            void handleImportPiecesFiles(e.target.files);
-                            e.target.value = '';
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                {/* Formulaire création Collection */}
+                {/* Formulaire création Collection (affiché uniquement si actif) */}
                 {creationMode === 'collection' && targetContainerNode && (
                   <form
                     onSubmit={(e) => void handleCreateCollection(e)}
-                    className="mt-2.5 space-y-2 rounded-lg border border-violet-700/70 bg-slate-950 p-2.5 text-xs"
+                    className="mt-2 space-y-2 rounded-lg border p-2.5 text-xs"
+                    style={{
+                      backgroundColor: activeTheme.panelBg,
+                      borderColor: activeTheme.primaryBtnBg,
+                      color: activeTheme.panelText,
+                    }}
                   >
-                    <div className="text-[11px] font-semibold text-violet-200">
+                    <div className="text-[11px] font-semibold">
                       Nouvelle collection dans « {targetContainerNode.label} »
                     </div>
                     <input
@@ -2352,7 +3744,12 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       value={newCollectionLabel}
                       onChange={(e) => setNewCollectionLabel(e.target.value)}
                       placeholder="Ex : Pièces justificatives clôture T1"
-                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white focus:border-violet-500 focus:outline-none"
+                      style={{
+                        backgroundColor: activeTheme.panelElevatedBg,
+                        borderColor: activeTheme.panelBorder,
+                        color: activeTheme.panelText,
+                      }}
+                      className="w-full rounded border px-2.5 py-1.5 text-xs focus:outline-none"
                     />
                     <div className="flex items-center justify-end gap-1.5">
                       <button
@@ -2361,13 +3758,21 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           setCreationMode(null);
                           setCreationTargetId(null);
                         }}
-                        className="rounded border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer"
+                        style={{
+                          borderColor: activeTheme.panelBorder,
+                          color: activeTheme.panelText,
+                        }}
+                        className="rounded border px-2.5 py-1 text-[11px] cursor-pointer"
                       >
                         Annuler
                       </button>
                       <button
                         type="submit"
-                        className="rounded bg-violet-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-violet-500 cursor-pointer"
+                        style={{
+                          backgroundColor: activeTheme.primaryBtnBg,
+                          color: activeTheme.primaryBtnText,
+                        }}
+                        className="rounded px-3 py-1 text-[11px] font-semibold cursor-pointer"
                       >
                         Créer
                       </button>
@@ -2375,13 +3780,18 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                   </form>
                 )}
 
-                {/* Formulaire création Sous-section */}
+                {/* Formulaire création Sous-section (affiché uniquement si actif) */}
                 {creationMode === 'sous-section' && targetContainerNode && (
                   <form
                     onSubmit={(e) => void handleCreateSubSection(e)}
-                    className="mt-2.5 space-y-2 rounded-lg border border-indigo-700/70 bg-slate-950 p-2.5 text-xs"
+                    className="mt-2 space-y-2 rounded-lg border p-2.5 text-xs"
+                    style={{
+                      backgroundColor: activeTheme.panelBg,
+                      borderColor: activeTheme.primaryBtnBg,
+                      color: activeTheme.panelText,
+                    }}
                   >
-                    <div className="text-[11px] font-semibold text-indigo-200">
+                    <div className="text-[11px] font-semibold">
                       Nouvelle sous-section dans « {targetContainerNode.label} »
                     </div>
                     <input
@@ -2390,7 +3800,12 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       value={newSubSectionLabel}
                       onChange={(e) => setNewSubSectionLabel(e.target.value)}
                       placeholder="Ex : Sous-dossier justificatifs"
-                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                      style={{
+                        backgroundColor: activeTheme.panelElevatedBg,
+                        borderColor: activeTheme.panelBorder,
+                        color: activeTheme.panelText,
+                      }}
+                      className="w-full rounded border px-2.5 py-1.5 text-xs focus:outline-none"
                     />
                     <div className="flex items-center justify-end gap-1.5">
                       <button
@@ -2399,13 +3814,21 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           setCreationMode(null);
                           setCreationTargetId(null);
                         }}
-                        className="rounded border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer"
+                        style={{
+                          borderColor: activeTheme.panelBorder,
+                          color: activeTheme.panelText,
+                        }}
+                        className="rounded border px-2.5 py-1 text-[11px] cursor-pointer"
                       >
                         Annuler
                       </button>
                       <button
                         type="submit"
-                        className="rounded bg-indigo-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-indigo-500 cursor-pointer"
+                        style={{
+                          backgroundColor: activeTheme.primaryBtnBg,
+                          color: activeTheme.primaryBtnText,
+                        }}
+                        className="rounded px-3 py-1 text-[11px] font-semibold cursor-pointer"
                       >
                         Créer
                       </button>
@@ -2413,43 +3836,63 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                   </form>
                 )}
 
-                {/* Formulaire ajout Pièce */}
+                {/* Formulaire ajout Pièce / Document (affiché uniquement si actif) */}
                 {creationMode === 'piece' && targetContainerNode && (
                   <form
                     onSubmit={(e) => void handleCreatePiece(e)}
-                    className="mt-2.5 space-y-2 rounded-lg border border-sky-700/70 bg-slate-950 p-2.5 text-xs"
+                    className="mt-2 space-y-2 rounded-lg border p-3 text-xs"
+                    style={{
+                      backgroundColor: activeTheme.panelBg,
+                      borderColor: activeTheme.primaryBtnBg,
+                      color: activeTheme.panelText,
+                    }}
                   >
-                    <div className="text-[11px] font-semibold text-sky-200">
-                      Nouvelle pièce dans « {targetContainerNode.label} »
+                    <div className="text-[11px] font-semibold">
+                      Nouveau document dans « {targetContainerNode.label} »
                     </div>
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        autoFocus
-                        value={newPieceLabel}
-                        onChange={(e) => setNewPieceLabel(e.target.value)}
-                        placeholder="Nom de la pièce (ex : PV clôture)"
-                        className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none"
-                      />
-                      <select
-                        value={newPieceFormat}
-                        onChange={(e) =>
-                          setNewPieceFormat(e.target.value as SourceDocFormat)
-                        }
-                        className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200"
-                      >
-                        <option value="docx">.docx</option>
-                        <option value="pdf">.pdf</option>
-                        <option value="xlsx">.xlsx</option>
-                        <option value="csv">.csv</option>
-                      </select>
-                    </div>
+                    <input
+                      type="text"
+                      autoFocus
+                      value={newPieceLabel}
+                      onChange={(e) => setNewPieceLabel(e.target.value)}
+                      placeholder="Nom du fichier ou de l'étape..."
+                      className="w-full rounded border px-2.5 py-1.5 text-xs focus:outline-none"
+                      style={{
+                        backgroundColor: activeTheme.panelElevatedBg,
+                        borderColor: activeTheme.panelBorder,
+                        color: activeTheme.panelText,
+                      }}
+                    />
+                    <select
+                      value={newPieceNature}
+                      onChange={(e) =>
+                        setNewPieceNature(e.target.value as GuestPieceNatureId)
+                      }
+                      aria-label="Nature du document à créer"
+                      className="w-full rounded border px-2 py-1.5 text-[11px] focus:outline-none"
+                      style={{
+                        backgroundColor: activeTheme.panelElevatedBg,
+                        borderColor: activeTheme.panelBorder,
+                        color: activeTheme.panelText,
+                      }}
+                    >
+                      {GUEST_PIECE_NATURES.map((nat) => (
+                        <option key={nat.id} value={nat.id}>
+                          {nat.label}
+                        </option>
+                      ))}
+                    </select>
                     <textarea
                       rows={2}
                       value={newPieceNote}
                       onChange={(e) => setNewPieceNote(e.target.value)}
-                      placeholder="Commentaire ou contenu initial (optionnel)..."
-                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] text-slate-100 focus:border-sky-500 focus:outline-none"
+                      placeholder="Objet / description initiale (optionnel)..."
+                      className="w-full rounded border px-2.5 py-1.5 text-[11px] focus:outline-none"
+                      style={{
+                        backgroundColor: activeTheme.panelElevatedBg,
+                        borderColor: activeTheme.panelBorder,
+                        color: activeTheme.panelText,
+                      }}
                     />
                     <div className="flex items-center justify-end gap-1.5">
                       <button
@@ -2458,44 +3901,271 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           setCreationMode(null);
                           setCreationTargetId(null);
                         }}
-                        className="rounded border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-800 cursor-pointer"
+                        className="rounded border px-2.5 py-1 text-[11px] cursor-pointer"
+                        style={{
+                          borderColor: activeTheme.panelBorder,
+                          color: activeTheme.panelText,
+                        }}
                       >
                         Annuler
                       </button>
                       <button
                         type="submit"
-                        className="rounded bg-sky-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-sky-500 cursor-pointer"
+                        className="rounded px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                        style={{
+                          backgroundColor: activeTheme.primaryBtnBg,
+                          color: activeTheme.primaryBtnText,
+                        }}
                       >
-                        Ajouter
+                        Créer
                       </button>
                     </div>
                   </form>
                 )}
               </div>
 
+              {/* Panneau Notes de revue (collaboratif & synchronisé) */}
+              {notesInspectorNode && (() => {
+                const notesInAuthorizedPhase =
+                  visibleWorkflowTree &&
+                  (isNodeInsideAuthorizedPhase(
+                    visibleWorkflowTree,
+                    notesInspectorNode.id,
+                    room.allowedPhases
+                  ) ||
+                    (room.shareType === 'mission-step' &&
+                      (notesInspectorNode.id === room.nodeId ||
+                        notesInspectorNode.id === room.node?.id)));
+                const canEditNotes = Boolean(
+                  room.allowEdit &&
+                    notesInAuthorizedPhase &&
+                    !notesInspectorNode.locked
+                );
+                const notes = notesInspectorNode.reviewNotes || [];
+                return (
+                  <div
+                    className="border-b px-3 py-2.5 text-xs"
+                    style={{
+                      backgroundColor: activeTheme.panelElevatedBg,
+                      borderColor: activeTheme.primaryBtnBg,
+                      color: activeTheme.panelText,
+                    }}
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <MessageSquareWarning
+                          className="h-3.5 w-3.5 shrink-0 text-amber-400"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-semibold">
+                            Notes de revue ({notes.length})
+                          </div>
+                          <div
+                            className="truncate text-[10px]"
+                            style={{ color: activeTheme.panelMutedText }}
+                          >
+                            {notesInspectorNode.label}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setNotesInspectorNodeId(null)}
+                        aria-label="Fermer les notes de revue"
+                        style={{ color: activeTheme.panelMutedText }}
+                        className="rounded p-1 hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!newReviewNoteDraft.trim() || !canEditNotes) return;
+                        void handleAddGuestReviewNote(
+                          notesInspectorNode.id,
+                          newReviewNoteDraft
+                        );
+                      }}
+                      className="flex items-center gap-1.5"
+                    >
+                      <input
+                        type="text"
+                        disabled={!canEditNotes}
+                        value={newReviewNoteDraft}
+                        onChange={(e) => setNewReviewNoteDraft(e.target.value)}
+                        placeholder={
+                          canEditNotes
+                            ? 'Ajouter une note de revue ou remarque...'
+                            : 'Lecture seule sur cet élément'
+                        }
+                        style={{
+                          backgroundColor: activeTheme.panelBg,
+                          borderColor: activeTheme.panelBorder,
+                          color: activeTheme.panelText,
+                        }}
+                        className="min-w-0 flex-1 rounded border px-2 py-1 text-[11px] focus:outline-none disabled:opacity-50"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!canEditNotes || !newReviewNoteDraft.trim()}
+                        style={{
+                          backgroundColor: activeTheme.primaryBtnBg,
+                          color: activeTheme.primaryBtnText,
+                        }}
+                        className="rounded px-2.5 py-1 text-[11px] font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      >
+                        Ajouter
+                      </button>
+                    </form>
+
+                    <div className="wf-context-scroll mt-2 max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                      {notes.length === 0 ? (
+                        <div
+                          className="rounded border border-dashed py-2.5 text-center text-[10px]"
+                          style={{
+                            borderColor: activeTheme.panelBorder,
+                            color: activeTheme.panelMutedText,
+                          }}
+                        >
+                          Aucune note de revue sur cet élément.
+                        </div>
+                      ) : (
+                        notes.map((rn) => (
+                          <div
+                            key={rn.id}
+                            style={{
+                              backgroundColor: activeTheme.panelBg,
+                              borderColor:
+                                rn.status === 'resolved'
+                                  ? 'rgba(16,185,129,0.4)'
+                                  : 'rgba(245,158,11,0.45)',
+                            }}
+                            className="flex items-start justify-between gap-2 rounded border px-2 py-1.5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div
+                                className="flex flex-wrap items-center gap-1.5 text-[10px]"
+                                style={{ color: activeTheme.panelMutedText }}
+                              >
+                                <span
+                                  className="font-mono font-semibold"
+                                  style={{ color: activeTheme.panelText }}
+                                >
+                                  {rn.author}
+                                </span>
+                                <span>
+                                  · {new Date(rn.createdAt).toLocaleDateString('fr-FR')}
+                                </span>
+                                <span
+                                  className={
+                                    rn.status === 'resolved'
+                                      ? 'text-emerald-400 font-semibold'
+                                      : 'text-amber-400 font-semibold'
+                                  }
+                                >
+                                  {rn.status === 'resolved' ? 'Levé' : 'Ouvert'}
+                                </span>
+                              </div>
+                              <p
+                                className={`mt-0.5 break-words text-[11px] ${
+                                  rn.status === 'resolved'
+                                    ? 'line-through opacity-70'
+                                    : ''
+                                }`}
+                              >
+                                {rn.text}
+                              </p>
+                            </div>
+                            {canEditNotes && (
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleToggleGuestReviewNote(
+                                      notesInspectorNode.id,
+                                      rn.id
+                                    )
+                                  }
+                                  style={{
+                                    backgroundColor: activeTheme.panelElevatedBg,
+                                    borderColor: activeTheme.panelBorder,
+                                    color: activeTheme.panelText,
+                                  }}
+                                  className="rounded border px-1.5 py-0.5 text-[10px] hover:opacity-85 cursor-pointer"
+                                >
+                                  {rn.status === 'open' ? 'Lever' : 'Rouvrir'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleDeleteGuestReviewNote(
+                                      notesInspectorNode.id,
+                                      rn.id
+                                    )
+                                  }
+                                  aria-label="Supprimer cette note"
+                                  style={{ color: activeTheme.panelMutedText }}
+                                  className="rounded p-1 hover:bg-red-500/20 hover:text-red-400 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div
                 onScroll={() => contextMenu && setContextMenu(null)}
-                className="flex-1 space-y-0.5 overflow-y-auto p-3"
+                className="wf-context-scroll wf-theme-scroll flex-1 space-y-0.5 overflow-y-auto p-3"
               >
                 {room.shareType === 'mission-step' &&
                 (!room.includeMissionWorkflow || !visibleWorkflowTree) ? (
                   <div className="flex h-full min-h-[220px] flex-col items-center justify-center p-4 text-center">
-                    <div className="max-w-md rounded-xl border border-amber-700/60 bg-slate-950/80 p-5 shadow-lg">
-                      <Lock className="mx-auto h-8 w-8 text-amber-400" aria-hidden="true" />
-                      <h3 className="mt-3 text-sm font-semibold text-white">
+                    <div
+                      className="max-w-md rounded-xl border p-5 shadow-lg"
+                      style={{
+                        backgroundColor: activeTheme.panelElevatedBg,
+                        borderColor: activeTheme.panelBorder,
+                        color: activeTheme.panelText,
+                      }}
+                    >
+                      <Lock
+                        className="mx-auto h-8 w-8"
+                        style={{ color: activeTheme.primaryBtnBg }}
+                        aria-hidden="true"
+                      />
+                      <h3 className="mt-3 text-sm font-semibold">
                         Workflow documentaire lié en attente d&apos;autorisation
                       </h3>
-                      <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                        Le propriétaire (<strong className="text-white">{room.ownerName}</strong>) n&apos;a pas encore validé l&apos;accès à la TreeView du workflow de la mission pour cette étape.
+                      <p
+                        className="mt-2 text-xs leading-relaxed"
+                        style={{ color: activeTheme.panelMutedText }}
+                      >
+                        Le propriétaire (<strong style={{ color: activeTheme.panelText }}>{room.ownerName}</strong>) n&apos;a pas encore validé l&apos;accès à la TreeView du workflow de la mission pour cette étape.
                       </p>
-                      <p className="mt-2 text-[11px] text-slate-400">
+                      <p
+                        className="mt-2 text-[11px]"
+                        style={{ color: activeTheme.panelMutedText }}
+                      >
                         Dans la fenêtre <strong>Partager</strong>, cochez <em>« Donner accès au workflow documentaire lié à la mission »</em> et les phases autorisées, puis cliquez sur <em>« Valider l&apos;accès &amp; les phases »</em>.
                       </p>
                       <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                         <button
                           type="button"
                           onClick={() => void loadRoom(false)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                          style={{
+                            backgroundColor: activeTheme.primaryBtnBg,
+                            color: activeTheme.primaryBtnText,
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold hover:opacity-90 cursor-pointer"
                         >
                           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Actualiser</span>
@@ -2503,7 +4173,12 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => setShowWorkflowPane(false)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                          style={{
+                            backgroundColor: activeTheme.panelBg,
+                            borderColor: activeTheme.panelBorder,
+                            color: activeTheme.panelText,
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-medium hover:opacity-85 cursor-pointer"
                         >
                           <span>Masquer ce panneau</span>
                         </button>
@@ -2511,19 +4186,44 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                     </div>
                   </div>
                 ) : hasPendingPhaseValidation ? (
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-center text-[11px] text-slate-400">
+                  <div
+                    className="rounded-lg border p-3 text-center text-[11px]"
+                    style={{
+                      backgroundColor: activeTheme.panelElevatedBg,
+                      borderColor: activeTheme.panelBorder,
+                      color: activeTheme.panelMutedText,
+                    }}
+                  >
                     Aucune phase validée par le propriétaire pour le moment.
                   </div>
-                ) : visibleWorkflowTree ? (
+                ) : displayedWorkflowTree ? (
                   <>
                     {room.shareType === 'mission-step' &&
                       !hasAnyAllowedPhase(room.allowedPhases) && (
-                        <div className="mb-2 rounded-lg border border-amber-700/60 bg-amber-950/30 px-2.5 py-2 text-[11px] text-amber-200">
+                        <div
+                          className="mb-2 rounded-lg border px-2.5 py-2 text-[11px]"
+                          style={{
+                            backgroundColor: activeTheme.badgeBg,
+                            borderColor: activeTheme.panelBorder,
+                            color: activeTheme.badgeText,
+                          }}
+                        >
                           Workflow lié actif pour l&apos;étape. Les phases supplémentaires apparaîtront ici dès validation par {room.ownerName}.
                         </div>
                       )}
-                    {renderTreeNode(visibleWorkflowTree, 0)}
+                    {renderTreeNode(displayedWorkflowTree, 0)}
                   </>
+                ) : guestTreeSearch.trim() ? (
+                  <div
+                    className="rounded-lg border p-3 text-center text-[11px]"
+                    style={{
+                      backgroundColor: activeTheme.panelElevatedBg,
+                      borderColor: activeTheme.panelBorder,
+                      color: activeTheme.panelMutedText,
+                    }}
+                  >
+                    Aucun résultat pour « {guestTreeSearch} ».
+                  </div>
                 ) : null}
               </div>
             </aside>
@@ -2543,9 +4243,8 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
           room.shareType === 'mission-step' &&
           (ctxNode.id === room.nodeId || ctxNode.id === room.node?.id);
         const isStep = resolveMissionStepClassification(ctxNode).isStep;
-        const isPhaseFolder = Boolean(
-          ctxNode.missionPhase && ctxNode.nodeType !== 'document'
-        );
+        const isPhaseFolder = isProtectedPhaseFolder(ctxNode);
+        const isRootTreeNode = ctxNode.id === visibleWorkflowTree.id;
         const containerId = resolveContainerTargetId(
           [visibleWorkflowTree],
           ctxNode.id
@@ -2561,25 +4260,46 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
           room.allowEdit &&
           inAuthorizedPhase &&
           !ctxNode.locked &&
-          !isStep &&
           !isPhaseFolder &&
-          ctxNode.id !== visibleWorkflowTree.id &&
+          !isRootTreeNode &&
           (ctxNode.nodeType === 'collection' ||
             ctxNode.nodeType === 'document' ||
-            ctxNode.nodeType === 'sous-section');
+            ctxNode.nodeType === 'sous-section' ||
+            ctxNode.nodeType === 'section');
         const canDeleteCtx = canRenameOrDup && !isSharedPrimaryStep;
+        const canCopyCtx = !isPhaseFolder && !isRootTreeNode;
+        const clipboardNode = clipboardNodeId
+          ? findNodeById([visibleWorkflowTree], clipboardNodeId)
+          : null;
+        const ctxNotesCount = ctxNode.reviewNotes?.length || 0;
 
         return (
           <div
             ref={contextMenuRef}
             role="menu"
             aria-label={`Actions pour ${ctxNode.label}`}
-            style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
-            className="fixed z-[95] w-64 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-xs text-slate-100 shadow-2xl"
+            style={{
+              left: `${contextMenu.x}px`,
+              top: `${contextMenu.y}px`,
+              maxHeight:
+                typeof window !== 'undefined'
+                  ? `${Math.max(200, Math.min(520, window.innerHeight - contextMenu.y - 12))}px`
+                  : '72vh',
+              backgroundColor: activeTheme.panelElevatedBg,
+              borderColor: activeTheme.panelBorder,
+              color: activeTheme.panelText,
+            }}
+            className="wf-context-menu wf-context-scroll fixed z-[95] w-[272px] overflow-y-auto rounded-xl border p-1.5 text-xs shadow-2xl"
           >
-            <div className="border-b border-slate-800 px-2.5 py-2">
-              <div className="truncate font-semibold text-white">{ctxNode.label}</div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400">
+            <div
+              className="border-b px-2.5 py-2"
+              style={{ borderColor: activeTheme.panelBorder }}
+            >
+              <div className="truncate font-semibold">{ctxNode.label}</div>
+              <div
+                className="mt-0.5 flex items-center gap-1.5 text-[10px]"
+                style={{ color: activeTheme.panelMutedText }}
+              >
                 <span className="uppercase">{ctxNode.nodeType}</span>
                 <span>·</span>
                 <span
@@ -2603,6 +4323,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                 type="button"
                 role="menuitem"
                 onClick={() => {
+                  setGuestStepInitialViewMode(undefined);
                   setSelectedNodeId(ctxNode.id);
                   if (ctxNode.children?.length) {
                     setExpandedIds((prev) => {
@@ -2613,11 +4334,30 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                   }
                   setContextMenu(null);
                 }}
-                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-100 hover:bg-slate-800 cursor-pointer"
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
               >
                 <Eye className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                 <span>Ouvrir / Afficher à gauche</span>
               </button>
+
+              {ctxNode.nodeType === 'document' &&
+                room.allowEdit &&
+                (inAuthorizedPhase || isSharedPrimaryStep) &&
+                !ctxNode.locked && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      replaceDocTargetNodeRef.current = ctxNode;
+                      setContextMenu(null);
+                      replaceDocUploadInputRef.current?.click();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                    <span>Importer un fichier dans cette pièce</span>
+                  </button>
+                )}
 
               {isStep &&
                 room.allowEdit &&
@@ -2632,16 +4372,17 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                         setShowStepExportSubmenu(false);
                         setShowStepImportSubmenu((v) => !v);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-emerald-200 hover:bg-emerald-950/60 cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
                         <FileUp className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                         <span>Importer étape mission</span>
                       </span>
                       <ChevronRight
-                        className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                        className={`h-3.5 w-3.5 transition-transform ${
                           showStepImportSubmenu ? 'rotate-90' : ''
                         }`}
+                        style={{ color: activeTheme.panelMutedText }}
                         aria-hidden="true"
                       />
                     </button>
@@ -2650,9 +4391,16 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       <div
                         role="menu"
                         aria-label="Sous-menu format import étape de mission"
-                        className="mx-1.5 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
+                        style={{
+                          backgroundColor: activeTheme.panelBg,
+                          borderColor: activeTheme.panelBorder,
+                        }}
+                        className="mx-1.5 my-1 space-y-0.5 rounded-lg border p-1"
                       >
-                        <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                        <div
+                          className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
+                          style={{ color: activeTheme.panelMutedText }}
+                        >
                           Standard
                         </div>
                         <button
@@ -2664,7 +4412,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                             setContextMenu(null);
                             stepDocUploadInputRef.current?.click();
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                         >
                           <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
                           <span>Word · Tables (.doc / .docx)</span>
@@ -2678,7 +4426,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                             setContextMenu(null);
                             stepReportDocUploadInputRef.current?.click();
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                         >
                           <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
                           <span>Word · Rapport (.doc / .docx)</span>
@@ -2692,13 +4440,16 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                             setContextMenu(null);
                             stepExcelUploadInputRef.current?.click();
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                         >
                           <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                           <span>Excel (.xlsx / .xls)</span>
                         </button>
-                        <div className="my-0.5 border-t border-slate-800" />
-                        <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                        <div
+                          className="my-0.5 border-t"
+                          style={{ borderColor: activeTheme.panelBorder }}
+                        />
+                        <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-400">
                           Avec [Modélisation design]
                         </div>
                         <button
@@ -2710,9 +4461,9 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                             setContextMenu(null);
                             stepDocUploadInputRef.current?.click();
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                         >
-                          <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                          <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
                           <span>Word · Tables + Design</span>
                         </button>
                         <button
@@ -2724,9 +4475,9 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                             setContextMenu(null);
                             stepReportDocUploadInputRef.current?.click();
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                         >
-                          <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                          <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
                           <span>Word · Rapport + Design</span>
                         </button>
                         <button
@@ -2738,9 +4489,9 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                             setContextMenu(null);
                             stepExcelUploadInputRef.current?.click();
                           }}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                         >
-                          <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                          <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                           <span>Excel + Design (.xlsx)</span>
                         </button>
                       </div>
@@ -2758,16 +4509,17 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       setShowStepImportSubmenu(false);
                       setShowStepExportSubmenu((v) => !v);
                     }}
-                    className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-rose-200 hover:bg-rose-950/50 cursor-pointer"
+                    className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
                       <FileDown className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
                       <span>Exporter étape mission</span>
                     </span>
                     <ChevronRight
-                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                      className={`h-3.5 w-3.5 transition-transform ${
                         showStepExportSubmenu ? 'rotate-90' : ''
                       }`}
+                      style={{ color: activeTheme.panelMutedText }}
                       aria-hidden="true"
                     />
                   </button>
@@ -2776,9 +4528,16 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                     <div
                       role="menu"
                       aria-label="Sous-menu format export étape de mission"
-                      className="mx-1.5 my-1 space-y-0.5 rounded-lg border border-slate-800 bg-slate-950 p-1"
+                      style={{
+                        backgroundColor: activeTheme.panelBg,
+                        borderColor: activeTheme.panelBorder,
+                      }}
+                      className="mx-1.5 my-1 space-y-0.5 rounded-lg border p-1"
                     >
-                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div
+                        className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
+                        style={{ color: activeTheme.panelMutedText }}
+                      >
                         Standard
                       </div>
                       <button
@@ -2788,7 +4547,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           setContextMenu(null);
                           handleExportGuestStepToDoc(ctxNode, 'without-design');
                         }}
-                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                       >
                         <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
                         <span>Word · Tables (.doc)</span>
@@ -2800,7 +4559,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           setContextMenu(null);
                           handleExportGuestStepToDocReport(ctxNode, 'without-design');
                         }}
-                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                       >
                         <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
                         <span>Word · Rapport (.doc)</span>
@@ -2812,13 +4571,16 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           setContextMenu(null);
                           void handleExportGuestStepToExcel(ctxNode, 'without-design');
                         }}
-                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-slate-200 hover:bg-slate-800 cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                         <span>Excel (.xlsx)</span>
                       </button>
-                      <div className="my-0.5 border-t border-slate-800" />
-                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                      <div
+                        className="my-0.5 border-t"
+                        style={{ borderColor: activeTheme.panelBorder }}
+                      />
+                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-400">
                         Avec [Modélisation design]
                       </div>
                       <button
@@ -2828,9 +4590,9 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           setContextMenu(null);
                           handleExportGuestStepToDoc(ctxNode, 'with-design');
                         }}
-                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                       >
-                        <FileText className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                        <FileText className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
                         <span>Word · Tables + Design</span>
                       </button>
                       <button
@@ -2840,9 +4602,9 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           setContextMenu(null);
                           handleExportGuestStepToDocReport(ctxNode, 'with-design');
                         }}
-                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                       >
-                        <BookOpen className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                        <BookOpen className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
                         <span>Word · Rapport + Design</span>
                       </button>
                       <button
@@ -2852,9 +4614,9 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                           setContextMenu(null);
                           void handleExportGuestStepToExcel(ctxNode, 'with-design');
                         }}
-                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-amber-100 hover:bg-slate-800 cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-[11px] hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                       >
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                         <span>Excel + Design (.xlsx)</span>
                       </button>
                     </div>
@@ -2864,7 +4626,10 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
 
               {canCreateInside && (
                 <>
-                  <div className="my-1 border-t border-slate-800" />
+                  <div
+                    className="my-1 border-t"
+                    style={{ borderColor: activeTheme.panelBorder }}
+                  />
                   <button
                     type="button"
                     role="menuitem"
@@ -2875,7 +4640,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       setExpandedIds((prev) => new Set(prev).add(containerId));
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-violet-200 hover:bg-violet-950/60 cursor-pointer"
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                   >
                     <FolderPlus className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
                     <span>Nouvelle collection ici</span>
@@ -2890,7 +4655,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       setExpandedIds((prev) => new Set(prev).add(containerId));
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sky-200 hover:bg-sky-950/60 cursor-pointer"
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                   >
                     <FilePlus2 className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
                     <span>Ajouter une pièce / document</span>
@@ -2905,7 +4670,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       setExpandedIds((prev) => new Set(prev).add(containerId));
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-indigo-200 hover:bg-indigo-950/60 cursor-pointer"
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                   >
                     <Folder className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
                     <span>Ajouter une sous-section</span>
@@ -2918,7 +4683,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       setContextMenu(null);
                       fileUploadInputRef.current?.click();
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-emerald-200 hover:bg-emerald-950/60 cursor-pointer"
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                   >
                     <Upload className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                     <span>Importer fichier(s) ici</span>
@@ -2928,8 +4693,14 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
 
               {canChangeStatus && (
                 <>
-                  <div className="my-1 border-t border-slate-800" />
-                  <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  <div
+                    className="my-1 border-t"
+                    style={{ borderColor: activeTheme.panelBorder }}
+                  />
+                  <div
+                    className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide"
+                    style={{ color: activeTheme.panelMutedText }}
+                  >
                     Statut ({WORKFLOW_STATUS_LABELS[ctxNode.status || 'todo']})
                   </div>
                   <div className="grid grid-cols-2 gap-1 px-2 pb-1">
@@ -2944,11 +4715,18 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                               setContextMenu(null);
                               void handleSetGuestNodeStatus(ctxNode, st);
                             }}
-                            className={`rounded px-2 py-1 text-left text-[10px] font-semibold transition-colors cursor-pointer ${
+                            style={
                               isCur
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                            }`}
+                                ? {
+                                    backgroundColor: activeTheme.primaryBtnBg,
+                                    color: activeTheme.primaryBtnText,
+                                  }
+                                : {
+                                    backgroundColor: activeTheme.panelBg,
+                                    color: activeTheme.panelText,
+                                  }
+                            }
+                            className="rounded px-2 py-1 text-left text-[10px] font-semibold hover:opacity-85 cursor-pointer"
                           >
                             {WORKFLOW_STATUS_LABELS[st]}
                           </button>
@@ -2959,7 +4737,144 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                 </>
               )}
 
-              <div className="my-1 border-t border-slate-800" />
+              <div
+                className="my-1 border-t"
+                style={{ borderColor: activeTheme.panelBorder }}
+              />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setNotesInspectorNodeId(ctxNode.id);
+                  setNewReviewNoteDraft('');
+                  setContextMenu(null);
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+              >
+                <MessageSquareWarning className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                <span>
+                  Notes de revue{ctxNotesCount > 0 ? ` (${ctxNotesCount})` : ''}
+                </span>
+              </button>
+
+              {canRenameOrDup && (
+                <>
+                  <div
+                    className="my-1 border-t"
+                    style={{ borderColor: activeTheme.panelBorder }}
+                  />
+                  <div
+                    className="px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
+                    style={{ color: activeTheme.panelMutedText }}
+                  >
+                    Position &amp; Hiérarchie
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setContextMenu(null);
+                      void handleMoveGuestNodeDirection(ctxNode, 'up');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                  >
+                    <ArrowUp
+                      className="h-3.5 w-3.5"
+                      style={{ color: activeTheme.panelMutedText }}
+                      aria-hidden="true"
+                    />
+                    <span>Monter</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setContextMenu(null);
+                      void handleMoveGuestNodeDirection(ctxNode, 'down');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                  >
+                    <ArrowDown
+                      className="h-3.5 w-3.5"
+                      style={{ color: activeTheme.panelMutedText }}
+                      aria-hidden="true"
+                    />
+                    <span>Descendre</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setContextMenu(null);
+                      void handleMoveGuestNodeDirection(ctxNode, 'left');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                  >
+                    <ArrowLeft
+                      className="h-3.5 w-3.5"
+                      style={{ color: activeTheme.panelMutedText }}
+                      aria-hidden="true"
+                    />
+                    <span>Mouvement gauche</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setContextMenu(null);
+                      void handleMoveGuestNodeDirection(ctxNode, 'right');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                  >
+                    <ArrowRight
+                      className="h-3.5 w-3.5"
+                      style={{ color: activeTheme.panelMutedText }}
+                      aria-hidden="true"
+                    />
+                    <span>Mouvement droit</span>
+                  </button>
+                </>
+              )}
+
+              <div
+                className="my-1 border-t"
+                style={{ borderColor: activeTheme.panelBorder }}
+              />
+              {canCopyCtx && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setClipboardNodeId(ctxNode.id);
+                    setContextMenu(null);
+                    showToast(`Copié : « ${ctxNode.label} »`);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                >
+                  <Copy
+                    className="h-3.5 w-3.5"
+                    style={{ color: activeTheme.panelMutedText }}
+                    aria-hidden="true"
+                  />
+                  <span>Copier</span>
+                </button>
+              )}
+
+              {canCreateInside && clipboardNode && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setContextMenu(null);
+                    void handlePasteGuestNode(containerId);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
+                >
+                  <Clipboard className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                  <span className="truncate">Coller ici ({clipboardNode.label})</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 role="menuitem"
@@ -2967,7 +4882,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                   handleDownloadGuestNode(ctxNode);
                   setContextMenu(null);
                 }}
-                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-200 hover:bg-slate-800 cursor-pointer"
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
                 <span>Télécharger (.md)</span>
@@ -2982,9 +4897,13 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       setContextMenu(null);
                       void handleDuplicateGuestNode(ctxNode);
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-200 hover:bg-slate-800 cursor-pointer"
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                   >
-                    <Copy className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <CopyPlus
+                      className="h-3.5 w-3.5"
+                      style={{ color: activeTheme.panelMutedText }}
+                      aria-hidden="true"
+                    />
                     <span>Dupliquer</span>
                   </button>
                   <button
@@ -2995,7 +4914,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                       setRenameDraft(ctxNode.label);
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-200 hover:bg-slate-800 cursor-pointer"
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                   >
                     <Pencil className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
                     <span>Renommer</span>
@@ -3011,7 +4930,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                     setConfirmDeleteNodeId(ctxNode.id);
                     setContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-red-300 hover:bg-red-950/60 cursor-pointer"
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-red-400 hover:bg-red-500/15 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5 text-red-400" aria-hidden="true" />
                   <span>Supprimer</span>
@@ -3023,15 +4942,31 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
       })()}
 
       {(room.shareType === 'suivi-recos' || room.shareType === 'audit-plan') && (
-        <div className="flex min-h-0 flex-1 flex-col bg-slate-50 text-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 text-xs">
+        <div
+          className="flex min-h-0 flex-1 flex-col"
+          style={{
+            backgroundColor: activeTheme.appBg,
+            color: activeTheme.textPrimary,
+          }}
+        >
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3 text-xs"
+            style={{
+              backgroundColor: activeTheme.surfaceBg,
+              borderColor: activeTheme.surfaceBorder,
+            }}
+          >
             <div className="flex items-center gap-2">
-              <ClipboardCheck className="h-4 w-4 text-blue-700" aria-hidden="true" />
-              <span className="font-semibold text-slate-900">
+              <ClipboardCheck
+                className="h-4 w-4"
+                style={{ color: activeTheme.primaryBtnBg }}
+                aria-hidden="true"
+              />
+              <span className="font-semibold">
                 Registre collaboratif Suivi des Recommandations ({mergedRecoRows.length} recos)
               </span>
-              <span className="text-slate-500">
-                · Double-clic ou clic droit / ⋮ sur une ligne pour ouvrir le menu contextuel et mettre à jour les tables du propriétaire
+              <span style={{ color: activeTheme.textSecondary }}>
+                · Double-clic ou clic droit / ⋮ sur une ligne pour mettre à jour les tables du propriétaire
               </span>
             </div>
             <input
@@ -3039,13 +4974,19 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
               value={recoSearch}
               onChange={(e) => setRecoSearch(e.target.value)}
               placeholder="Filtrer réf, direction, responsable..."
-              className="w-64 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+              style={{
+                backgroundColor: activeTheme.surfaceMutedBg,
+                borderColor: activeTheme.surfaceBorder,
+                color: activeTheme.textPrimary,
+              }}
+              className="w-64 rounded-md border px-3 py-1.5 text-xs focus:outline-none"
             />
           </div>
 
           <div
             onScroll={() => recoContextMenu && setRecoContextMenu(null)}
-            className="flex-1 overflow-auto bg-[#F5F6F8] p-4 lg:p-5"
+            className="flex-1 overflow-auto p-4 lg:p-5"
+            style={{ backgroundColor: activeTheme.appBg }}
           >
             <div className="overflow-x-auto rounded-lg border border-slate-300/90 bg-white shadow-[0_6px_18px_-3px_rgba(15,23,42,0.22),0_3px_8px_-2px_rgba(15,23,42,0.14)]">
               <table className="w-full border-collapse text-left text-xs">
@@ -3313,14 +5254,30 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
           ref={recoContextMenuRef}
           role="menu"
           aria-label={`Menu contextuel ${recoContextMenu.row.record.refRecos}`}
-          style={{ left: `${recoContextMenu.x}px`, top: `${recoContextMenu.y}px` }}
-          className="fixed z-[95] w-60 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-xs text-slate-100 shadow-2xl"
+          style={{
+            left: `${recoContextMenu.x}px`,
+            top: `${recoContextMenu.y}px`,
+            maxHeight:
+              typeof window !== 'undefined'
+                ? `${Math.max(200, Math.min(480, window.innerHeight - recoContextMenu.y - 12))}px`
+                : '72vh',
+            backgroundColor: activeTheme.panelElevatedBg,
+            borderColor: activeTheme.panelBorder,
+            color: activeTheme.panelText,
+          }}
+          className="wf-context-menu wf-context-scroll fixed z-[95] w-60 overflow-y-auto rounded-xl border p-1.5 text-xs shadow-2xl"
         >
-          <div className="border-b border-slate-800 px-2.5 py-1.5">
-            <div className="truncate font-semibold text-white">
+          <div
+            className="border-b px-2.5 py-1.5"
+            style={{ borderColor: activeTheme.panelBorder }}
+          >
+            <div className="truncate font-semibold">
               #{recoContextMenu.row.record.no} · {recoContextMenu.row.record.refRecos}
             </div>
-            <div className="truncate text-[10px] text-slate-400">
+            <div
+              className="truncate text-[10px]"
+              style={{ color: activeTheme.panelMutedText }}
+            >
               {recoContextMenu.row.record.direction}
             </div>
           </div>
@@ -3340,7 +5297,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                     });
                     setRecoContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                 >
                   <Pencil className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
                   <span>Modifier le plan d&apos;action</span>
@@ -3357,7 +5314,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                     });
                     setRecoContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                 >
                   <Pencil className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
                   <span>Modifier commentaire audité</span>
@@ -3374,7 +5331,7 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                     });
                     setRecoContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                 >
                   <Pencil className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                   <span>Modifier le délai</span>
@@ -3391,14 +5348,20 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                     });
                     setRecoContextMenu(null);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
                 >
                   <Pencil className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
                   <span>Modifier le report de délai</span>
                 </button>
 
-                <div className="my-1 border-t border-slate-800" />
-                <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                <div
+                  className="my-1 border-t"
+                  style={{ borderColor: activeTheme.panelBorder }}
+                />
+                <div
+                  className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide"
+                  style={{ color: activeTheme.panelMutedText }}
+                >
                   Statut ({recoContextMenu.row.record.statut})
                 </div>
                 <div className="grid grid-cols-2 gap-1 px-2 pb-1">
@@ -3418,11 +5381,18 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                             `${targetRow.record.refRecos} → Statut « ${opt.label} »`
                           );
                         }}
-                        className={`rounded px-2 py-1 text-left text-[10px] font-semibold cursor-pointer ${
+                        style={
                           isCur
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                        }`}
+                            ? {
+                                backgroundColor: activeTheme.primaryBtnBg,
+                                color: activeTheme.primaryBtnText,
+                              }
+                            : {
+                                backgroundColor: activeTheme.panelBg,
+                                color: activeTheme.panelText,
+                              }
+                        }
+                        className="rounded px-2 py-1 text-left text-[10px] font-semibold hover:opacity-85 cursor-pointer"
                       >
                         {opt.label}
                       </button>
@@ -3432,7 +5402,10 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
               </>
             )}
 
-            <div className="my-1 border-t border-slate-800" />
+            <div
+              className="my-1 border-t"
+              style={{ borderColor: activeTheme.panelBorder }}
+            />
             <button
               type="button"
               role="menuitem"
@@ -3443,9 +5416,13 @@ export const SharedGuestWorkspace: React.FC<SharedGuestWorkspaceProps> = ({
                 setRecoContextMenu(null);
                 showToast(`Référence ${r.refRecos} copiée`);
               }}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-200 hover:bg-slate-800 cursor-pointer"
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[var(--wf-tree-hover)] cursor-pointer"
             >
-              <Copy className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <Copy
+                className="h-3.5 w-3.5"
+                style={{ color: activeTheme.panelMutedText }}
+                aria-hidden="true"
+              />
               <span>Copier la recommandation</span>
             </button>
           </div>

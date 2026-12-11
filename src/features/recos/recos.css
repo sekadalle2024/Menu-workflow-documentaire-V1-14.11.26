@@ -99,6 +99,102 @@
   --rd-hl: #f2c811;
 }
 
+.rd[data-theme="bordeaux"] {
+  color-scheme: light;
+  --rd-bg: #f6efef;
+  --rd-sf: #ffffff;
+  --rd-tx: #1e1010;
+  --rd-mu: #6b5353;
+  --rd-bd: #e5d5d5;
+  --rd-ac: #6b1102;
+  --rd-hd: #6b1102;
+  --rd-hl: #e4d2d2;
+}
+
+.rd[data-theme="gris-fonce"] {
+  color-scheme: dark;
+  --rd-bg: #2b2d31;
+  --rd-sf: #35383e;
+  --rd-tx: #f3f4f6;
+  --rd-mu: #a1a1aa;
+  --rd-bd: #40434b;
+  --rd-ac: #71717a;
+  --rd-hd: #25272b;
+  --rd-hl: #a1a1aa;
+}
+
+.rd[data-theme="claire"] {
+  color-scheme: light;
+  --rd-bg: #ffffff;
+  --rd-sf: #fbfbfc;
+  --rd-tx: #111827;
+  --rd-mu: #6b7280;
+  --rd-bd: #e5e7eb;
+  --rd-ac: #18181b;
+  --rd-hd: #18181b;
+  --rd-hl: #e5e7eb;
+}
+
+.rd[data-theme="marron"] {
+  color-scheme: light;
+  --rd-bg: #f4ede6;
+  --rd-sf: #fffdfb;
+  --rd-tx: #2a180d;
+  --rd-mu: #6b4c35;
+  --rd-bd: #e3d5c8;
+  --rd-ac: #6f3b1b;
+  --rd-hd: #6f3b1b;
+  --rd-hl: #e1d3c4;
+}
+
+.rd[data-theme="gris-clair"] {
+  color-scheme: light;
+  --rd-bg: #f8f7f6;
+  --rd-sf: #ffffff;
+  --rd-tx: #1c1917;
+  --rd-mu: #57534e;
+  --rd-bd: #e5e3df;
+  --rd-ac: #1f1f1f;
+  --rd-hd: #292524;
+  --rd-hl: #e4e1dc;
+}
+
+.rd[data-theme="noir"] {
+  color-scheme: dark;
+  --rd-bg: #202020;
+  --rd-sf: #2c2c2c;
+  --rd-tx: #f5f5f5;
+  --rd-mu: #a3a3a3;
+  --rd-bd: #323232;
+  --rd-ac: #737373;
+  --rd-hd: #1a1a1a;
+  --rd-hl: #a3a3a3;
+}
+
+.rd[data-theme="gris-moyen"] {
+  color-scheme: light;
+  --rd-bg: #eeede9;
+  --rd-sf: #ffffff;
+  --rd-tx: #1b1a19;
+  --rd-mu: #5c5a55;
+  --rd-bd: #dfddd7;
+  --rd-ac: #1f1f1f;
+  --rd-hd: #3b3a37;
+  --rd-hl: #dad7d1;
+}
+
+.rd[data-theme="noir-fonce"] {
+  color-scheme: dark;
+  --rd-bg: #191919;
+  --rd-sf: #262626;
+  --rd-tx: #fafafa;
+  --rd-mu: #a1a1aa;
+  --rd-bd: #2c2c2c;
+  --rd-ac: #646464;
+  --rd-hd: #121212;
+  --rd-hl: #a1a1aa;
+}
+
 /* En-tête */
 .rd-header {
   background: var(--rd-hd);

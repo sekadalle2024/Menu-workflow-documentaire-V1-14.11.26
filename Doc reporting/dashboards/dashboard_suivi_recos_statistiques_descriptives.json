@@ -1,0 +1,1177 @@
+{
+  "schema_version": "1.0.0",
+  "dashboard_id": "suivi-recos",
+  "titre": "Tableau de bord Analytique — Suivi des Recommandations d'Audit",
+  "exported_at": "2026-12-05T12:40:00Z",
+  "perimetre": {
+    "workflow_source": "Workflow (root-workflow)",
+    "exercice_actif": "2025",
+    "exercice_reference": "2024",
+    "total_recommandations_exercice_actif": 90,
+    "total_recommandations_reference_2024": 56,
+    "nombre_missions": 10,
+    "nombre_directions": 18,
+    "nombre_auditeurs": 4
+  },
+  "catalogue_natures_statistiques_descriptives": [
+    {
+      "numero": 1,
+      "id": "recos-kpis",
+      "nature_statistique_descriptive": "JAUGE & INDICATEURS EXÉCUTIFS",
+      "code_svg": "REC-01"
+    },
+    {
+      "numero": 2,
+      "id": "recos-donut",
+      "nature_statistique_descriptive": "GRAPHIQUE CIRCULAIRE (DONUT)",
+      "code_svg": "REC-02"
+    },
+    {
+      "numero": 3,
+      "id": "recos-matrix",
+      "nature_statistique_descriptive": "MATRICE DE CRITICITÉ (HEATMAP)",
+      "code_svg": "REC-03"
+    },
+    {
+      "numero": 4,
+      "id": "recos-missions",
+      "nature_statistique_descriptive": "BARRES EMPILÉES PAR MISSION",
+      "code_svg": "REC-04"
+    },
+    {
+      "numero": 5,
+      "id": "recos-timeline",
+      "nature_statistique_descriptive": "CHRONOLOGIE MENSUELLE MIXTE",
+      "code_svg": "REC-05"
+    },
+    {
+      "numero": 6,
+      "id": "recos-docs",
+      "nature_statistique_descriptive": "DISTRIBUTION DOCUMENTAIRE (D3)",
+      "code_svg": "REC-06"
+    },
+    {
+      "numero": 7,
+      "id": "recos-directions",
+      "nature_statistique_descriptive": "EXPOSITION PAR DIRECTION",
+      "code_svg": "REC-07"
+    },
+    {
+      "numero": 8,
+      "id": "recos-auditeurs",
+      "nature_statistique_descriptive": "PERFORMANCE PAR AUDITEUR",
+      "code_svg": "REC-08"
+    },
+    {
+      "numero": 9,
+      "id": "recos-watchlist-manager",
+      "nature_statistique_descriptive": "RADAR WATCHLIST & RELANCES MANAGER",
+      "code_svg": "REC-09"
+    }
+  ],
+  "composants": [
+    {
+      "numero": 1,
+      "code_svg": "REC-01",
+      "id": "recos-kpis",
+      "nature_statistique_descriptive": "JAUGE & INDICATEURS EXÉCUTIFS",
+      "description_statistique_descriptive": {
+        "titre": "Taux de Mise en Œuvre & Indicateurs Clés",
+        "nature_du_composant": "Jauge semi-circulaire comparant la performance à la cible de 75 % et cinq cartes KPI exécutives sur le portefeuille initial.",
+        "ce_qu_il_explique": "Mesure l'avancement global des recommandations, l'écart par rapport à l'exercice précédent (2024), l'exposition critique non clôturée, les reports de délai, la complétude probante des collections et l'avancement de la revue Manager.",
+        "constats_cles_initiaux": [
+          "Taux de réalisation : 45,6 % (41/90 clôturées) contre une cible Comité d'Audit de 75 % et une référence 2024 de 73,2 % (41/56), soit un écart de -27,7 pts.",
+          "17 recommandation(s) Critique(s) ouverte(s) sur 36 critiques au total (47,2 % d'ouverture critique).",
+          "12 recommandation(s) avec report d'échéance effectif (13,3 % du portefeuille).",
+          "73 / 90 collections disposent d'au moins 1 justificatif (81,1 %), laissant 17 recommandations à 0 document.",
+          "41 / 90 recommandations validées en Revue Manager et 35 notes de revue ouvertes."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Écart positif vs 2024 (+pts) ou Taux >= 75 %",
+            "tonalite": "positive",
+            "interpretation": "Progression favorable par rapport à l'exercice précédent et atteinte de l'objectif du Comité d'Audit."
+          },
+          {
+            "condition_ou_etat": "Écart négatif vs 2024 (-pts) ou Critiques ouvertes > 0",
+            "tonalite": "critical",
+            "interpretation": "Ralentissement de la clôture ou exposition résiduelle sur des recommandations critiques nécessitant une escalade et une relance immédiate."
+          },
+          {
+            "condition_ou_etat": "Reports de délai effectifs > 0 ou Notes ouvertes > 0",
+            "tonalite": "warning",
+            "interpretation": "Un volume élevé de reports traduit un glissement des échéances initiales ; les notes ouvertes indiquent des points de revue Manager encore en suspens."
+          },
+          {
+            "condition_ou_etat": "Collections à 0 document > 0",
+            "tonalite": "warning",
+            "interpretation": "Absence de pièce justificative déposée dans la collection documentaire, empêchant la validation de clôture."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "total_recommandations": 90,
+        "cloturees_realisees": 41,
+        "ouvertes_restantes": 49,
+        "taux_mise_en_oeuvre_pct": 45.6,
+        "cible_comite_audit_pct": 75,
+        "ecart_vs_cible_pts": -29.4,
+        "reference_2024": {
+          "total": 56,
+          "realisees": 41,
+          "taux_pct": 73.2
+        },
+        "delta_vs_2024_pts": -27.7,
+        "critiques_ouvertes": {
+          "nombre_ouvertes": 17,
+          "total_critiques": 36,
+          "taux_ouverture_pct": 47.2
+        },
+        "reports_delai": {
+          "reports_effectifs_avec_date": 12,
+          "taux_report_effectif_pct": 13.3,
+          "mentions_neant": 78,
+          "note_technique_kpi_brut": "Le champ texte reportDelai est non vide sur les 90 fiches car 78 fiches portent la mention 'Néant' ; 12 fiches ont une date de report calendaire effective."
+        },
+        "collections_justifiees": {
+          "avec_au_moins_1_doc": 73,
+          "a_0_doc": 17,
+          "taux_couverture_pct": 81.1
+        },
+        "revue_manager": {
+          "validees": 41,
+          "a_revoir": 49,
+          "taux_validation_pct": 45.6,
+          "notes_revue_ouvertes": 35
+        }
+      }
+    },
+    {
+      "numero": 2,
+      "code_svg": "REC-02",
+      "id": "recos-donut",
+      "nature_statistique_descriptive": "GRAPHIQUE CIRCULAIRE (DONUT)",
+      "description_statistique_descriptive": {
+        "titre": "Répartition par Statut des Recommandations",
+        "nature_du_composant": "Graphique en anneau ventilant les 90 recommandations de l'exercice selon les 4 états du workflow.",
+        "ce_qu_il_explique": "Permet d'apprécier la part des recommandations définitivement soldées face à celles en attente de revue, reportées ou non réalisées.",
+        "constats_cles_initiaux": [
+          "Réalisé : 41 recos (45,6 %).",
+          "En attente : 23 recos (25,6 %).",
+          "Non réalisé : 14 recos (15,6 %).",
+          "Reporté : 12 recos (13,3 %)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Réalisé (Vert)",
+            "tonalite": "positive",
+            "interpretation": "Action menée à terme et validée. Représente le taux effectif de clôture du portefeuille."
+          },
+          {
+            "condition_ou_etat": "En attente (Bleu)",
+            "tonalite": "negative",
+            "interpretation": "Travaux engagés ou en attente de revue Manager / preuve complémentaire ; levier rapide d'amélioration du taux de clôture."
+          },
+          {
+            "condition_ou_etat": "Reporté (Orange)",
+            "tonalite": "warning",
+            "interpretation": "Échéance initiale non tenue et décalée à une nouvelle date de report."
+          },
+          {
+            "condition_ou_etat": "Non réalisé (Rouge)",
+            "tonalite": "critical",
+            "interpretation": "Aucune avancée probante à date : constitue la priorité absolue de relance."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "total": 90,
+        "segments": [
+          {
+            "statut": "Réalisé",
+            "count": 41,
+            "pct": 45.6,
+            "couleur": "#107C10"
+          },
+          {
+            "statut": "En attente",
+            "count": 23,
+            "pct": 25.6,
+            "couleur": "#118DFF"
+          },
+          {
+            "statut": "Reporté",
+            "count": 12,
+            "pct": 13.3,
+            "couleur": "#E66C37"
+          },
+          {
+            "statut": "Non réalisé",
+            "count": 14,
+            "pct": 15.6,
+            "couleur": "#D13438"
+          }
+        ],
+        "synthese_binaire": {
+          "cloturees": 41,
+          "cloturees_pct": 45.6,
+          "non_cloturees": 49,
+          "non_cloturees_pct": 54.4
+        }
+      }
+    },
+    {
+      "numero": 3,
+      "code_svg": "REC-03",
+      "id": "recos-matrix",
+      "nature_statistique_descriptive": "MATRICE DE CRITICITÉ (HEATMAP)",
+      "description_statistique_descriptive": {
+        "titre": "Matrice Risque × Statut",
+        "nature_du_composant": "Tableau thermique croisant les 3 niveaux de risque (Critique, Majeur, Modéré) et les 4 statuts d'avancement (Non réalisé, Reporté, En attente, Réalisé).",
+        "ce_qu_il_explique": "Identifie l'exposition résiduelle la plus grave : toute concentration dans les cellules haut-gauche (Critique × Non réalisé et Critique × Reporté) appelle une escalade immédiate auprès de la Direction Générale et du Comité d'Audit.",
+        "constats_cles_initiaux": [
+          "Critique × Non réalisé : 4 reco(s).",
+          "Critique × Reporté : 4 reco(s).",
+          "Critique × En attente : 9 reco(s).",
+          "Critique × Réalisé : 19 reco(s) sur 36.",
+          "Majeur : 17 réalisées sur 40 (9 Non réalisé, 5 Reporté, 9 En attente)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Cases rouges/orange vives (Critique × Non réalisé / Reporté)",
+            "tonalite": "critical",
+            "interpretation": "Risque majeur non couvert pour l'entreprise. Exige un plan d'action correctif immédiat et un suivi rapproché."
+          },
+          {
+            "condition_ou_etat": "Cases bleues (Critique / Majeur × En attente)",
+            "tonalite": "warning",
+            "interpretation": "Gisement de clôture immédiate sous réserve de finaliser la revue Manager et le contrôle des justificatifs."
+          },
+          {
+            "condition_ou_etat": "Cases vertes (Réalisé)",
+            "tonalite": "positive",
+            "interpretation": "Risques maîtrisés grâce à la mise en œuvre effective des recommandations."
+          },
+          {
+            "condition_ou_etat": "Valeur 0",
+            "tonalite": "neutral",
+            "interpretation": "Aucune recommandation dans cette combinaison risque/statut."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "lignes_par_criticite": [
+          {
+            "criticite": "Critique",
+            "Non réalisé": 4,
+            "Reporté": 4,
+            "En attente": 9,
+            "Réalisé": 19,
+            "Total": 36,
+            "taux_cloture_pct": 52.8
+          },
+          {
+            "criticite": "Majeur",
+            "Non réalisé": 9,
+            "Reporté": 5,
+            "En attente": 9,
+            "Réalisé": 17,
+            "Total": 40,
+            "taux_cloture_pct": 42.5
+          },
+          {
+            "criticite": "Modéré",
+            "Non réalisé": 1,
+            "Reporté": 3,
+            "En attente": 5,
+            "Réalisé": 5,
+            "Total": 14,
+            "taux_cloture_pct": 35.7
+          }
+        ],
+        "totaux_colonnes": {
+          "Non réalisé": 14,
+          "Reporté": 12,
+          "En attente": 23,
+          "Réalisé": 41,
+          "Total": 90
+        }
+      }
+    },
+    {
+      "numero": 4,
+      "code_svg": "REC-04",
+      "id": "recos-missions",
+      "nature_statistique_descriptive": "BARRES EMPILÉES PAR MISSION",
+      "description_statistique_descriptive": {
+        "titre": "Avancement par Mission d'Audit",
+        "nature_du_composant": "Histogramme horizontal empilé classant les 10 missions d'audit selon le nombre de recommandations critiques encore ouvertes puis non réalisées.",
+        "ce_qu_il_explique": "Permet d'identifier rapidement quelles missions d'audit concentrent le plus de points critiques non soldés et nécessitent un pilotage prioritaire.",
+        "constats_cles_initiaux": [
+          "10 missions analysées sur l'exercice 2025 (9 recommandations par mission).",
+          "Mission la plus exposée : 'Audit Systèmes d'Information, Sécurité & PCA' avec 4 critiques ouvertes et seulement 3/9 réalisées (33,3 %).",
+          "Trois missions cumulent à elles seules 10 des 17 critiques ouvertes (SI/PCA : 4, Ventes : 3, Crédits : 3).",
+          "Seule mission à 0 critique ouverte : 'Audit Conformité LBC-FT, Gouvernance & Juridique' (5/9 réalisées)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Segment vert dominant (>= 50 % réalisées) et critOpen = 0",
+            "tonalite": "positive",
+            "interpretation": "La majorité des recommandations de la mission sont réalisées et aucun risque critique ne reste ouvert."
+          },
+          {
+            "condition_ou_etat": "critOpen >= 3 ou taux de réalisation < 40 %",
+            "tonalite": "critical",
+            "interpretation": "Mission à forte exposition résiduelle nécessitant une réunion de recadrage avec le directeur de pôle."
+          },
+          {
+            "condition_ou_etat": "Segments rouge / orange étendus",
+            "tonalite": "warning",
+            "interpretation": "Accumulation de retards (Reporté) ou d'inaction (Non réalisé) sur le périmètre de la mission."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "nombre_missions": 10,
+        "missions": [
+          {
+            "rang": 1,
+            "mission": "Audit Systèmes d'Information, Sécurité & PCA",
+            "total": 9,
+            "realise": 3,
+            "enAttente": 3,
+            "reporte": 2,
+            "nonRealise": 1,
+            "critOpen": 4,
+            "taux_realisation_pct": 33.3
+          },
+          {
+            "rang": 2,
+            "mission": "Audit Cycle Ventes, Facturation & Clients",
+            "total": 9,
+            "realise": 4,
+            "enAttente": 2,
+            "reporte": 1,
+            "nonRealise": 2,
+            "critOpen": 3,
+            "taux_realisation_pct": 44.4
+          },
+          {
+            "rang": 3,
+            "mission": "Audit Crédits, Garanties & Contentieux",
+            "total": 9,
+            "realise": 3,
+            "enAttente": 4,
+            "reporte": 1,
+            "nonRealise": 1,
+            "critOpen": 3,
+            "taux_realisation_pct": 33.3
+          },
+          {
+            "rang": 4,
+            "mission": "Audit Cycle Trésorerie, Caisse & Banques",
+            "total": 9,
+            "realise": 4,
+            "enAttente": 2,
+            "reporte": 2,
+            "nonRealise": 1,
+            "critOpen": 2,
+            "taux_realisation_pct": 44.4
+          },
+          {
+            "rang": 5,
+            "mission": "Audit Comptable, Fiscal & États SYSCOHADA",
+            "total": 9,
+            "realise": 4,
+            "enAttente": 2,
+            "reporte": 1,
+            "nonRealise": 2,
+            "critOpen": 1,
+            "taux_realisation_pct": 44.4
+          },
+          {
+            "rang": 6,
+            "mission": "Audit Cycle Achats, Marchés & Fournisseurs",
+            "total": 9,
+            "realise": 5,
+            "enAttente": 1,
+            "reporte": 1,
+            "nonRealise": 2,
+            "critOpen": 1,
+            "taux_realisation_pct": 55.6
+          },
+          {
+            "rang": 7,
+            "mission": "Audit Immobilisations, CAPEX & Assurances",
+            "total": 9,
+            "realise": 5,
+            "enAttente": 1,
+            "reporte": 1,
+            "nonRealise": 2,
+            "critOpen": 1,
+            "taux_realisation_pct": 55.6
+          },
+          {
+            "rang": 8,
+            "mission": "Audit Cycle Paie, RH & Personnel",
+            "total": 9,
+            "realise": 4,
+            "enAttente": 3,
+            "reporte": 1,
+            "nonRealise": 1,
+            "critOpen": 1,
+            "taux_realisation_pct": 44.4
+          },
+          {
+            "rang": 9,
+            "mission": "Audit Cycle Stocks, Entrepôts & Qualité",
+            "total": 9,
+            "realise": 4,
+            "enAttente": 3,
+            "reporte": 1,
+            "nonRealise": 1,
+            "critOpen": 1,
+            "taux_realisation_pct": 44.4
+          },
+          {
+            "rang": 10,
+            "mission": "Audit Conformité LBC-FT, Gouvernance & Juridique",
+            "total": 9,
+            "realise": 5,
+            "enAttente": 2,
+            "reporte": 1,
+            "nonRealise": 1,
+            "critOpen": 0,
+            "taux_realisation_pct": 55.6
+          }
+        ]
+      }
+    },
+    {
+      "numero": 5,
+      "code_svg": "REC-05",
+      "id": "recos-timeline",
+      "nature_statistique_descriptive": "CHRONOLOGIE MENSUELLE MIXTE",
+      "description_statistique_descriptive": {
+        "titre": "Chronologie Échéances vs Reports",
+        "nature_du_composant": "Graphique combiné (barres mensuelles + courbe) comparant les échéances initiales, les reports accordés et les clôtures effectives de janvier à décembre.",
+        "ce_qu_il_explique": "Met en évidence les mois de pic d'échéances et la dérive temporelle lorsque les reports s'accumulent au-delà de la fenêtre initiale.",
+        "constats_cles_initiaux": [
+          "Total échéances initiales recensées : 90, concentrées de février à juin avec un pic en mars (26) et avril/mai (24 chacun).",
+          "100 % des échéances de février (13/13) et mars (26/26) ont été réalisées à échéance.",
+          "Chute brutale à partir d'avril (seulement 2 réalisées sur 24 échéances) et mai (0/24).",
+          "Les 12 reports accordés s'étalent de mai à septembre avec un pic en juillet (5 reports) et un report tardif en septembre (2)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Courbe verte superposée aux barres bleues (ex. Fév et Mar)",
+            "tonalite": "positive",
+            "interpretation": "Respect intégral des échéances initiales (clôture dans le mois prévu)."
+          },
+          {
+            "condition_ou_etat": "Décrochage courbe verte vs barres bleues (ex. Avr et Mai)",
+            "tonalite": "critical",
+            "interpretation": "Goulot d'étranglement opérationnel ou retard de validation sur les vagues d'échéances récentes."
+          },
+          {
+            "condition_ou_etat": "Barres orange > Barres bleues sur un mois (ex. Juil à Sep)",
+            "tonalite": "warning",
+            "interpretation": "Concentration de reports accordés hors période initiale : glissement calendaire significatif jusqu'au 3e trimestre."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "total_echeances_initiales": 90,
+        "total_reports_accordes": 12,
+        "total_realisees_a_echeance": 41,
+        "series_mensuelles": [
+          {
+            "mois": "Jan",
+            "echeance_initiale": 0,
+            "report_accorde": 0,
+            "realisees_a_echeance": 0
+          },
+          {
+            "mois": "Fév",
+            "echeance_initiale": 13,
+            "report_accorde": 0,
+            "realisees_a_echeance": 13
+          },
+          {
+            "mois": "Mar",
+            "echeance_initiale": 26,
+            "report_accorde": 0,
+            "realisees_a_echeance": 26
+          },
+          {
+            "mois": "Avr",
+            "echeance_initiale": 24,
+            "report_accorde": 0,
+            "realisees_a_echeance": 2
+          },
+          {
+            "mois": "Mai",
+            "echeance_initiale": 24,
+            "report_accorde": 1,
+            "realisees_a_echeance": 0
+          },
+          {
+            "mois": "Juin",
+            "echeance_initiale": 3,
+            "report_accorde": 3,
+            "realisees_a_echeance": 0
+          },
+          {
+            "mois": "Juil",
+            "echeance_initiale": 0,
+            "report_accorde": 5,
+            "realisees_a_echeance": 0
+          },
+          {
+            "mois": "Août",
+            "echeance_initiale": 0,
+            "report_accorde": 1,
+            "realisees_a_echeance": 0
+          },
+          {
+            "mois": "Sep",
+            "echeance_initiale": 0,
+            "report_accorde": 2,
+            "realisees_a_echeance": 0
+          },
+          {
+            "mois": "Oct",
+            "echeance_initiale": 0,
+            "report_accorde": 0,
+            "realisees_a_echeance": 0
+          },
+          {
+            "mois": "Nov",
+            "echeance_initiale": 0,
+            "report_accorde": 0,
+            "realisees_a_echeance": 0
+          },
+          {
+            "mois": "Déc",
+            "echeance_initiale": 0,
+            "report_accorde": 0,
+            "realisees_a_echeance": 0
+          }
+        ]
+      }
+    },
+    {
+      "numero": 6,
+      "code_svg": "REC-06",
+      "id": "recos-docs",
+      "nature_statistique_descriptive": "DISTRIBUTION DOCUMENTAIRE (D3)",
+      "description_statistique_descriptive": {
+        "titre": "Couverture des Preuves (0 à 4 documents)",
+        "nature_du_composant": "Distribution D3 à barres proportionnelles mesurant le nombre de pièces justificatives déposées par collection (de 0 à 4 documents).",
+        "ce_qu_il_explique": "Vérifie la solidité probante des dossiers de suivi et isole les recommandations sans aucun justificatif déposé.",
+        "constats_cles_initiaux": [
+          "17 recommandations (19 %) ne disposent d'aucun justificatif (0 document).",
+          "73 recommandations (81,1 %) disposent d'au moins 1 document, dont 36 dossiers solides à 3 ou 4 documents (40 %)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "0 document (Rouge)",
+            "tonalite": "critical",
+            "interpretation": "Absence totale de preuve. Toute recommandation sans pièce justificative ne peut pas être clôturée et doit faire l'objet d'une relance documentaire."
+          },
+          {
+            "condition_ou_etat": "1 à 2 documents (Orange / Bleu)",
+            "tonalite": "warning",
+            "interpretation": "Dossier partiellement documenté : vérifier la suffisance probante lors de la revue Manager."
+          },
+          {
+            "condition_ou_etat": "3 à 4 documents (Violet / Vert)",
+            "tonalite": "positive",
+            "interpretation": "Dossier probant et complet permettant une validation sereine par la Direction de l'Audit."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "total_recommandations": 90,
+        "avec_au_moins_1_document": 73,
+        "sans_document": 17,
+        "distribution": [
+          {
+            "nb_documents": 0,
+            "libelle": "0 document (sans justificatif)",
+            "count": 17,
+            "pct": 19
+          },
+          {
+            "nb_documents": 1,
+            "libelle": "1 document",
+            "count": 13,
+            "pct": 14
+          },
+          {
+            "nb_documents": 2,
+            "libelle": "2 documents",
+            "count": 24,
+            "pct": 27
+          },
+          {
+            "nb_documents": 3,
+            "libelle": "3 documents",
+            "count": 19,
+            "pct": 21
+          },
+          {
+            "nb_documents": 4,
+            "libelle": "4 documents",
+            "count": 17,
+            "pct": 19
+          }
+        ]
+      }
+    },
+    {
+      "numero": 7,
+      "code_svg": "REC-07",
+      "id": "recos-directions",
+      "nature_statistique_descriptive": "EXPOSITION PAR DIRECTION",
+      "description_statistique_descriptive": {
+        "titre": "Avancement & Exposition par Direction",
+        "nature_du_composant": "Histogramme horizontal groupé (Chart.js) comparant pour chacune des 18 directions les recommandations réalisées vs ouvertes, triées par criticité ouverte décroissante.",
+        "ce_qu_il_explique": "Identifie les directions opérationnelles les plus exposées en volume de recommandations ouvertes et en risques critiques non soldés.",
+        "constats_cles_initiaux": [
+          "La Direction Financière et Comptable concentre 40 % du portefeuille (36/90 recos) dont 18 ouvertes et 5 critiques ouvertes.",
+          "La Direction des Systèmes d'Information arrive en 2e position critique avec 4 critiques ouvertes sur 9 recos (6 ouvertes au total).",
+          "Quatre directions affichent 100 % de clôture sur leur périmètre (Moyens Généraux, Technique & Qualité, Opérations, Conformité)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "open = 0 et critOpen = 0",
+            "tonalite": "positive",
+            "interpretation": "Portefeuille direction intégralement soldé et justifié."
+          },
+          {
+            "condition_ou_etat": "critOpen >= 2 (barres rouges)",
+            "tonalite": "critical",
+            "interpretation": "Forte exposition critique : la direction doit rendre compte devant le Comité Exécutif / Comité d'Audit."
+          },
+          {
+            "condition_ou_etat": "open > realise avec critOpen <= 1",
+            "tonalite": "warning",
+            "interpretation": "Retard global de mise en œuvre nécessitant un accompagnement et des relances ciblées."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "nombre_directions": 18,
+        "directions": [
+          {
+            "direction": "Direction Financière et Comptable",
+            "total": 36,
+            "realise": 18,
+            "open": 18,
+            "critOpen": 5,
+            "withDocs": 29,
+            "taux_cloture_pct": 50
+          },
+          {
+            "direction": "Direction des Systèmes d'Information",
+            "total": 9,
+            "realise": 3,
+            "open": 6,
+            "critOpen": 4,
+            "withDocs": 7,
+            "taux_cloture_pct": 33.3
+          },
+          {
+            "direction": "Direction des Achats & Logistique",
+            "total": 8,
+            "realise": 2,
+            "open": 6,
+            "critOpen": 2,
+            "withDocs": 5,
+            "taux_cloture_pct": 25
+          },
+          {
+            "direction": "Direction Commerciale",
+            "total": 5,
+            "realise": 1,
+            "open": 4,
+            "critOpen": 2,
+            "withDocs": 4,
+            "taux_cloture_pct": 20
+          },
+          {
+            "direction": "Direction des Ressources Humaines",
+            "total": 8,
+            "realise": 4,
+            "open": 4,
+            "critOpen": 1,
+            "withDocs": 6,
+            "taux_cloture_pct": 50
+          },
+          {
+            "direction": "Direction des Risques",
+            "total": 3,
+            "realise": 1,
+            "open": 2,
+            "critOpen": 1,
+            "withDocs": 3,
+            "taux_cloture_pct": 33.3
+          },
+          {
+            "direction": "Direction des Engagements",
+            "total": 1,
+            "realise": 0,
+            "open": 1,
+            "critOpen": 1,
+            "withDocs": 1,
+            "taux_cloture_pct": 0
+          },
+          {
+            "direction": "Direction Juridique & Engagements",
+            "total": 1,
+            "realise": 0,
+            "open": 1,
+            "critOpen": 1,
+            "withDocs": 1,
+            "taux_cloture_pct": 0
+          },
+          {
+            "direction": "Direction Juridique",
+            "total": 4,
+            "realise": 2,
+            "open": 2,
+            "critOpen": 0,
+            "withDocs": 4,
+            "taux_cloture_pct": 50
+          },
+          {
+            "direction": "Direction de l'Audit Interne",
+            "total": 5,
+            "realise": 4,
+            "open": 1,
+            "critOpen": 0,
+            "withDocs": 5,
+            "taux_cloture_pct": 80
+          },
+          {
+            "direction": "Direction Réseau & Agences",
+            "total": 2,
+            "realise": 1,
+            "open": 1,
+            "critOpen": 0,
+            "withDocs": 1,
+            "taux_cloture_pct": 50
+          },
+          {
+            "direction": "Direction Technique & Comptable",
+            "total": 1,
+            "realise": 0,
+            "open": 1,
+            "critOpen": 0,
+            "withDocs": 0,
+            "taux_cloture_pct": 0
+          },
+          {
+            "direction": "Direction Technique",
+            "total": 1,
+            "realise": 0,
+            "open": 1,
+            "critOpen": 0,
+            "withDocs": 1,
+            "taux_cloture_pct": 0
+          },
+          {
+            "direction": "Direction du Contrôle Permanent",
+            "total": 1,
+            "realise": 0,
+            "open": 1,
+            "critOpen": 0,
+            "withDocs": 1,
+            "taux_cloture_pct": 0
+          },
+          {
+            "direction": "Direction des Moyens Généraux",
+            "total": 2,
+            "realise": 2,
+            "open": 0,
+            "critOpen": 0,
+            "withDocs": 2,
+            "taux_cloture_pct": 100
+          },
+          {
+            "direction": "Direction Technique & Qualité",
+            "total": 1,
+            "realise": 1,
+            "open": 0,
+            "critOpen": 0,
+            "withDocs": 1,
+            "taux_cloture_pct": 100
+          },
+          {
+            "direction": "Direction des Opérations",
+            "total": 1,
+            "realise": 1,
+            "open": 0,
+            "critOpen": 0,
+            "withDocs": 1,
+            "taux_cloture_pct": 100
+          },
+          {
+            "direction": "Direction de la Conformité",
+            "total": 1,
+            "realise": 1,
+            "open": 0,
+            "critOpen": 0,
+            "withDocs": 1,
+            "taux_cloture_pct": 100
+          }
+        ]
+      }
+    },
+    {
+      "numero": 8,
+      "code_svg": "REC-08",
+      "id": "recos-auditeurs",
+      "nature_statistique_descriptive": "PERFORMANCE PAR AUDITEUR",
+      "description_statistique_descriptive": {
+        "titre": "Performance & Portefeuille par Auditeur",
+        "nature_du_composant": "Tableau comparatif des portefeuilles suivis par auditeur (volume total, clôtures réalisées, critiques ouvertes et validations Manager).",
+        "ce_qu_il_explique": "Mesure la répartition de charge interne au sein de la Direction de l'Audit et l'avancement des revues de clôture par responsable de suivi.",
+        "constats_cles_initiaux": [
+          "Auditeur 1 suit le plus grand volume (33 recos) avec 48,5 % de clôture (16/33) et 8 critiques ouvertes.",
+          "Auditeur 2 suit 28 recos (39,3 % clôturées, 5 critiques ouvertes).",
+          "Auditeur 3 suit 25 recos (44,0 % clôturées, 4 critiques ouvertes).",
+          "Auditeur Senior supervise 4 recos stratégiques (75,0 % clôturées, 0 critique ouverte)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Taux de clôture >= 70 % et critOpen = 0",
+            "tonalite": "positive",
+            "interpretation": "Portefeuille maîtrisé et régulièrement revu."
+          },
+          {
+            "condition_ou_etat": "critOpen >= 4 sur un auditeur",
+            "tonalite": "warning",
+            "interpretation": "Charge critique concentrée nécessitant un appui du Manager pour débloquer les revues en attente."
+          },
+          {
+            "condition_ou_etat": "Écart important entre réalisées et revues Manager",
+            "tonalite": "negative",
+            "interpretation": "Backlog de validation interne à résorber."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "auditeurs": [
+          {
+            "auditor": "Auditeur 1",
+            "total": 33,
+            "realised": 16,
+            "taux_realisation_pct": 48.5,
+            "critOpen": 8,
+            "reviewed": 16
+          },
+          {
+            "auditor": "Auditeur 2",
+            "total": 28,
+            "realised": 11,
+            "taux_realisation_pct": 39.3,
+            "critOpen": 5,
+            "reviewed": 11
+          },
+          {
+            "auditor": "Auditeur 3",
+            "total": 25,
+            "realised": 11,
+            "taux_realisation_pct": 44,
+            "critOpen": 4,
+            "reviewed": 11
+          },
+          {
+            "auditor": "Auditeur Senior",
+            "total": 4,
+            "realised": 3,
+            "taux_realisation_pct": 75,
+            "critOpen": 0,
+            "reviewed": 3
+          }
+        ]
+      }
+    },
+    {
+      "numero": 9,
+      "code_svg": "REC-09",
+      "id": "recos-watchlist-manager",
+      "nature_statistique_descriptive": "RADAR WATCHLIST & RELANCES MANAGER",
+      "description_statistique_descriptive": {
+        "titre": "Watchlist Manager & Top Responsables à relancer",
+        "nature_du_composant": "Radar opérationnel listant les alertes prioritaires (critiques non réalisées, critiques reportées, réalisations sans preuve, critiques en attente de revue Manager) et le classement des responsables audités ayant le plus de points ouverts.",
+        "ce_qu_il_explique": "Transforme le constat analytique en liste d'actions immédiates de relance par courriel et de revue Manager ciblée.",
+        "constats_cles_initiaux": [
+          "17 alertes actives au total : 8 critiques (4 Non réalisées à 0 doc + 4 Reportées) et 9 critiques en attente de validation Manager.",
+          "Aucune recommandation 'Réalisé' sans preuve (0 doc) n'est détectée sur cet exercice.",
+          "En tête des responsables audités à relancer : Chef Comptable (3 ouvertes dont 1 critique) et Trésorier Général (2 ouvertes dont 1 critique)."
+        ],
+        "regles_interpretation": [
+          {
+            "condition_ou_etat": "Alerte de sévérité 'critical' (Critique Non réalisée / Reportée)",
+            "tonalite": "critical",
+            "interpretation": "Action d'escalade et de relance formelle requise sans délai auprès du pilote audité."
+          },
+          {
+            "condition_ou_etat": "Alerte de sévérité 'warning' (Critique en attente de validation Manager)",
+            "tonalite": "warning",
+            "interpretation": "Goulot interne ou preuve finale à contrôler par le Manager d'audit pour prononcer la clôture."
+          },
+          {
+            "condition_ou_etat": "0 alerte active",
+            "tonalite": "positive",
+            "interpretation": "Conformité totale du portefeuille critique et des pièces probantes."
+          }
+        ]
+      },
+      "valeurs_actuelles": {
+        "total_alertes": 17,
+        "repartition_severite": {
+          "critical": 8,
+          "warning": 9
+        },
+        "alertes": [
+          {
+            "refRecos": "Recos-TRE-04-2025",
+            "intituleRecos": "Respect strict du plafond d'encaisse et convoyage",
+            "mission": "Audit Cycle Trésorerie, Caisse & Banques",
+            "direction": "Direction Financière et Comptable",
+            "responsable": "Trésorier Général",
+            "severity": "critical",
+            "reason": "Critique reportée au 30/06/2025",
+            "delai": "30/04/2025",
+            "reportDelai": "30/06/2025"
+          },
+          {
+            "refRecos": "Recos-TRE-05-2025",
+            "intituleRecos": "Exigence de pièces probantes avant paiement caisse",
+            "mission": "Audit Cycle Trésorerie, Caisse & Banques",
+            "direction": "Direction Financière et Comptable",
+            "responsable": "Responsable Régie Dépenses",
+            "severity": "critical",
+            "reason": "Critique Non réalisée · 0 doc",
+            "delai": "15/05/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-ACH-01-2025",
+            "intituleRecos": "Blocage système du fractionnement des commandes",
+            "mission": "Audit Cycle Achats, Marchés & Fournisseurs",
+            "direction": "Direction des Achats & Logistique",
+            "responsable": "Directeur des Achats",
+            "severity": "critical",
+            "reason": "Critique Non réalisée · 0 doc",
+            "delai": "30/04/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-VTE-01-2025",
+            "intituleRecos": "Suppression des carnets manuels et rapprochement BL/Ventes",
+            "mission": "Audit Cycle Ventes, Facturation & Clients",
+            "direction": "Direction Commerciale",
+            "responsable": "Directeur Commercial & Logistique",
+            "severity": "warning",
+            "reason": "Critique en attente de validation Manager",
+            "delai": "30/05/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-VTE-03-2025",
+            "intituleRecos": "Ségrégation stricte et validation duale des avoirs",
+            "mission": "Audit Cycle Ventes, Facturation & Clients",
+            "direction": "Direction Commerciale",
+            "responsable": "Responsable Administration Ventes",
+            "severity": "critical",
+            "reason": "Critique Non réalisée · 0 doc",
+            "delai": "15/04/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-VTE-07-2025",
+            "intituleRecos": "Rapprochement journalier ventes comptant et caisse",
+            "mission": "Audit Cycle Ventes, Facturation & Clients",
+            "direction": "Direction Financière et Comptable",
+            "responsable": "Contrôleur de Gestion & Trésorier",
+            "severity": "warning",
+            "reason": "Critique en attente de validation Manager",
+            "delai": "15/05/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-DRH-09-2025",
+            "intituleRecos": "Paiement traçable par Mobile Money des journaliers",
+            "mission": "Audit Cycle Paie, RH & Personnel",
+            "direction": "Direction des Ressources Humaines",
+            "responsable": "Responsable Paie & Sites",
+            "severity": "warning",
+            "reason": "Critique en attente de validation Manager",
+            "delai": "30/05/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-IMM-05-2025",
+            "intituleRecos": "Transfert dès mise en service des encours 239",
+            "mission": "Audit Immobilisations, CAPEX & Assurances",
+            "direction": "Direction Financière et Comptable",
+            "responsable": "Responsable Projets & Comptable",
+            "severity": "warning",
+            "reason": "Critique en attente de validation Manager",
+            "delai": "15/05/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-STK-01-2025",
+            "intituleRecos": "Inventaires tournants et sécurisation des entrepôts",
+            "mission": "Audit Cycle Stocks, Entrepôts & Qualité",
+            "direction": "Direction des Achats & Logistique",
+            "responsable": "Directeur Logistique",
+            "severity": "warning",
+            "reason": "Critique en attente de validation Manager",
+            "delai": "30/05/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-CPT-01-2025",
+            "intituleRecos": "Zéro suspens mensuel sur les comptes d'attente 471",
+            "mission": "Audit Comptable, Fiscal & États SYSCOHADA",
+            "direction": "Direction Financière et Comptable",
+            "responsable": "Chef Comptable",
+            "severity": "warning",
+            "reason": "Critique en attente de validation Manager",
+            "delai": "15/05/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-CRE-01-2025",
+            "intituleRecos": "Contrôle documentaire bloquant avant déblocage",
+            "mission": "Audit Crédits, Garanties & Contentieux",
+            "direction": "Direction des Engagements",
+            "responsable": "Directeur des Engagements",
+            "severity": "warning",
+            "reason": "Critique en attente de validation Manager",
+            "delai": "15/05/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-CRE-02-2025",
+            "intituleRecos": "Inscription préalable effective des hypothèques",
+            "mission": "Audit Crédits, Garanties & Contentieux",
+            "direction": "Direction Juridique & Engagements",
+            "responsable": "Responsable Sûretés & Juridique",
+            "severity": "warning",
+            "reason": "Critique en attente de validation Manager",
+            "delai": "31/05/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-CRE-05-2025",
+            "intituleRecos": "Respect du ratio prudentiel de division des risques",
+            "mission": "Audit Crédits, Garanties & Contentieux",
+            "direction": "Direction des Risques",
+            "responsable": "Directeur des Risques",
+            "severity": "critical",
+            "reason": "Critique reportée au 31/07/2025",
+            "delai": "30/04/2025",
+            "reportDelai": "31/07/2025"
+          },
+          {
+            "refRecos": "Recos-DSI-02-2025",
+            "intituleRecos": "Désactivation immédiate des accès des sortants",
+            "mission": "Audit Systèmes d'Information, Sécurité & PCA",
+            "direction": "Direction des Systèmes d'Information",
+            "responsable": "Responsable Sécurité IT (RSSI)",
+            "severity": "critical",
+            "reason": "Critique reportée au 30/06/2025",
+            "delai": "30/04/2025",
+            "reportDelai": "30/06/2025"
+          },
+          {
+            "refRecos": "Recos-DSI-04-2025",
+            "intituleRecos": "Suppression des comptes génériques et MFA",
+            "mission": "Audit Systèmes d'Information, Sécurité & PCA",
+            "direction": "Direction des Systèmes d'Information",
+            "responsable": "RSSI",
+            "severity": "warning",
+            "reason": "Critique en attente de validation Manager",
+            "delai": "15/05/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-DSI-05-2025",
+            "intituleRecos": "Activation des logs d'audit sur tables sensibles",
+            "mission": "Audit Systèmes d'Information, Sécurité & PCA",
+            "direction": "Direction des Systèmes d'Information",
+            "responsable": "Administrateur BDD & DSI",
+            "severity": "critical",
+            "reason": "Critique Non réalisée · 0 doc",
+            "delai": "15/04/2025",
+            "reportDelai": "Néant"
+          },
+          {
+            "refRecos": "Recos-DSI-09-2025",
+            "intituleRecos": "Formalisation et test annuel du PCA",
+            "mission": "Audit Systèmes d'Information, Sécurité & PCA",
+            "direction": "Direction des Systèmes d'Information",
+            "responsable": "DSI & Directeur des Risques",
+            "severity": "critical",
+            "reason": "Critique reportée au 30/09/2025",
+            "delai": "30/05/2025",
+            "reportDelai": "30/09/2025"
+          }
+        ],
+        "top_responsables_a_relancer": [
+          {
+            "responsable": "Chef Comptable",
+            "direction": "Direction Financière et Comptable",
+            "email": "chef.comptable@afb-ci.com",
+            "openCount": 3,
+            "critOpen": 1
+          },
+          {
+            "responsable": "Trésorier Général",
+            "direction": "Direction Financière et Comptable",
+            "email": "tresorier@afb-ci.com",
+            "openCount": 2,
+            "critOpen": 1
+          },
+          {
+            "responsable": "Responsable Régie Dépenses",
+            "direction": "Direction Financière et Comptable",
+            "email": "regie.caisse@afb-ci.com",
+            "openCount": 1,
+            "critOpen": 1
+          },
+          {
+            "responsable": "Directeur des Achats",
+            "direction": "Direction des Achats & Logistique",
+            "email": "dir.achats@afb-ci.com",
+            "openCount": 1,
+            "critOpen": 1
+          },
+          {
+            "responsable": "Directeur Commercial & Logistique",
+            "direction": "Direction Commerciale",
+            "email": "dir.commerciale@afb-ci.com",
+            "openCount": 1,
+            "critOpen": 1
+          },
+          {
+            "responsable": "Responsable Administration Ventes",
+            "direction": "Direction Commerciale",
+            "email": "adv@afb-ci.com",
+            "openCount": 1,
+            "critOpen": 1
+          }
+        ]
+      }
+    }
+  ],
+  "trigramme": "REC"
+}

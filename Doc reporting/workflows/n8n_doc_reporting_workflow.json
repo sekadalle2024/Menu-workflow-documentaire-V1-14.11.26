@@ -1,0 +1,199 @@
+{
+  "name": "E-audit — Génération Rapport DOCX Automatisé (JSON -> SVG -> DOCX)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "doc-reporting/generate",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook-trigger",
+      "name": "Webhook Trigger Reporting",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [180, 300],
+      "webhookId": "doc-reporting-generate"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst body = $input.first().json.body || $input.first().json || {};\nconst dashboardId = body.dashboard_id || 'suivi-recos';\nconst composant = body.Composant || body.composant || 'TOUS';\nconst theme = body.theme || 'light';\nconst useEditedSvg = Boolean(body.use_edited_svg);\nconst baseDir = body.base_dir || 'Doc reporting';\n\nconst dashboardFiles = {\n  'suivi-recos': `${baseDir}/dashboards/dashboard_suivi_recos_statistiques_descriptives.json`,\n  'plan-audit': `${baseDir}/dashboards/dashboard_plan_audit_statistiques_descriptives.json`,\n  'mission-audit': `${baseDir}/dashboards/dashboard_mission_audit_statistiques_descriptives.json`,\n  'execution-plan': `${baseDir}/dashboards/dashboard_execution_plan_statistiques_descriptives.json`,\n  'recos-synthese': `${baseDir}/dashboards/dashboard_recos_synthese_statistiques_descriptives.json`\n};\n\nconst fallbackPath = `${baseDir}/dashboard_suivi_recos_statistiques_descriptives.json`;\nconst dashPath = fs.existsSync(dashboardFiles[dashboardId]) ? dashboardFiles[dashboardId] : fallbackPath;\nconst registryPath = `${baseDir}/svg/svg_registry.json`;\n\nconst dashboardJson = JSON.parse(fs.readFileSync(dashPath, 'utf-8'));\nconst svgRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, 'utf-8')) : { composants: {} };\n\nreturn [{\n  json: {\n    dashboard_id: dashboardId,\n    Composant: composant,\n    theme,\n    use_edited_svg: useEditedSvg,\n    base_dir: baseDir,\n    dashboard_path: dashPath,\n    registry_path: registryPath,\n    dashboard_json: dashboardJson,\n    svg_registry: svgRegistry\n  }\n}];"
+      },
+      "id": "node-load-context",
+      "name": "Charger Dashboard JSON & Registre SVG",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Identifiant du dashboard : {{ $json.dashboard_id }}\nVariable utilisateur [Composant] : {{ $json.Composant }}\n\nRegistre SVG :\n{{ JSON.stringify($json.svg_registry, null, 2) }}\n\nJSON du dashboard :\n{{ JSON.stringify($json.dashboard_json, null, 2) }}",
+        "options": {
+          "systemMessage": "Tu es Directeur de l'Audit Interne et Analyste Senior en reporting exécutif pour le Comité d'Audit. Tu appliques strictement la variable [Composant] : si [Composant] != 'TOUS', ne commente, ne cite et n'intègre que les composants listés dans [Composant]. Regroupe dynamiquement les composants retenus en chapitres thématiques selon la convergence de leurs métriques (jamais 1 composant = 1 chapitre figé). Dans chaque chapitre, renseigne impérativement les références exactes code_svg / codes_svg issues du registre svg_registry dans composants_lies et visuels_dashboard. Retourne uniquement un JSON valide sans texte ni balises markdown."
+        }
+      },
+      "id": "node-agent-analyst",
+      "name": "Agent Analyst Reporting",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4.1",
+        "options": {
+          "temperature": 0.2,
+          "responseFormat": "json_object"
+        }
+      },
+      "id": "node-llm-model",
+      "name": "LLM Analyst Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [720, 520]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst path = require('path');\nconst ctx = $('Charger Dashboard JSON & Registre SVG').first().json;\nconst rawOutput = $input.first().json.output || $input.first().json.text || $input.first().json;\n\nlet parsed;\nif (typeof rawOutput === 'string') {\n  const cleaned = rawOutput.replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/```\\s*$/i, '').trim();\n  parsed = JSON.parse(cleaned);\n} else {\n  parsed = rawOutput;\n}\n\nif (!parsed.metadata) parsed.metadata = {};\nparsed.metadata.dashboard_id = parsed.metadata.dashboard_id || ctx.dashboard_id;\n\nconst stamp = Date.now();\nconst tmpDir = path.join(ctx.base_dir, 'tmp');\nfs.mkdirSync(tmpDir, { recursive: true });\nconst reportJsonPath = path.join(tmpDir, `rapport_n8n_${ctx.dashboard_id}_${stamp}.json`);\nconst docxOutPath = path.join(ctx.base_dir, 'output', `Rapport_${ctx.dashboard_id}_${stamp}.docx`);\n\nfs.writeFileSync(reportJsonPath, JSON.stringify(parsed, null, 2), 'utf-8');\n\nreturn [{\n  json: {\n    dashboard_id: ctx.dashboard_id,\n    composant: ctx.Composant,\n    theme: ctx.theme,\n    use_edited_svg: ctx.use_edited_svg,\n    base_dir: ctx.base_dir,\n    dashboard_path: ctx.dashboard_path,\n    report_json_path: reportJsonPath,\n    docx_out_path: docxOutPath,\n    rapport_analyse: parsed\n  }\n}];"
+      },
+      "id": "node-save-analyst-json",
+      "name": "Valider & Sauvegarder JSON Analyst",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "command": "=node \"{{ $json.base_dir }}/generate_doc_report.mjs\" --dashboard-id=\"{{ $json.dashboard_id }}\" --dashboard=\"{{ $json.dashboard_path }}\" --report=\"{{ $json.report_json_path }}\" --composants=\"{{ $json.composant }}\" --theme=\"{{ $json.theme }}\" --out=\"{{ $json.docx_out_path }}\" {{ $json.use_edited_svg ? '--use-edited-svg' : '' }}"
+      },
+      "id": "node-exec-svg-docx",
+      "name": "Générer SVG & Compiler DOCX",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1260, 300]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "={{ $('Valider & Sauvegarder JSON Analyst').first().json.docx_out_path }}",
+        "options": {
+          "dataPropertyName": "data"
+        }
+      },
+      "id": "node-read-docx",
+      "name": "Lire Fichier DOCX Généré",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [1500, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "set",
+        "inputDataFieldName": "data",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              },
+              {
+                "name": "Content-Disposition",
+                "value": "=attachment; filename=\"Rapport_{{ $('Valider & Sauvegarder JSON Analyst').first().json.dashboard_id }}.docx\""
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-docx",
+      "name": "Retourner Rapport DOCX",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1740, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger Reporting": {
+      "main": [
+        [
+          {
+            "node": "Charger Dashboard JSON & Registre SVG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Charger Dashboard JSON & Registre SVG": {
+      "main": [
+        [
+          {
+            "node": "Agent Analyst Reporting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM Analyst Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent Analyst Reporting",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent Analyst Reporting": {
+      "main": [
+        [
+          {
+            "node": "Valider & Sauvegarder JSON Analyst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valider & Sauvegarder JSON Analyst": {
+      "main": [
+        [
+          {
+            "node": "Générer SVG & Compiler DOCX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Générer SVG & Compiler DOCX": {
+      "main": [
+        [
+          {
+            "node": "Lire Fichier DOCX Généré",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire Fichier DOCX Généré": {
+      "main": [
+        [
+          {
+            "node": "Retourner Rapport DOCX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

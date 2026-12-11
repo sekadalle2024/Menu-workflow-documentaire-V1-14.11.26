@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 568 640" width="568" height="640" data-design-system="E-audit" data-category="03 · Composants Principaux" data-motion-engine="remotion-three-paper-gsap">
+  <title>Panneau Coulissant Workflows</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="568" height="640" fill="#F4E5E7"/>
+  <g id="right-sliding-menu-shell" data-motion-node="right-sliding-menu-shell" data-motion-hint="slide-left">
+      <rect x="24" y="20" width="520" height="600" rx="14" fill="#19070B" stroke="#5C111E" filter="url(#ea-shadow-lg)"/>
+      <rect x="24" y="20" width="520" height="58" rx="14" fill="#5F0B14"/>
+      <text x="44" y="54" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Menu Coulissant Workflows · Arborescence &amp; API</text>
+      <g id="rsm-btn-api" data-motion-node="rsm-btn-api" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="40" y="92" width="150" height="32" rx="8" fill="#320A12" stroke="#8B0000" stroke-width="1"/>
+      <g transform="translate(51, 101) scale(0.583)" fill="none" stroke="#FECDD3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></g>
+      <text x="68" y="112" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FECDD3" text-anchor="start">Clés API / Session</text>
+    </g>
+      <g id="rsm-btn-expand" data-motion-node="rsm-btn-expand" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="200" y="92" width="112" height="32" rx="8" fill="#320A12" stroke="#5C111E" stroke-width="1"/>
+      
+      <text x="256" y="112" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFF1F2" text-anchor="middle">Tout déplier</text>
+    </g>
+      <g id="rsm-btn-export" data-motion-node="rsm-btn-export" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="322" y="92" width="120" height="32" rx="8" fill="#059669" stroke="#34D399" stroke-width="1"/>
+      <g transform="translate(333, 101) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></g>
+      <text x="350" y="112" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Exporter état</text>
+    </g>
+      <rect x="40" y="138" width="488" height="36" rx="8" fill="#110407" stroke="#5C111E"/>
+      <text x="54" y="160" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FDA4AF">Rechercher dans Workflow, Team Workflow, Service Audit…</text>
+      <g id="rsm-tree-preview" data-motion-node="rsm-tree-preview">
+        <rect x="40" y="190" width="488" height="36" rx="7" fill="#320A12"/><text x="56" y="212" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#FFF1F2">▸ Workflow (Banque Atlantique UMOA · 2024–2026)</text>
+        <rect x="58" y="232" width="470" height="34" rx="7" fill="#590E1A" stroke="#FB7185"/><text x="74" y="253" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFFFFF">▾ Exercice 2026 · Audit Trésorerie · AA200</text>
+        <rect x="76" y="272" width="452" height="32" rx="7" fill="#280A11"/><text x="92" y="292" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">📄 Phase de terrain-test (Feuille couverture 9 tables)</text>
+        <rect x="76" y="310" width="452" height="32" rx="7" fill="#280A11"/><text x="92" y="330" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#FECDD3">📄 LA FRAP = Feuille de Révélation (6 tables)</text>
+        <rect x="40" y="354" width="488" height="36" rx="7" fill="#320A12"/><text x="56" y="376" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#FFF1F2">▸ Team Workflow (Équipe Multi-Auditeurs)</text>
+        <rect x="40" y="396" width="488" height="36" rx="7" fill="#320A12"/><text x="56" y="418" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#FFF1F2">▸ Service audit et risques (SAR · 12 Natures)</text>
+      </g>
+      <rect x="40" y="454" width="488" height="146" rx="10" fill="#110407" stroke="#5C111E"/>
+      <text x="56" y="478" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#FDA4AF">SQLite v17 · Statut persistance locale</text>
+      <text x="56" y="504" font-family="JetBrains Mono, monospace" font-size="11" fill="#F1F5F9">Base : aionui.db · Signature : [OHA] · Port : 3000</text>
+      <text x="56" y="528" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="#CBD5E1">3 racines · 12 natures · Clic droit pour Menu Contextuel complet</text>
+    </g>
+</svg>

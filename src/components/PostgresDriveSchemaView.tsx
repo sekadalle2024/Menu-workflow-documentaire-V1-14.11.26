@@ -137,7 +137,7 @@ export const PostgresDriveSchemaView: React.FC<PostgresDriveSchemaViewProps> = (
     : 'Workflow / Exercice / Workflow X / Activité audit / Section / Sous-section / Document';
 
   return (
-    <div className="space-y-6">
+    <div data-demo-id="postgres-drive-root" className="space-y-6">
       {/* En-tête & sélecteur SQLite v17 vs PostgreSQL */}
       <section className="rounded-xl border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">

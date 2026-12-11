@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0.0",
+  "report_id": "rapport-dynamique-execution-plan-08h",
+  "metadata": {
+    "dashboard_id": "execution-plan",
+    "titre": "Rapport Exécutif — Pilotage Quotidien 08h/j, Capacité (+ETP) & Performance Auditeurs",
+    "sous_titre": "Analyse consolidée des 888 tâches, conformité CRIPP et arbitrage budgétaire [EXE-01 à EXE-04]",
+    "date_generation": "2026-12-06T17:25:00Z",
+    "source_donnees": "dashboard_execution_plan_statistiques_descriptives.json",
+    "composant_variable_utilisee": "TOUS",
+    "composants_retenus_codes": ["EXE-01", "EXE-02", "EXE-03", "EXE-04"],
+    "composants_retenus_numeros": [1, 2, 3, 4],
+    "nombre_chapitres_dynamiques": 2,
+    "visuels_dashboard_integres": true,
+    "nombre_visuels_integres": 4,
+    "logique_structuration": "Chapitre 1 croise l'exécution globale (EXE-01) et la soutenabilité capacitaire (+ETP / CRIPP : EXE-03) ; Chapitre 2 relie la charge Gantt quotidienne (EXE-02) aux évaluations individuelles /100 (EXE-04)."
+  },
+  "synthese_executive": {
+    "verdict_global": "SOUS TENSION CAPACITAIRE · CRIPP 100 %",
+    "points_cles": [
+      "63 % d'avancement sur 888 tâches (558 clôturées), 2 643,8h pointées sur 4 032h planifiées avec un écart net favorable de -44,2h et 0 tâche bloquée.",
+      "Conformité CRIPP exemplaire à 100 % (558 évaluations conformes) malgré une charge projetée (3 987,8h) excédant largement la fenêtre de 10j à 4 ETP (320h -> 1 246 %).",
+      "3 profils Exceptionnel >= 96/100 (JFK 97, TAK 96, OHA 96) contrastant avec deux écarts horaires positifs à recadrer sur SEK (74/100, +33,6h) et MGR (73/100, +23,2h)."
+    ]
+  },
+  "chapitres": [
+    {
+      "numero_chapitre": 1,
+      "titre_chapitre": "Exécution Globale, Conformité CRIPP & Arbitrage Capacitaire (+ETP)",
+      "axe_thematique": "Soutenabilité du portefeuille de 888 tâches en régime 08h/j",
+      "composants_lies": [
+        { "code_svg": "EXE-01", "numero": 1, "id": "exec-kpi", "nature_statistique_descriptive": "PILOTAGE QUOTIDIEN · RÉGIME 08H/J", "titre": "Bandeau KPI d’Exécution & Charge temps réel" },
+        { "code_svg": "EXE-03", "numero": 3, "id": "exec-manager-recrutement", "nature_statistique_descriptive": "CAPACITÉ & ARBITRAGE BUDGÉTAIRE (+ETP)", "titre": "Pilotage Manager, CRIPP & Recrutement" }
+      ],
+      "visuels_dashboard": [
+        { "id_visuel": "vis_exe_01", "titre": "[EXE-01] Bandeau KPI d'Exécution & Charge temps réel", "codes_svg": ["EXE-01"], "composants_numeros": [1], "type_visuel": "6 cartes KPI temps réel" },
+        { "id_visuel": "vis_exe_03", "titre": "[EXE-03] Capacité 10j vs Charge Projetée & CRIPP", "codes_svg": ["EXE-03"], "composants_numeros": [3], "type_visuel": "Jauge capacitaire & KPI +ETP" }
+      ],
+      "justification_regroupement_par_metriques": "EXE-01 affiche le besoin théorique de +45,85 ETP et les 100 % CRIPP que EXE-03 détaille arithmétiquement : 3 987,8h de charge résiduelle rapportées à une fenêtre de 10 jours (320h pour 4 ETP) génèrent un déficit de 3 667,8h nécessitant l'étalement plurimensuel.",
+      "tableaux_et_metriques_consolides": {
+        "arbitrage_capacitaire": [
+          { "parametre": "Capacité équipe (4 ETP × 10j × 8h)", "valeur": "320h", "interpretation": "Fenêtre opérationnelle de quinzaine" },
+          { "parametre": "Charge annuelle projetée", "valeur": "3 987,8h", "interpretation": "Utilisation théorique 1 246 % sur 10j" },
+          { "parametre": "Écart horaire net & Dépassements", "valeur": "-44,2h (20 tâches en dépassement)", "interpretation": "Efficience globale maintenue" },
+          { "parametre": "Conformité CRIPP", "valeur": "100 % (558 contrôles)", "interpretation": "Qualité méthodologique intacte" }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": ["Écart net favorable de -44,2h, 0 tâche bloquée et 100 % de conformité CRIPP."],
+        "points_vigilance": ["20 tâches présentent un dépassement unitaire devant être surveillé."],
+        "alertes_critiques": ["L'absorption du reste à faire en 10 jours étant impossible (1 246 % d'utilisation), un lissage sur ~12,5 quinzaines ou un renfort ETP s'impose."]
+      },
+      "decisions_et_actions_chapitre": [
+        "Échelonner officiellement la charge de 3 987,8h sur l'ensemble de l'exercice et suivre mensuellement les 20 tâches en dépassement."
+      ]
+    },
+    {
+      "numero_chapitre": 2,
+      "titre_chapitre": "Répartition Gantt par Auditeur & Scorecards Individuelles (/100)",
+      "axe_thematique": "Performance individuelle, efficience temps et coaching",
+      "composants_lies": [
+        { "code_svg": "EXE-02", "numero": 2, "id": "exec-gantt", "nature_statistique_descriptive": "GANTT QUOTIDIEN · SURCHARGES PAR AUDITEUR", "titre": "Diagramme de Gantt Quotidien & Surcharges" },
+        { "code_svg": "EXE-04", "numero": 4, "id": "exec-evaluation", "nature_statistique_descriptive": "PERFORMANCE INDIVIDUELLE · SCORE /100", "titre": "Dashboard d’Évaluation Annuelle des Auditeurs" }
+      ],
+      "visuels_dashboard": [
+        { "id_visuel": "vis_exe_02", "titre": "[EXE-02] Gantt Quotidien Planifié vs Pointé par Auditeur", "codes_svg": ["EXE-02"], "composants_numeros": [2], "type_visuel": "Barres comparatives auditeurs" },
+        { "id_visuel": "vis_exe_04", "titre": "[EXE-04] Scorecards Évaluation Annuelle /100 (5 auditeurs)", "codes_svg": ["EXE-04"], "composants_numeros": [4], "type_visuel": "5 fiches individuelles /100" }
+      ],
+      "justification_regroupement_par_metriques": "Les écarts horaires mesurés par auditeur dans le Gantt EXE-02 (-68h pour TAK, -26,4h pour JFK, +33,6h pour SEK, +23,2h pour MGR) expliquent directement la hiérarchie des scores /100 calculés dans EXE-04.",
+      "tableaux_et_metriques_consolides": {
+        "evaluation_5_auditeurs": [
+          { "auditeur": "JFK · Auditeur Confirmé", "score": "97/100", "statut": "Exceptionnel", "taches": "114/184", "ecart_h": "-26,4h", "efficience": "105 %" },
+          { "auditeur": "TAK · Auditeur Junior", "score": "96/100", "statut": "Exceptionnel", "taches": "142/238", "ecart_h": "-68,0h", "efficience": "110 %" },
+          { "auditeur": "OHA · Auditeur Interne", "score": "96/100", "statut": "Exceptionnel", "taches": "132/222", "ecart_h": "-6,6h", "efficience": "101 %" },
+          { "auditeur": "SEK · Senior Audit", "score": "74/100", "statut": "Conforme", "taches": "96/132", "ecart_h": "+33,6h", "efficience": "93 %" },
+          { "auditeur": "MGR · Manager Revue", "score": "73/100", "statut": "Conforme", "taches": "74/112", "ecart_h": "+23,2h", "efficience": "94 %" }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": ["Aucune surcharge journalière sur la fenêtre courante de 10 jours ouvrés et 3 auditeurs au-dessus de 96/100."],
+        "points_vigilance": ["SEK (+33,6h) et MGR (+23,2h) absorbent des dépassements sur les tâches complexes de seniorisation et de revue."],
+        "alertes_critiques": ["Écart de 24 points de performance entre JFK (97) et MGR (73) dû aux glissements horaires de supervision."]
+      },
+      "decisions_et_actions_chapitre": [
+        "Recalibrer les budgets alloués aux tâches de revue Manager et de seniorisation (SEK, MGR)."
+      ]
+    }
+  ],
+  "plan_actions_consolide": [
+    { "priorite": "P1 — Planification", "chapitres_sources": ["Chapitre 1 (EXE-01, EXE-03)"], "constat_chiffre": "3 987,8h projetées vs 320h/quinzaine", "action_requise": "Planifier le lissage annuel ou valider un renfort budgétaire ciblé", "impact_attendu": "Maîtrise du reste à faire sans dégrader les 100 % CRIPP", "responsable": "Directeur de l'Audit Interne" },
+    { "priorite": "P2 — Coaching & Calibration", "chapitres_sources": ["Chapitre 2 (EXE-02, EXE-04)"], "constat_chiffre": "SEK (+33,6h) et MGR (+23,2h)", "action_requise": "Revoir la dotation horaire des tâches seniors et de supervision", "impact_attendu": "Rééquilibrage des scores vers >= 85/100", "responsable": "Managers Audit" }
+  ]
+}

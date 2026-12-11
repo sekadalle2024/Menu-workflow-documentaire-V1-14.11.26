@@ -97,6 +97,8 @@ interface MissionStepTableViewerProps {
   isLocked?: boolean;
   externalTables?: ParsedBaseTable[];
   onExternalTablesChange?: (nextTables: ParsedBaseTable[], reason: string) => void;
+  externalDocument?: MissionStepDocumentData | null;
+  onExternalDocumentChange?: (nextDoc: MissionStepDocumentData, reason: string) => void;
   onShareStep?: (node: WorkflowTreeNode, tables: ParsedBaseTable[]) => void;
   hideSendToChat?: boolean;
   refreshKey?: number;
@@ -123,6 +125,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   isLocked = false,
   externalTables,
   onExternalTablesChange,
+  externalDocument,
+  onExternalDocumentChange,
   onShareStep,
   hideSendToChat = false,
   refreshKey = 0,
@@ -192,6 +196,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
   const [sheetRenameDraft, setSheetRenameDraft] = useState<string>('');
 
   const prevNodeIdRef = useRef<string | null>(null);
+  const prevInitialViewModeRef = useRef<'tables' | 'document' | undefined>(initialViewMode);
   const editingCellRef = useRef(editingCell);
   editingCellRef.current = editingCell;
   const tablesRef = useRef(tables);
@@ -302,21 +307,30 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         return;
       }
       const db = loadEAuditSqliteDb(session);
-      const savedDoc = getStepDocumentFromSqlite(db, node);
+      const savedDoc = externalDocument ?? getStepDocumentFromSqlite(db, node);
       const nextDoc = savedDoc
         ? syncDocumentWithTables(savedDoc, normalizedExternal)
         : buildDefaultMissionStepReportDocument(node, normalizedExternal, session.client, wordBodyText);
+      const viewModeChanged = prevInitialViewModeRef.current !== initialViewMode;
+      prevInitialViewModeRef.current = initialViewMode;
       if (
         !isNodeChanged &&
         JSON.stringify(normalizedExternal) === JSON.stringify(tablesRef.current)
       ) {
-        setDocData((prev) => prev ?? nextDoc);
+        if (externalDocument) {
+          setDocData(syncDocumentWithTables(externalDocument, normalizedExternal));
+        } else {
+          setDocData((prev) => prev ?? nextDoc);
+        }
+        if (viewModeChanged && initialViewMode) {
+          setViewMode(initialViewMode);
+        }
         return;
       }
       setTables(normalizedExternal);
       setDocData(nextDoc);
       setSqliteRow(null);
-      if (isNodeChanged) {
+      if (isNodeChanged || viewModeChanged) {
         if (initialViewMode) {
           setViewMode(initialViewMode);
         } else if (savedDoc?.sourceFileName) {
@@ -358,21 +372,22 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         setViewMode('tables');
       }
     }
-  }, [node, session.client, refreshKey, externalTables, initialViewMode, wordBodyText]);
+  }, [node, session.client, refreshKey, externalTables, externalDocument, initialViewMode, wordBodyText]);
 
   useEffect(() => {
-    if (!rowMenu && !openHeaderSubmenu) return;
+    if (!rowMenu && !openHeaderSubmenu && !showStepMenuRecherche) return;
     const handleMouseDown = (e: MouseEvent) => {
       if (rowMenu && rowMenuRef.current && !rowMenuRef.current.contains(e.target as Node)) {
         setRowMenu(null);
         setOpenRowSubmenu(null);
       }
       if (
-        openHeaderSubmenu &&
+        (openHeaderSubmenu || showStepMenuRecherche) &&
         headerMenuWrapRef.current &&
         !headerMenuWrapRef.current.contains(e.target as Node)
       ) {
         setOpenHeaderSubmenu(null);
+        setShowStepMenuRecherche(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -380,6 +395,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         setRowMenu(null);
         setOpenRowSubmenu(null);
         setOpenHeaderSubmenu(null);
+        setShowStepMenuRecherche(false);
       }
     };
     window.addEventListener('mousedown', handleMouseDown);
@@ -388,7 +404,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
       window.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [rowMenu, openHeaderSubmenu]);
+  }, [rowMenu, openHeaderSubmenu, showStepMenuRecherche]);
 
   const openRowContextMenu = (
     clientX: number,
@@ -462,6 +478,11 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
       session.client
     );
     setSqliteRow(messageRow);
+    if (onExternalDocumentChange) {
+      onExternalDocumentChange(withTs, reason);
+      setLastSyncNote('Document synchronisé');
+      return;
+    }
     setLastSyncNote(`Document sauvegardé (${messageRow.id})`);
   };
 
@@ -1147,13 +1168,20 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
     ? '#5C0A0A'
     : activeTheme.tableHeadDivider;
   const reportTintColBg =
-    activeTheme.id === 'rose'
+    activeTheme.id === 'rose' || activeTheme.id === 'sombre'
       ? '#FDF0F6'
-      : activeTheme.id === 'marron'
+      : activeTheme.id === 'marron' || activeTheme.id === 'marron-sable'
       ? '#F6EFEA'
-      : activeTheme.id === 'bleu' || activeTheme.id === 'automatique'
+      : activeTheme.id === 'bleu' || activeTheme.id === 'automatique' || activeTheme.id === 'clair'
       ? '#EFF6FF'
-      : activeTheme.id === 'noir' || activeTheme.id === 'graphite'
+      : activeTheme.id === 'noir' ||
+        activeTheme.id === 'graphite' ||
+        activeTheme.id === 'noir-mat' ||
+        activeTheme.id === 'noir-fonce' ||
+        activeTheme.id === 'gris-fonce' ||
+        activeTheme.id === 'gris-clair' ||
+        activeTheme.id === 'gris-moyen' ||
+        activeTheme.id === 'claire'
       ? '#F4F4F5'
       : activeTheme.id === 'vert'
       ? '#ECFDF5'
@@ -1197,7 +1225,7 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
       } ${flushTop ? 'p-0' : 'p-3 lg:p-4'}`}
     >
       <div
-        className={`flex min-h-0 flex-1 flex-col overflow-hidden bg-white text-slate-900 ${
+        className={`flex min-h-0 flex-1 flex-col overflow-visible bg-white text-slate-900 ${
           flushTop
             ? 'rounded-none border-0 shadow-none'
             : 'rounded-lg border border-slate-700 shadow-lg'
@@ -1206,6 +1234,8 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
         {/* Barre supérieure sobre 1 ligne : Titre + Menu & Recherche + Fermer */}
         <div
           className={`flex shrink-0 items-center justify-between gap-3 px-3.5 text-xs ${
+            flushTop ? '' : 'rounded-t-lg'
+          } ${
             embeddedInChat
               ? 'border-b border-slate-200 bg-slate-50/90 text-slate-800 py-1.5'
               : `wf-step-topbar ${compactHeader ? 'py-2' : 'py-2.5'}`
@@ -1286,43 +1316,657 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
               onChange={(e) => void handleExcelFileChange(e)}
             />
 
-            <button
-              type="button"
-              aria-expanded={showStepMenuRecherche}
-              onClick={() => {
-                setShowStepMenuRecherche((v) => !v);
-                setOpenHeaderSubmenu(null);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                embeddedInChat
-                  ? showStepMenuRecherche ||
-                    stepSearchQuery.trim().length > 0 ||
-                    editingEnabled ||
-                    viewMode === 'document'
-                    ? 'border-[#7A1C1C]/40 bg-[#FAF1F0] text-[#7A1C1C]'
-                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                  : showStepMenuRecherche ||
-                    stepSearchQuery.trim().length > 0 ||
-                    editingEnabled ||
-                    viewMode === 'document'
-                  ? 'border-white/60 bg-white text-slate-900 shadow-xs'
-                  : 'wf-step-topbar-btn border-white/25'
-              }`}
-            >
-              <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Menu &amp; Recherche</span>
-              {stepSearchQuery.trim().length > 0 && (
-                <span className="rounded bg-slate-900/10 px-1 font-mono text-[10px]">
-                  filtre
-                </span>
-              )}
-              <ChevronDown
-                className={`h-3 w-3 transition-transform ${
-                  showStepMenuRecherche ? 'rotate-180' : ''
+            <div ref={headerMenuWrapRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={showStepMenuRecherche}
+                onClick={() => {
+                  setShowStepMenuRecherche((v) => !v);
+                  setOpenHeaderSubmenu(null);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  embeddedInChat
+                    ? showStepMenuRecherche ||
+                      stepSearchQuery.trim().length > 0 ||
+                      editingEnabled ||
+                      viewMode === 'document'
+                      ? 'border-[#7A1C1C]/40 bg-[#FAF1F0] text-[#7A1C1C]'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                    : showStepMenuRecherche ||
+                      stepSearchQuery.trim().length > 0 ||
+                      editingEnabled ||
+                      viewMode === 'document'
+                    ? 'border-white/60 bg-white text-slate-900 shadow-xs'
+                    : 'wf-step-topbar-btn border-white/25'
                 }`}
-                aria-hidden="true"
-              />
-            </button>
+              >
+                <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Menu &amp; Recherche</span>
+                {stepSearchQuery.trim().length > 0 && (
+                  <span className="rounded bg-slate-900/10 px-1 font-mono text-[10px]">
+                    filtre
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform ${
+                    showStepMenuRecherche ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showStepMenuRecherche && (
+                <div
+                  role="menu"
+                  aria-label="Menu et recherche de l'étape de mission"
+                  className="absolute right-0 top-full z-50 mt-1.5 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white text-xs text-slate-800 shadow-2xl"
+                >
+                  {/* Recherche en tête de liste */}
+                  <div className="border-b border-slate-200 p-2.5">
+                    <div className="relative">
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={stepSearchQuery}
+                        onChange={(e) => setStepSearchQuery(e.target.value)}
+                        placeholder="Rechercher une rubrique, valeur ou ligne..."
+                        aria-label="Rechercher dans les tables de l'étape"
+                        className="w-full rounded-md border border-slate-300 bg-slate-50 py-1.5 pr-7 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-2 focus:outline-blue-600"
+                      />
+                      {stepSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setStepSearchQuery('')}
+                          aria-label="Effacer la recherche"
+                          className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Liste verticale ordonnée */}
+                  <div className="max-h-[min(520px,70vh)] overflow-y-auto divide-y divide-slate-200">
+                    {/* Affichage */}
+                    <div className="py-1">
+                      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Affichage
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={viewMode === 'tables'}
+                        onClick={() => {
+                          setViewMode('tables');
+                          setShowStepMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Table2 className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span className={viewMode === 'tables' ? 'font-semibold' : ''}>Tables</span>
+                        </span>
+                        {viewMode === 'tables' && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={viewMode === 'document'}
+                        onClick={() => {
+                          setViewMode('document');
+                          setShowStepMenuRecherche(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <BookOpen className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span className={viewMode === 'document' ? 'font-semibold' : ''}>
+                            Document Word ({paginatedPages.length}p.)
+                          </span>
+                        </span>
+                        {viewMode === 'document' && (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Import & Export */}
+                    <div className="py-1">
+                      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Import &amp; Export
+                      </div>
+                      {!isLocked && (
+                        <div>
+                          <button
+                            type="button"
+                            disabled={importingDoc}
+                            aria-expanded={openHeaderSubmenu === 'import'}
+                            onClick={() =>
+                              setOpenHeaderSubmenu((prev) => (prev === 'import' ? null : 'import'))
+                            }
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2.5">
+                              {importingDoc ? (
+                                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-600" aria-hidden="true" />
+                              ) : (
+                                <FileUp className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                              )}
+                              <span>{importingDoc ? 'Import en cours...' : 'Importer étape mission'}</span>
+                            </span>
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
+                                openHeaderSubmenu === 'import' ? 'rotate-180' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </button>
+
+                          {openHeaderSubmenu === 'import' && (
+                            <div className="border-t border-slate-200 bg-slate-50 py-1 pl-3">
+                              <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                                Sans [Modélisation design] (Standard)
+                              </div>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => triggerDocImportPicker('without-design')}
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                              >
+                                <FileText className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                                <span>Word · Tables (.doc / .docx)</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => triggerReportDocImportPicker('without-design')}
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                              >
+                                <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden="true" />
+                                <span>Word · Rapport (.doc / .docx)</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => triggerExcelImportPicker('without-design')}
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                              >
+                                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                                <span>Excel (.xlsx / .xls)</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => triggerExcelImportPicker('without-design')}
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                              >
+                                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+                                <span>Excel · Multi-onglets (.xlsx / .xls)</span>
+                              </button>
+
+                              <div className="my-1 border-t border-slate-200" />
+                              <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                                Avec [Modélisation design]
+                              </div>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => triggerDocImportPicker('with-design', selectedDesignPreset)}
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                              >
+                                <FileText className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                                <span>Word · Tables + Design (.doc / .docx)</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() =>
+                                  triggerReportDocImportPicker('with-design', selectedDesignPreset)
+                                }
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                              >
+                                <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden="true" />
+                                <span>Word · Rapport + Design (.doc / .docx)</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => triggerExcelImportPicker('with-design', selectedDesignPreset)}
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                              >
+                                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                                <span>Excel + Design (.xlsx / .xls)</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => triggerExcelImportPicker('with-design', selectedDesignPreset)}
+                                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                              >
+                                <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-teal-600" aria-hidden="true" />
+                                <span>Excel · Multi-onglets + Design (.xlsx)</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div>
+                        <button
+                          type="button"
+                          disabled={tables.length === 0 || exportingExcel}
+                          aria-expanded={openHeaderSubmenu === 'export'}
+                          onClick={() =>
+                            setOpenHeaderSubmenu((prev) => (prev === 'export' ? null : 'export'))
+                          }
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            {exportingExcel ? (
+                              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-slate-500" aria-hidden="true" />
+                            ) : (
+                              <FileDown className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                            )}
+                            <span>Exporter étape mission</span>
+                          </span>
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
+                              openHeaderSubmenu === 'export' ? 'rotate-180' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+
+                        {openHeaderSubmenu === 'export' && (
+                          <div className="border-t border-slate-200 bg-slate-50 py-1 pl-3">
+                            <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                              Sans [Modélisation design] (Standard)
+                            </div>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => handleExportStepToDoc('without-design')}
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <FileText className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                              <span>Word · Tables (.doc)</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => handleExportStepToDocReport('without-design')}
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden="true" />
+                              <span>Word · Rapport (.doc)</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => void handleExportStepToExcel('without-design')}
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                              <span>Excel (.xlsx)</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => void handleExportStepToExcel('without-design')}
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+                              <span>Excel · Multi-onglets (.xlsx)</span>
+                            </button>
+
+                            <div className="my-1 border-t border-slate-200" />
+                            <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                              Avec [Modélisation design]
+                            </div>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => handleExportStepToDoc('with-design', selectedDesignPreset)}
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <FileText className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                              <span>Word · Tables + Design (.doc)</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() =>
+                                handleExportStepToDocReport('with-design', selectedDesignPreset)
+                              }
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden="true" />
+                              <span>Word · Rapport + Design (.doc)</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() =>
+                                void handleExportStepToExcel('with-design', selectedDesignPreset)
+                              }
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                              <span>Excel + Design (.xlsx)</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() =>
+                                void handleExportStepToExcel('with-design', selectedDesignPreset)
+                              }
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-teal-600" aria-hidden="true" />
+                              <span>Excel · Multi-onglets + Design (.xlsx)</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Modélisation design */}
+                    {!isLocked && (
+                      <div className="py-1">
+                        <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          Modélisation design
+                        </div>
+                        <button
+                          type="button"
+                          aria-expanded={openHeaderSubmenu === 'modelisation-design'}
+                          onClick={() =>
+                            setOpenHeaderSubmenu((prev) =>
+                              prev === 'modelisation-design' ? null : 'modelisation-design'
+                            )
+                          }
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Layers className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                            <span>[Modélisation design]</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                            <span>Workflow n8n</span>
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 transition-transform ${
+                                openHeaderSubmenu === 'modelisation-design' ? 'rotate-180' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </span>
+                        </button>
+
+                        {openHeaderSubmenu === 'modelisation-design' && (
+                          <div className="border-t border-slate-200 bg-slate-50 py-1 pl-3">
+                            {N8N_DESIGN_MODES.map((m) => {
+                              const ModeIcon =
+                                m.id === 'auto'
+                                  ? Wand2
+                                  : m.id === 'manuel'
+                                  ? Pencil
+                                  : m.id === 'intelligent'
+                                  ? Sparkles
+                                  : BookMarked;
+                              return (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    handleOpenN8nDesignMode(m.id);
+                                    setShowStepMenuRecherche(false);
+                                  }}
+                                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[11px] hover:bg-slate-100 cursor-pointer"
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <ModeIcon className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                                    <span>{m.tag}</span>
+                                  </span>
+                                  <ChevronRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                                </button>
+                              );
+                            })}
+                            {contextMenuDesignBlocks.length > 0 && (
+                              <>
+                                <div className="my-1 border-t border-slate-200" />
+                                <div className="px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                                  Blocs en cours ({contextMenuDesignBlocks.length})
+                                </div>
+                                <div className="max-h-32 overflow-y-auto">
+                                  {contextMenuDesignBlocks.map((blk, bIdx) => (
+                                    <button
+                                      key={blk.id}
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        handleOpenN8nDesignMode(activeN8nDesignMode, bIdx);
+                                        setShowStepMenuRecherche(false);
+                                      }}
+                                      className="flex w-full items-center justify-between gap-2 px-3 py-1 text-left text-[11px] text-slate-700 hover:bg-slate-100 cursor-pointer"
+                                    >
+                                      <span className="truncate">{blk.title}</span>
+                                      <span className="shrink-0 font-mono text-[10px] text-amber-700">
+                                        {blk.colonnesCouvertes.length}c
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={!stepHasAnyDesignModeling(tables)}
+                          onClick={() => handleToggleDesignModeling(false)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className={!stepHasAnyDesignModeling(tables) ? 'font-semibold' : ''}>
+                            Disposition Standard
+                          </span>
+                          {!stepHasAnyDesignModeling(tables) && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={stepHasAnyDesignModeling(tables)}
+                          onClick={() => handleToggleDesignModeling(true, selectedDesignPreset)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className={stepHasAnyDesignModeling(tables) ? 'font-semibold' : ''}>
+                            Disposition Design
+                          </span>
+                          {stepHasAnyDesignModeling(tables) && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          )}
+                        </button>
+
+                        <div className="flex items-center justify-between gap-2 px-3 py-2">
+                          <span className="text-slate-600">Modèle Design</span>
+                          <select
+                            aria-label="Modèle de [Modélisation design]"
+                            value={selectedDesignPreset}
+                            onChange={(e) => {
+                              const nextPreset = e.target.value as DesignModelingPresetId;
+                              setSelectedDesignPreset(nextPreset);
+                              if (stepHasAnyDesignModeling(tables)) {
+                                handleToggleDesignModeling(true, nextPreset);
+                              }
+                            }}
+                            className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-800 focus:outline-none cursor-pointer"
+                          >
+                            {DESIGN_MODELING_PRESETS.map((preset) => (
+                              <option key={preset.id} value={preset.id}>
+                                {preset.shortLabel}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Édition & Actions */}
+                    <div className="py-1">
+                      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Actions &amp; Outils
+                      </div>
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setEditingEnabled((prev) => !prev);
+                            setShowStepMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Pencil className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                            <span>{editingEnabled ? 'Édition active' : 'Éditer cellules'}</span>
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                              editingEnabled
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'text-slate-400'
+                            }`}
+                          >
+                            {editingEnabled ? 'Actif' : 'Inactif'}
+                          </span>
+                        </button>
+                      )}
+
+                      {onShareStep && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setShowStepMenuRecherche(false);
+                            onShareStep(node, tables);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Share2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                          <span>Partager</span>
+                        </button>
+                      )}
+
+                      {!hideSendToChat && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setShowStepMenuRecherche(false);
+                            onSendStepToChat(node, tables);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <MessageSquarePlus className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span>Envoyer au chat</span>
+                        </button>
+                      )}
+
+                      {!isLocked && (
+                        <>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              handleAddExcelSheetTab();
+                              setShowStepMenuRecherche(false);
+                            }}
+                            title="Ajouter un onglet Excel multi-tables"
+                            className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                            <span>Ajouter un onglet Excel</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              handleResetStepToDefault();
+                              setShowStepMenuRecherche(false);
+                            }}
+                            title="Restaurer le modèle initial de l'étape"
+                            className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                            <span>Réinitialiser</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Blocs Document Word */}
+                    {viewMode === 'document' && !isLocked && (
+                      <div className="py-1">
+                        <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          Document Word
+                        </div>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            handleAddDocBlock('heading-1');
+                            setShowStepMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Heading1
+                            className="h-3.5 w-3.5 shrink-0"
+                            style={{ color: reportBrandRed }}
+                            aria-hidden="true"
+                          />
+                          <span>+ Titre</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            handleAddDocBlock('paragraph');
+                            setShowStepMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Type className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span>+ Paragraphe</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            handleAddDocBlock('page-break');
+                            setShowStepMenuRecherche(false);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 cursor-pointer"
+                        >
+                          <SeparatorHorizontal className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <span>+ Saut de page</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             {!embeddedInChat && (
               <button
@@ -1336,562 +1980,6 @@ export const MissionStepTableViewer: React.FC<MissionStepTableViewerProps> = ({
             )}
           </div>
         </div>
-
-        {/* Section rétractable "Menu & Recherche" pour les boutons manuels et la recherche */}
-        {showStepMenuRecherche && (
-          <div
-            ref={headerMenuWrapRef}
-            className="relative z-30 shrink-0 space-y-2.5 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-800"
-          >
-            {/* Ligne 1 : Recherche + Sélecteur Tables / Document Word */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[210px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={stepSearchQuery}
-                  onChange={(e) => setStepSearchQuery(e.target.value)}
-                  placeholder="Rechercher une rubrique, valeur ou ligne dans cette étape..."
-                  aria-label="Rechercher dans les tables de l'étape"
-                  className="w-full rounded-md border border-slate-300 bg-white py-1.5 pr-7 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-blue-600"
-                />
-                {stepSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setStepSearchQuery('')}
-                    aria-label="Effacer la recherche"
-                    className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div
-                role="tablist"
-                aria-label="Mode d'affichage de l'étape de mission"
-                className="inline-flex items-center rounded-md border border-slate-300 bg-white p-0.5 shrink-0"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === 'tables'}
-                  onClick={() => setViewMode('tables')}
-                  className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    viewMode === 'tables'
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <Table2 className="h-3 w-3" aria-hidden="true" />
-                  <span>Tables</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === 'document'}
-                  onClick={() => setViewMode('document')}
-                  className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    viewMode === 'document'
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <BookOpen className="h-3 w-3" aria-hidden="true" />
-                  <span>Document Word ({paginatedPages.length}p.)</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Ligne 2 : Actions manuelles regroupées */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {!isLocked && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    disabled={importingDoc}
-                    aria-expanded={openHeaderSubmenu === 'import'}
-                    onClick={() =>
-                      setOpenHeaderSubmenu((prev) =>
-                        prev === 'import' ? null : 'import'
-                      )
-                    }
-                    className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-900 hover:bg-sky-100 disabled:opacity-60 whitespace-nowrap cursor-pointer"
-                  >
-                    {importingDoc ? (
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <FileUp className="h-3 w-3 text-sky-700" aria-hidden="true" />
-                    )}
-                    <span>{importingDoc ? 'Import en cours...' : 'Importer étape mission'}</span>
-                    <ChevronDown
-                      className={`h-3 w-3 transition-transform ${
-                        openHeaderSubmenu === 'import' ? 'rotate-180' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
-
-                  {openHeaderSubmenu === 'import' && (
-                    <div
-                      role="menu"
-                      aria-label="Sous-menu format d'import étape de mission"
-                      className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-[11px] text-slate-100 shadow-2xl"
-                    >
-                      <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                        Sans [Modélisation design] (Standard)
-                      </div>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => triggerDocImportPicker('without-design')}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                      >
-                        <FileText className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-                        <span>Word · Tables (.doc / .docx)</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => triggerReportDocImportPicker('without-design')}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                      >
-                        <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
-                        <span>Word · Rapport (.doc / .docx)</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => triggerExcelImportPicker('without-design')}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                        <span>Excel (.xlsx / .xls)</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => triggerExcelImportPicker('without-design')}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
-                        <span>Excel · Multi-onglets (.xlsx / .xls)</span>
-                      </button>
-
-                      <div className="my-1 border-t border-slate-800" />
-                      <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
-                        Avec [Modélisation design] (Multi-niveaux)
-                      </div>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => triggerDocImportPicker('with-design', selectedDesignPreset)}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
-                      >
-                        <FileText className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
-                        <span>Word · Tables + Design (.doc / .docx)</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() =>
-                          triggerReportDocImportPicker('with-design', selectedDesignPreset)
-                        }
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
-                      >
-                        <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-300" aria-hidden="true" />
-                        <span>Word · Rapport + Design (.doc / .docx)</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => triggerExcelImportPicker('with-design', selectedDesignPreset)}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
-                        <span>Excel + Design (.xlsx / .xls)</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => triggerExcelImportPicker('with-design', selectedDesignPreset)}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-teal-300" aria-hidden="true" />
-                        <span>Excel · Multi-onglets + Design (.xlsx)</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="relative">
-                <button
-                  type="button"
-                  disabled={tables.length === 0 || exportingExcel}
-                  aria-expanded={openHeaderSubmenu === 'export'}
-                  onClick={() =>
-                    setOpenHeaderSubmenu((prev) =>
-                      prev === 'export' ? null : 'export'
-                    )
-                  }
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap cursor-pointer"
-                >
-                  {exportingExcel ? (
-                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <FileDown className="h-3 w-3 text-slate-600" aria-hidden="true" />
-                  )}
-                  <span>Exporter étape mission</span>
-                  <ChevronDown
-                    className={`h-3 w-3 transition-transform ${
-                      openHeaderSubmenu === 'export' ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                {openHeaderSubmenu === 'export' && (
-                  <div
-                    role="menu"
-                    aria-label="Sous-menu format d'export étape de mission"
-                    className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-[11px] text-slate-100 shadow-2xl"
-                  >
-                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                      Sans [Modélisation design] (Standard)
-                    </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => handleExportStepToDoc('without-design')}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                    >
-                      <FileText className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-                      <span>Word · Tables (.doc)</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => handleExportStepToDocReport('without-design')}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                    >
-                      <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
-                      <span>Word · Rapport (.doc)</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void handleExportStepToExcel('without-design')}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                      <span>Excel (.xlsx)</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void handleExportStepToExcel('without-design')}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
-                      <span>Excel · Multi-onglets (.xlsx)</span>
-                    </button>
-
-                    <div className="my-1 border-t border-slate-800" />
-                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
-                      Avec [Modélisation design] (Multi-niveaux)
-                    </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => handleExportStepToDoc('with-design', selectedDesignPreset)}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
-                    >
-                      <FileText className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
-                      <span>Word · Tables + Design (.doc)</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() =>
-                        handleExportStepToDocReport('with-design', selectedDesignPreset)
-                      }
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
-                    >
-                      <BookOpen className="h-3.5 w-3.5 shrink-0 text-rose-300" aria-hidden="true" />
-                      <span>Word · Rapport + Design (.doc)</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void handleExportStepToExcel('with-design', selectedDesignPreset)}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
-                      <span>Excel + Design (.xlsx)</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void handleExportStepToExcel('with-design', selectedDesignPreset)}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-amber-100 hover:bg-slate-800 cursor-pointer"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-teal-300" aria-hidden="true" />
-                      <span>Excel · Multi-onglets + Design (.xlsx)</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {!isLocked && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    aria-expanded={openHeaderSubmenu === 'modelisation-design'}
-                    onClick={() =>
-                      setOpenHeaderSubmenu((prev) =>
-                        prev === 'modelisation-design' ? null : 'modelisation-design'
-                      )
-                    }
-                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                      openN8nDesignPanel
-                        ? 'border-amber-500 bg-amber-100 text-amber-950'
-                        : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                    }`}
-                  >
-                    <Layers className="h-3 w-3 text-amber-700" aria-hidden="true" />
-                    <span>[Modélisation design]</span>
-                    <ChevronDown className="h-3 w-3 opacity-80" aria-hidden="true" />
-                  </button>
-
-                  {openHeaderSubmenu === 'modelisation-design' && (
-                    <div
-                      role="menu"
-                      aria-label="Modes de Modélisation design"
-                      className="absolute left-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-xs text-slate-100 shadow-2xl"
-                    >
-                      <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
-                        Workflow n8n · Modélisation design
-                      </div>
-                      {N8N_DESIGN_MODES.map((m) => {
-                        const ModeIcon =
-                          m.id === 'auto'
-                            ? Wand2
-                            : m.id === 'manuel'
-                            ? Pencil
-                            : m.id === 'intelligent'
-                            ? Sparkles
-                            : BookMarked;
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              handleOpenN8nDesignMode(m.id);
-                              setShowStepMenuRecherche(false);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-slate-100 hover:bg-slate-800 cursor-pointer"
-                          >
-                            <span className="flex items-center gap-2">
-                              <ModeIcon className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                              <span>{m.tag}</span>
-                            </span>
-                            <ChevronRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                          </button>
-                        );
-                      })}
-                      <div className="my-1 border-t border-slate-800" />
-                      <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
-                        Blocs en cours ({contextMenuDesignBlocks.length})
-                      </div>
-                      <div className="max-h-36 space-y-0.5 overflow-y-auto">
-                        {contextMenuDesignBlocks.map((blk, bIdx) => (
-                          <button
-                            key={blk.id}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              handleOpenN8nDesignMode(activeN8nDesignMode, bIdx);
-                              setShowStepMenuRecherche(false);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 rounded px-2.5 py-1 text-left text-[11px] text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
-                          >
-                            <span className="truncate">{blk.title}</span>
-                            <span className="shrink-0 text-[9px] text-amber-300">
-                              {blk.colonnesCouvertes.length}c
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {!isLocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingEnabled((prev) => !prev);
-                    setShowStepMenuRecherche(false);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    editingEnabled
-                      ? 'border-amber-500 bg-amber-400 text-slate-950'
-                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
-                  }`}
-                >
-                  <Pencil className="h-3 w-3" aria-hidden="true" />
-                  <span>{editingEnabled ? 'Édition active' : 'Éditer cellules'}</span>
-                </button>
-              )}
-
-              {onShareStep && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowStepMenuRecherche(false);
-                    onShareStep(node, tables);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
-                >
-                  <Share2 className="h-3 w-3" aria-hidden="true" />
-                  <span>Partager</span>
-                </button>
-              )}
-
-              {!hideSendToChat && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowStepMenuRecherche(false);
-                    onSendStepToChat(node, tables);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                >
-                  <MessageSquarePlus className="h-3 w-3" aria-hidden="true" />
-                  <span>Envoyer au chat</span>
-                </button>
-              )}
-
-              {!isLocked && (
-                <div className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleDesignModeling(false)}
-                    className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                      !stepHasAnyDesignModeling(tables)
-                        ? 'bg-slate-800 text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    Standard
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleDesignModeling(true, selectedDesignPreset)}
-                    className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                      stepHasAnyDesignModeling(tables)
-                        ? 'bg-[#8B0000] text-white'
-                        : 'text-slate-700 hover:bg-rose-50'
-                    }`}
-                  >
-                    Design
-                  </button>
-                  <select
-                    aria-label="Modèle de [Modélisation design]"
-                    value={selectedDesignPreset}
-                    onChange={(e) => {
-                      const nextPreset = e.target.value as DesignModelingPresetId;
-                      setSelectedDesignPreset(nextPreset);
-                      if (stepHasAnyDesignModeling(tables)) {
-                        handleToggleDesignModeling(true, nextPreset);
-                      }
-                    }}
-                    className="rounded border-0 bg-transparent px-1 py-0.5 text-[10px] font-medium text-slate-700 focus:outline-none cursor-pointer"
-                  >
-                    {DESIGN_MODELING_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.shortLabel}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {!isLocked && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleAddExcelSheetTab();
-                      setShowStepMenuRecherche(false);
-                    }}
-                    title="Ajouter un onglet Excel multi-tables"
-                    className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
-                  >
-                    <Plus className="h-3 w-3 text-emerald-700" aria-hidden="true" />
-                    <span>Onglet Excel</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleResetStepToDefault();
-                      setShowStepMenuRecherche(false);
-                    }}
-                    title="Restaurer le modèle initial de l'étape"
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                  >
-                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                    <span>Réinitialiser</span>
-                  </button>
-                </>
-              )}
-
-              {viewMode === 'document' && !isLocked && (
-                <div className="inline-flex items-center gap-1 border-l border-slate-300 pl-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleAddDocBlock('heading-1');
-                      setShowStepMenuRecherche(false);
-                    }}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                  >
-                    <Heading1 className="h-3 w-3" style={{ color: reportBrandRed }} aria-hidden="true" />
-                    <span>+ Titre</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleAddDocBlock('paragraph');
-                      setShowStepMenuRecherche(false);
-                    }}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                  >
-                    <Type className="h-3 w-3 text-slate-600" aria-hidden="true" />
-                    <span>+ Paragraphe</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleAddDocBlock('page-break');
-                      setShowStepMenuRecherche(false);
-                    }}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
-                  >
-                    <SeparatorHorizontal className="h-3 w-3 text-slate-500" aria-hidden="true" />
-                    <span>+ Saut de page</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
 
         {importError && (
           <div className="flex items-center justify-between gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-800">

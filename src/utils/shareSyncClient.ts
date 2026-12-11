@@ -107,6 +107,7 @@ export async function createOrSyncShareRoom(
   const localExisting = loadLocalSharesMap()[input.token];
   const fallbackRoom: SharedWorkspaceRoom = {
     ...input,
+    workflowThemeId: input.workflowThemeId ?? localExisting?.workflowThemeId,
     includeMissionWorkflow:
       input.includeMissionWorkflow ?? localExisting?.includeMissionWorkflow,
     missionRootNodeId: input.missionRootNodeId ?? localExisting?.missionRootNodeId,
@@ -123,6 +124,10 @@ export async function createOrSyncShareRoom(
     tablesByNodeId: {
       ...(localExisting?.tablesByNodeId || {}),
       ...input.tablesByNodeId,
+    },
+    stepDocumentsByNodeId: {
+      ...(localExisting?.stepDocumentsByNodeId || {}),
+      ...(input.stepDocumentsByNodeId || {}),
     },
     recoUpdatesByNodeId: {
       ...(localExisting?.recoUpdatesByNodeId || {}),
@@ -235,6 +240,9 @@ export async function patchShareRoom(
     ...local,
     ...patch,
     missionTree: resolvedMissionTree,
+    workflowThemeId: patch.isOwnerUpdate
+      ? patch.workflowThemeId ?? local.workflowThemeId
+      : local.workflowThemeId,
     includeMissionWorkflow: patch.isOwnerUpdate
       ? patch.includeMissionWorkflow ?? local.includeMissionWorkflow
       : local.includeMissionWorkflow,
@@ -254,6 +262,10 @@ export async function patchShareRoom(
     tablesByNodeId: {
       ...local.tablesByNodeId,
       ...(patch.tablesByNodeId || {}),
+    },
+    stepDocumentsByNodeId: {
+      ...(local.stepDocumentsByNodeId || {}),
+      ...(patch.stepDocumentsByNodeId || {}),
     },
     recoUpdatesByNodeId: {
       ...local.recoUpdatesByNodeId,

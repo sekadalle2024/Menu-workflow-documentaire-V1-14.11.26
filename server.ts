@@ -48,6 +48,7 @@ interface SharedRoomRecord {
   shareType: 'mission-step' | 'suivi-recos' | 'workflow-dossier' | 'audit-plan';
   title: string;
   subtitle?: string;
+  workflowThemeId?: string;
   ownerName: string;
   ownerEmail: string;
   ownerSignature: string;
@@ -61,6 +62,7 @@ interface SharedRoomRecord {
   phasesValidatedAt?: number;
   wordBodies?: Record<string, string>;
   tablesByNodeId: Record<string, unknown[]>;
+  stepDocumentsByNodeId?: Record<string, unknown>;
   recoUpdatesByNodeId: Record<string, unknown>;
   recoRowsSnapshot?: unknown[];
   createdAt: number;
@@ -528,6 +530,110 @@ async function startServer() {
     }
   });
 
+  app.post('/api/files/parse-imported', async (req: Request, res: Response) => {
+    const body = req.body as {
+      fileName?: string;
+      fileBase64?: string;
+      stepLabel?: string;
+      designMode?: 'auto' | 'with-design' | 'without-design';
+      designPreset?: DesignModelingPresetId;
+    };
+
+    if (!body?.fileName || !body?.fileBase64) {
+      res.status(400).json({ error: 'Nom de fichier et contenu base64 requis.' });
+      return;
+    }
+
+    try {
+      const cleanBase64 = body.fileBase64.includes(',')
+        ? body.fileBase64.split(',').pop() || ''
+        : body.fileBase64;
+      const buffer = Buffer.from(cleanBase64, 'base64');
+      if (buffer.length === 0) {
+        res.status(400).json({ error: 'Le fichier importé est vide.' });
+        return;
+      }
+
+      const lower = body.fileName.toLowerCase();
+      if (/\.(xlsx|xls|xlsm|ods|csv)$/i.test(lower)) {
+        const parsed = await parseExcelFileToMissionTables(buffer, body.fileName, {
+          designMode: body.designMode,
+          designPreset: body.designPreset,
+        });
+        const textLines: string[] = [];
+        parsed.tables.forEach((tbl) => {
+          textLines.push(`### ${tbl.title || tbl.sheetName || 'Feuille'}`);
+          if (tbl.headers.length > 0) textLines.push(tbl.headers.join(' | '));
+          tbl.rows.slice(0, 25).forEach((r) => textLines.push(r.join(' | ')));
+          textLines.push('');
+        });
+        res.json({
+          kind: 'excel',
+          tables: parsed.tables,
+          sheets: parsed.sheets,
+          textPreview: textLines.join('\n').trim(),
+          parserEngine: parsed.parserEngine,
+          detectedFormat: parsed.detectedFormat,
+          warnings: parsed.warnings,
+        });
+        return;
+      }
+
+      if (/\.(doc|docx|rtf)$/i.test(lower)) {
+        const parsed = await parseDocReportFileToMissionStep(
+          buffer,
+          body.fileName,
+          body.stepLabel || body.fileName,
+          {
+            designMode: body.designMode,
+            designPreset: body.designPreset,
+          }
+        );
+        const textLines: string[] = [];
+        parsed.document.blocks.forEach((blk) => {
+          if (blk.type === 'heading') {
+            textLines.push(`${'#'.repeat(blk.level)} ${blk.text}`);
+          } else if (blk.type === 'paragraph') {
+            textLines.push(blk.listType === 'bullet' ? `• ${blk.text}` : blk.text);
+          } else if (blk.type === 'table') {
+            const tbl = parsed.tables.find((t) => t.id === blk.tableId) ?? parsed.tables[blk.tableIndex ?? -1];
+            if (tbl) {
+              textLines.push(`[Tableau : ${tbl.title}]`);
+              if (tbl.headers.length > 0) textLines.push(tbl.headers.join(' | '));
+              tbl.rows.forEach((r) => textLines.push(r.join(' | ')));
+            }
+          }
+        });
+        res.json({
+          kind: 'word',
+          document: parsed.document,
+          tables: parsed.tables,
+          textPreview: textLines.join('\n\n').trim(),
+          parserEngine: parsed.parserEngine,
+          detectedFormat: parsed.detectedFormat,
+          warnings: parsed.warnings,
+        });
+        return;
+      }
+
+      const textPreview = buffer.toString('utf-8').trim();
+      res.json({
+        kind: 'text',
+        tables: [],
+        textPreview,
+        parserEngine: 'utf8-text',
+        detectedFormat: 'text',
+        warnings: [],
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Impossible d’extraire le contenu du fichier importé.';
+      res.status(422).json({ error: msg });
+    }
+  });
+
   app.post('/api/mission-steps/n8n-modelisation-design', async (req: Request, res: Response) => {
     const body = req.body as {
       nodeId?: string;
@@ -664,6 +770,7 @@ async function startServer() {
       shareType: body.shareType,
       title: body.title,
       subtitle: body.subtitle ?? existing?.subtitle,
+      workflowThemeId: body.workflowThemeId ?? existing?.workflowThemeId,
       ownerName: body.ownerName || existing?.ownerName || 'Propriétaire',
       ownerEmail: body.ownerEmail || existing?.ownerEmail || 'ohada.finance@gmail.com',
       ownerSignature: body.ownerSignature || existing?.ownerSignature || 'OHA',
@@ -683,6 +790,10 @@ async function startServer() {
       tablesByNodeId: {
         ...(existing?.tablesByNodeId || {}),
         ...(body.tablesByNodeId || {}),
+      },
+      stepDocumentsByNodeId: {
+        ...(existing?.stepDocumentsByNodeId || {}),
+        ...(body.stepDocumentsByNodeId || {}),
       },
       recoUpdatesByNodeId: {
         ...(existing?.recoUpdatesByNodeId || {}),
@@ -737,6 +848,9 @@ async function startServer() {
     if (patch.isOwnerUpdate) {
       if (typeof patch.active === 'boolean') room.active = patch.active;
       if (typeof patch.allowEdit === 'boolean') room.allowEdit = patch.allowEdit;
+      if (typeof patch.workflowThemeId === 'string') {
+        room.workflowThemeId = patch.workflowThemeId;
+      }
       if (typeof patch.includeMissionWorkflow === 'boolean') {
         room.includeMissionWorkflow = patch.includeMissionWorkflow;
       }
@@ -752,6 +866,12 @@ async function startServer() {
       room.tablesByNodeId = {
         ...room.tablesByNodeId,
         ...patch.tablesByNodeId,
+      };
+    }
+    if (patch.stepDocumentsByNodeId) {
+      room.stepDocumentsByNodeId = {
+        ...(room.stepDocumentsByNodeId || {}),
+        ...patch.stepDocumentsByNodeId,
       };
     }
     if (patch.wordBodies) {

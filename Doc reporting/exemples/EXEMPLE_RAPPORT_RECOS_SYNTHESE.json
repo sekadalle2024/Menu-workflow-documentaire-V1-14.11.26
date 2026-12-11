@@ -1,0 +1,90 @@
+{
+  "schema_version": "1.0.0",
+  "report_id": "rapport-dynamique-recos-synthese",
+  "metadata": {
+    "dashboard_id": "recos-synthese",
+    "titre": "Rapport Exécutif — Synthèse Consolidée des Recommandations par Risque, Cycle & Direction",
+    "sous_titre": "Analyse des 90 recommandations issues du référentiel consolidé [RCD-01 à RCD-04]",
+    "date_generation": "2026-12-06T17:30:00Z",
+    "source_donnees": "dashboard_recos_synthese_statistiques_descriptives.json",
+    "composant_variable_utilisee": "TOUS",
+    "composants_retenus_codes": ["RCD-01", "RCD-02", "RCD-03", "RCD-04"],
+    "composants_retenus_numeros": [1, 2, 3, 4],
+    "nombre_chapitres_dynamiques": 2,
+    "visuels_dashboard_integres": true,
+    "nombre_visuels_integres": 4,
+    "logique_structuration": "Chapitre 1 croise les 5 KPI (RCD-01), le Donut des statuts (RCD-02) et la Matrice Risque × Statut (RCD-03) ; Chapitre 2 décline cette exposition par cycle et par direction (RCD-04)."
+  },
+  "synthese_executive": {
+    "verdict_global": "SOUS VIGILANCE CRITIQUE",
+    "points_cles": [
+      "46 % de réalisation (41/90 recos), 49 en retard, 17 critiques ouvertes (sur 36 critiques) et 12 reports de délai.",
+      "Les 23 dossiers En attente (25,6 %) comprennent 9 Critiques : leur validation rapide porterait la clôture au-delà de 71 %.",
+      "Forte concentration organisationnelle : la Direction Financière & Comptable porte 36 recos (40 % du stock, 18 ouvertes) devant la DSI (9 recos, 6 ouvertes)."
+    ]
+  },
+  "chapitres": [
+    {
+      "numero_chapitre": 1,
+      "titre_chapitre": "Performance Globale, Structure des Statuts & Exposition Critique",
+      "axe_thematique": "Vue exécutive, entonnoir et matrice bivariée Risque × Statut",
+      "composants_lies": [
+        { "code_svg": "RCD-01", "numero": 1, "id": "rd-kpi", "nature_statistique_descriptive": "INDICATEURS CLÉS · VUE EXÉCUTIVE", "titre": "Bandeau des 5 Indicateurs Recos" },
+        { "code_svg": "RCD-02", "numero": 2, "id": "rd-donut", "nature_statistique_descriptive": "RÉPARTITION PAR STATUT · ANNEAU", "titre": "Répartition par statut" },
+        { "code_svg": "RCD-03", "numero": 3, "id": "rd-matrix", "nature_statistique_descriptive": "ANALYSE BIVARIÉE · MATRICE RISQUE × STATUT", "titre": "Matrice Risque × Statut" }
+      ],
+      "visuels_dashboard": [
+        { "id_visuel": "vis_rcd_01", "titre": "[RCD-01] Bandeau des 5 Indicateurs Recos", "codes_svg": ["RCD-01"], "composants_numeros": [1], "type_visuel": "5 cartes KPI" },
+        { "id_visuel": "vis_rcd_02", "titre": "[RCD-02] Répartition par statut (90 recos)", "codes_svg": ["RCD-02"], "composants_numeros": [2], "type_visuel": "Anneau 4 segments" },
+        { "id_visuel": "vis_rcd_03", "titre": "[RCD-03] Matrice Risque × Statut", "codes_svg": ["RCD-03"], "composants_numeros": [3], "type_visuel": "Matrice 3×4" }
+      ],
+      "justification_regroupement_par_metriques": "Les 49 retards et 17 critiques ouvertes de RCD-01 se décomposent dans RCD-02 (23 En attente, 12 Reporté, 14 Non réalisé) et se localisent dans RCD-03 avec 8 critiques durement bloquées (4 Non réalisé + 4 Reporté).",
+      "tableaux_et_metriques_consolides": {
+        "matrice_risque_statut": [
+          { "risque": "Critique", "realise": 19, "en_attente": 9, "reporte": 4, "non_realise": 4, "total": 36 },
+          { "risque": "Majeur", "realise": 17, "en_attente": 9, "reporte": 5, "non_realise": 9, "total": 40 },
+          { "risque": "Modéré", "realise": 5, "en_attente": 5, "reporte": 3, "non_realise": 1, "total": 14 }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": ["52,8 % des recommandations Critiques (19/36) sont déjà clôturées Réalisé."],
+        "points_vigilance": ["9 Majeures sont Non réalisées et 5 Reportées sur 40."],
+        "alertes_critiques": ["8 recommandations Critiques (4 Non réalisées + 4 Reportées) exposent les processus clés."]
+      },
+      "decisions_et_actions_chapitre": [
+        "Solder en priorité les 9 Critiques En attente et escalader les 8 Critiques Non réalisées/Reportées."
+      ]
+    },
+    {
+      "numero_chapitre": 2,
+      "titre_chapitre": "Ventilation par Cycle d'Audit (10) & Direction Responsable (15)",
+      "axe_thematique": "Poids volumétrique des directions et retard relatif des cycles",
+      "composants_lies": [
+        { "code_svg": "RCD-04", "numero": 4, "id": "rd-cycles-directions", "nature_statistique_descriptive": "VENTILATION ORGANISATIONNELLE · BARRES EMPILÉES", "titre": "Avancement par Cycle et par Direction" }
+      ],
+      "visuels_dashboard": [
+        { "id_visuel": "vis_rcd_04", "titre": "[RCD-04] Avancement par Cycle (10) et Direction (15)", "codes_svg": ["RCD-04"], "composants_numeros": [4], "type_visuel": "Barres empilées comparées" }
+      ],
+      "justification_regroupement_par_metriques": "RCD-04 permet de relier les retards du Chapitre 1 aux cycles les plus en retard (Crédits 3/9, SI 3/9) et aux directions les plus exposées (DFC 18 ouvertes, DSI 6 ouvertes, Achats 6 ouvertes).",
+      "tableaux_et_metriques_consolides": {
+        "top_directions_volume": [
+          { "direction": "Financière & Comptable", "total": 36, "realise": 18, "en_attente": 8, "reporte": 3, "non_realise": 7 },
+          { "direction": "Systèmes d’Information", "total": 9, "realise": 3, "en_attente": 3, "reporte": 2, "non_realise": 1 },
+          { "direction": "Achats & Logistique", "total": 8, "realise": 2, "en_attente": 2, "reporte": 2, "non_realise": 2 },
+          { "direction": "Ressources Humaines", "total": 8, "realise": 4, "en_attente": 2, "reporte": 1, "non_realise": 1 }
+        ]
+      },
+      "commentaire_analytique_croise": {
+        "signaux_positifs": ["Moyens Généraux (2/2), Opérations (1/1) et Conformité (1/1) sont clôturées à 100 % ; Audit Interne atteint 80 % (4/5)."],
+        "points_vigilance": ["Les cycles Crédits et Systèmes d'Information n'affichent que 3/9 réalisations (33 %)."],
+        "alertes_critiques": ["La DFC concentre à elle seule 7 des 14 recommandations Non réalisées de l'entreprise."]
+      },
+      "decisions_et_actions_chapitre": [
+        "Organiser des comités de suivi bimensuels avec la DFC, la DSI et la Direction Achats & Logistique."
+      ]
+    }
+  ],
+  "plan_actions_consolide": [
+    { "priorite": "P1 — Immédiat (J+7)", "chapitres_sources": ["Chapitre 1 (RCD-02, RCD-03)"], "constat_chiffre": "9 Critiques En attente · 8 Critiques bloquées", "action_requise": "Arbitrage Manager sur les 23 dossiers En attente et mise en demeure sur les 4 Critiques Non réalisées", "impact_attendu": "Réduction directe des 17 critiques ouvertes", "responsable": "Managers d'Audit & Directions DFC/DSI" }
+  ]
+}

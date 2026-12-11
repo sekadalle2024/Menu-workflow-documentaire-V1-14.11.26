@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" font-family="Arial,Helvetica,sans-serif" data-code="EXE-01" data-id="exec-kpi">
+  <rect width="860" height="320" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <g id="EXE-01-header">
+    <text x="20" y="32" font-size="15.5" font-weight="700" fill="#0F172A">[EXE-01] Bandeau KPI d’Exécution &amp; Charge temps réel</text>
+    <text x="840" y="32" text-anchor="end" font-size="11" fill="#64748B">Régime 08h/j · 888 tâches consolidées</text>
+  </g>
+  <g id="EXE-01-kpi-avancement">
+    <rect x="20" y="48" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="34" y="70" font-size="11.5" font-weight="600" fill="#64748B">Avancement du plan</text>
+    <text x="34" y="114" font-size="28" font-weight="800" fill="#0284C7">63%</text>
+    <text x="108" y="114" font-size="13" font-weight="600" fill="#64748B">558/888</text>
+    <rect x="34" y="132" width="238" height="8" rx="4" fill="#E2E8F0"/>
+    <rect x="34" y="132" width="150" height="8" rx="4" fill="#0284C7"/>
+  </g>
+  <g id="EXE-01-kpi-heures">
+    <rect x="297" y="48" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="311" y="70" font-size="11.5" font-weight="600" fill="#64748B">Heures réelles / planifiées</text>
+    <text x="311" y="114" font-size="24" font-weight="800" fill="#0F172A">2643,8h</text>
+    <text x="418" y="114" font-size="13" fill="#64748B">/ 4032h</text>
+    <text x="311" y="146" font-size="11" fill="#64748B">65,6 % consommées</text>
+  </g>
+  <g id="EXE-01-kpi-ecart">
+    <rect x="574" y="48" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="588" y="70" font-size="11.5" font-weight="600" fill="#64748B">Écart cumulé net</text>
+    <text x="588" y="114" font-size="28" font-weight="800" fill="#16A34A">-44,2h</text>
+    <text x="588" y="146" font-size="11" font-weight="600" fill="#16A34A">Sous enveloppe prévisionnelle</text>
+  </g>
+  <g id="EXE-01-kpi-cripp">
+    <rect x="20" y="176" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="34" y="198" font-size="11.5" font-weight="600" fill="#64748B">Conformité normes CRIPP</text>
+    <text x="34" y="242" font-size="28" font-weight="800" fill="#16A34A">100%</text>
+    <text x="34" y="274" font-size="11" fill="#64748B">Référentiel méthodologique respecté</text>
+  </g>
+  <g id="EXE-01-kpi-blocages">
+    <rect x="297" y="176" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="311" y="198" font-size="11.5" font-weight="600" fill="#64748B">Tâches bloquées</text>
+    <text x="311" y="242" font-size="28" font-weight="800" fill="#16A34A">0</text>
+    <text x="311" y="274" font-size="11" fill="#64748B">Aucun blocage critique signalé</text>
+  </g>
+  <g id="EXE-01-kpi-etp">
+    <rect x="574" y="176" width="266" height="114" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text x="588" y="198" font-size="11.5" font-weight="600" fill="#64748B">Renfort estimé (fenêtre 10j)</text>
+    <text x="588" y="242" font-size="26" font-weight="800" fill="#EA580C">+45,85 ETP</text>
+    <text x="588" y="274" font-size="11" fill="#64748B">Étalement ou capacité requise</text>
+  </g>
+</svg>

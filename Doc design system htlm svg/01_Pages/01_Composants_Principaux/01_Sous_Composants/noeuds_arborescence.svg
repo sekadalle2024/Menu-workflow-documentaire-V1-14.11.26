@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 326" width="820" height="326" data-design-system="E-audit" data-category="02 · Sous-Composants" data-motion-engine="remotion-three-paper-gsap">
+  <title>Nœuds Arborescence TreeView</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="820" height="326" fill="#F4E5E7"/>
+  <rect x="30" y="24" width="760" height="276" rx="12" fill="#19070B" stroke="#5C111E"/><g id="tree-node-root" data-motion-node="tree-node-root" data-motion-hint="stagger-tree">
+        <rect x="44" y="42" width="732" height="34" rx="7" fill="#280A11" stroke="#4C0519"/>
+        <circle cx="60" cy="59" r="4.5" fill="#8B0000"/>
+        <text x="74" y="63" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">Workflow · Banque Atlantique UMOA</text>
+        <text x="760" y="63" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">Racine</text>
+      </g><g id="tree-node-ex" data-motion-node="tree-node-ex" data-motion-hint="stagger-tree">
+        <rect x="64" y="82" width="712" height="34" rx="7" fill="#280A11" stroke="#4C0519"/>
+        <circle cx="80" cy="99" r="4.5" fill="#0EA5E9"/>
+        <text x="94" y="103" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">Exercice 2026</text>
+        <text x="760" y="103" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">12 natures</text>
+      </g><g id="tree-node-sec" data-motion-node="tree-node-sec" data-motion-hint="stagger-tree">
+        <rect x="84" y="122" width="692" height="34" rx="7" fill="#280A11" stroke="#4C0519"/>
+        <circle cx="100" cy="139" r="4.5" fill="#F59E0B"/>
+        <text x="114" y="143" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">Audit trésorerie</text>
+        <text x="760" y="143" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">[SEK] · Section</text>
+      </g><g id="tree-node-phase" data-motion-node="tree-node-phase" data-motion-hint="stagger-tree">
+        <rect x="104" y="162" width="672" height="34" rx="7" fill="#280A11" stroke="#4C0519"/>
+        <circle cx="120" cy="179" r="4.5" fill="#10B981"/>
+        <text x="134" y="183" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">Phase de réalisation</text>
+        <text x="760" y="183" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">Phase</text>
+      </g><g id="tree-node-step" data-motion-node="tree-node-step" data-motion-hint="stagger-tree">
+        <rect x="124" y="202" width="652" height="34" rx="7" fill="#590E1A" stroke="#FB7185"/>
+        <circle cx="140" cy="219" r="4.5" fill="#F43F5E"/>
+        <text x="154" y="223" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">AA200 · Phase de terrain-test (Feuille de couverture)</text>
+        <text x="760" y="223" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">[OHA] · Type 2 · 9 tables</text>
+      </g><g id="tree-node-doc" data-motion-node="tree-node-doc" data-motion-hint="stagger-tree">
+        <rect x="124" y="242" width="652" height="34" rx="7" fill="#280A11" stroke="#4C0519"/>
+        <circle cx="140" cy="259" r="4.5" fill="#94A3B8"/>
+        <text x="154" y="263" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="#FFF1F2">PV_Inventaire_Treichville_042.pdf</text>
+        <text x="760" y="263" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#FDA4AF" text-anchor="end">[JFK] · Source .pdf</text>
+      </g>
+</svg>

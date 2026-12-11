@@ -1,4 +1,6 @@
 import { ParsedBaseTable } from '../data/missionStepsFormatData';
+import type { MissionStepDocumentData } from './missionStepDocument';
+import type { WorkflowThemeId } from '../utils/workflowTheme';
 import {
   RecoSourceMetadata,
   WorkflowNodeStatus,
@@ -49,6 +51,7 @@ export interface SharedWorkspaceRoom {
   shareType: ShareTargetType;
   title: string;
   subtitle?: string;
+  workflowThemeId?: WorkflowThemeId;
   ownerName: string;
   ownerEmail: string;
   ownerSignature: string;
@@ -62,6 +65,7 @@ export interface SharedWorkspaceRoom {
   phasesValidatedAt?: number;
   wordBodies?: Record<string, string>;
   tablesByNodeId: Record<string, ParsedBaseTable[]>;
+  stepDocumentsByNodeId?: Record<string, MissionStepDocumentData>;
   recoUpdatesByNodeId: Record<string, SharedRecoUpdate>;
   recoRowsSnapshot?: SharedRecoRowSnapshot[];
   createdAt: number;
@@ -69,3 +73,4 @@ export interface SharedWorkspaceRoom {
   lastModifiedBy?: string;
   changeLog: ShareChangeLogEntry[];
 }
+

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 948 540" width="948" height="540" data-design-system="E-audit" data-category="03 · Composants Principaux" data-motion-engine="remotion-three-paper-gsap">
+  <title>Espace Chat Principal E-audit</title>
+  <defs>
+    <linearGradient id="ea-grad-bordeaux" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5F0B14"/>
+      <stop offset="100%" stop-color="#8B0000"/>
+    </linearGradient>
+    <linearGradient id="ea-grad-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <filter id="ea-shadow-sm" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="ea-shadow-lg" x="-8%" y="-6%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    
+  </defs>
+  <rect id="canvas-backdrop" data-motion-node="canvas-backdrop" x="0" y="0" width="948" height="540" fill="#F4E5E7"/>
+  <g id="chat-workspace" data-motion-node="chat-workspace">
+      <rect x="24" y="20" width="900" height="500" rx="14" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <rect x="52" y="44" width="844" height="58" rx="10" fill="#FAF1F2" stroke="#E2C2C7"/>
+      <text x="72" y="70" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="#5F0B14">Prompt Auditeur [OHA] · Contexte attaché : AA200-Caisse</text>
+      <text x="72" y="89" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#475569">Génère le programme de travail et la FRAP associée selon les normes CRIPP 13.6 et 14.3.</text>
+      <rect x="52" y="122" width="844" height="260" rx="12" fill="#FFFFFF" stroke="#E2C2C7"/>
+      <text x="72" y="152" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700" fill="#8B0000">Agent E-audit n8n · Réponse structurée</text>
+      <text x="72" y="176" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="#334155">Voici les contrôles clés identifiés et structurés pour export Word / SQLite :</text>
+      <g id="chat-tbl-reponse-n8n-synthese-programme-tresorerie" data-motion-node="chat-tbl-reponse-n8n-synthese-programme-tresorerie" data-motion-role="data-table" data-motion-hint="slide-up">
+    <rect x="60" y="200" width="820" height="114" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1.2"/>
+    <path d="M68 200 H872 Q880 200 880 208 V230 H60 V208 Q60 200 68 200 Z" fill="#FAF1F2" stroke="#E2C2C7" stroke-width="1"/>
+    <text x="72" y="219" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700" fill="#5F0B14">Réponse n8n · Synthèse Programme Trésorerie</text>
+    <text x="868" y="219" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#6D3B42" text-anchor="end">2 lignes · 4 col.</text>
+    <rect x="60" y="230" width="84.29906542056075" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="68" y="248" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">N°</text><rect x="144.29906542056074" y="230" width="367.85046728971963" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="152.29906542056074" y="248" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Contrôle clé</text><rect x="512.1495327102804" y="230" width="176.26168224299064" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="520.1495327102804" y="248" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Risque couvert</text><rect x="688.411214953271" y="230" width="191.588785046729" height="28" fill="#8B0000" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+      <text x="696.411214953271" y="248" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">Réf.</text>
+    <g id="chat-tbl-reponse-n8n-synthese-programme-tresorerie-row-0" data-motion-node="chat-tbl-reponse-n8n-synthese-programme-tresorerie-row-0" data-motion-hint="stagger-row"><rect x="60" y="258" width="84.29906542056075" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="68" y="274" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="68" dy="0">1</tspan></text><rect x="144.29906542056074" y="258" width="367.85046728971963" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="152.29906542056074" y="274" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="152.29906542056074" dy="0">Double signature arrêté caisse quotidien</tspan></text><rect x="512.1495327102804" y="258" width="176.26168224299064" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="520.1495327102804" y="274" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="520.1495327102804" dy="0">Détournement espèces</tspan></text><rect x="688.411214953271" y="258" width="191.588785046729" height="28" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="696.411214953271" y="274" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="696.411214953271" dy="0">AA200</tspan></text></g><g id="chat-tbl-reponse-n8n-synthese-programme-tresorerie-row-1" data-motion-node="chat-tbl-reponse-n8n-synthese-programme-tresorerie-row-1" data-motion-hint="stagger-row"><rect x="60" y="286" width="84.29906542056075" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="68" y="302" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="68" dy="0">2</tspan></text><rect x="144.29906542056074" y="286" width="367.85046728971963" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="152.29906542056074" y="302" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="152.29906542056074" dy="0">Rapprochement BCEAO J+5</tspan></text><rect x="512.1495327102804" y="286" width="176.26168224299064" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="520.1495327102804" y="302" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="520.1495327102804" dy="0">Suspens non apurés</tspan></text><rect x="688.411214953271" y="286" width="191.588785046729" height="28" fill="#FCF7F8" stroke="#E2C2C7" stroke-width="0.7"/>
+          <text x="696.411214953271" y="302" font-family="Plus Jakarta Sans, sans-serif" font-size="10.2" font-weight="400" fill="#1E293B" text-anchor="start"><tspan x="696.411214953271" dy="0">ERB-01</tspan></text></g>
+  </g>
+      <rect x="52" y="406" width="844" height="90" rx="14" fill="#FAF1F2" stroke="#8B0000" stroke-width="1.4"/>
+      <text x="74" y="440" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#6D3B42">Saisissez votre commande d’audit ou sélectionnez via Démarrer…</text>
+      <g id="chat-btn-start" data-motion-node="chat-btn-start" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="68" y="454" width="95" height="30" rx="8" fill="#FFFFFF" stroke="#E2C2C7" stroke-width="1"/>
+      <g transform="translate(79, 462) scale(0.583)" fill="none" stroke="#5F0B14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></g>
+      <text x="96" y="473" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#5F0B14" text-anchor="start">Démarrer</text>
+    </g>
+      <g id="chat-btn-send" data-motion-node="chat-btn-send" data-motion-role="button" data-motion-hint="cta-pulse">
+      <rect x="780" y="454" width="89" height="30" rx="8" fill="#8B0000" stroke="#8B0000" stroke-width="1"/>
+      <g transform="translate(791, 462) scale(0.583)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></g>
+      <text x="808" y="473" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF" text-anchor="start">Envoyer</text>
+    </g>
+    </g>
+</svg>

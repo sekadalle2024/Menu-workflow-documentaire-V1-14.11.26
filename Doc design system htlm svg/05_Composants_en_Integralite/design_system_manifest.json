@@ -1,0 +1,1203 @@
+{
+  "generatedAt": "2026-12-07T23:49:34.147Z",
+  "designSystem": "E-audit Pro Figma HTML & SVG Motion System",
+  "motionEngines": [
+    "Remotion (@remotion/paths)",
+    "Three.js",
+    "Paper.js",
+    "GSAP (DrawSVG / MorphSVG / SplitText)"
+  ],
+  "themesCount": 21,
+  "componentPairsCount": 72,
+  "totalGeneratedFiles": 147,
+  "items": [
+    {
+      "title": "Boutons Principaux",
+      "category": "01 · Boutons",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_principaux.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_principaux.svg",
+      "viewBox": "0 0 1080 340",
+      "width": 1080,
+      "height": 340,
+      "motionNodes": [
+        "btn-primary-default",
+        "btn-primary-hover",
+        "btn-secondary-outline",
+        "btn-emerald-validate",
+        "btn-dark-inspector",
+        "btn-danger-reset"
+      ]
+    },
+    {
+      "title": "Boutons TopBar Globale",
+      "category": "01 · Boutons",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_topbar.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_topbar.svg",
+      "viewBox": "0 0 1000 140",
+      "width": 1000,
+      "height": 140,
+      "motionNodes": [
+        "tb-btn-menu",
+        "tb-btn-fullscreen",
+        "tb-btn-theme",
+        "tb-btn-admin"
+      ]
+    },
+    {
+      "title": "Boutons Icônes",
+      "category": "01 · Boutons",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_icones.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/boutons_icones.svg",
+      "viewBox": "0 0 1040 190",
+      "width": 1040,
+      "height": 190,
+      "motionNodes": [
+        "ico-attach",
+        "ico-send",
+        "ico-undo",
+        "ico-redo",
+        "ico-search",
+        "ico-export"
+      ]
+    },
+    {
+      "title": "Onglets Segmentés",
+      "category": "01 · Boutons",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/onglets_segmentes.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/onglets_segmentes.svg",
+      "viewBox": "0 0 640 320",
+      "width": 640,
+      "height": 320,
+      "motionNodes": [
+        "seg-mode-chat",
+        "seg-mode-step",
+        "seg-mode-modelisation"
+      ]
+    },
+    {
+      "title": "Actions Menu Contextuel",
+      "category": "01 · Boutons",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/actions_menu_contextuel.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/actions_menu_contextuel.svg",
+      "viewBox": "0 0 520 310",
+      "width": 520,
+      "height": 310,
+      "motionNodes": [
+        "ctx-act-open",
+        "ctx-act-sign",
+        "ctx-act-share",
+        "ctx-act-pin",
+        "ctx-act-del"
+      ]
+    },
+    {
+      "title": "Sélecteurs de Thèmes (21 Palettes)",
+      "category": "01 · Boutons",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/selecteurs_themes.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/01_Boutons/selecteurs_themes.svg",
+      "viewBox": "0 0 1020 470",
+      "width": 1020,
+      "height": 470,
+      "motionNodes": [
+        "theme-swatch-bordeaux",
+        "theme-swatch-automatique",
+        "theme-swatch-blanc",
+        "theme-swatch-noir",
+        "theme-swatch-bleu",
+        "theme-swatch-vert",
+        "theme-swatch-violet",
+        "theme-swatch-graphite",
+        "theme-swatch-marron",
+        "theme-swatch-rouge",
+        "theme-swatch-rose",
+        "theme-swatch-sombre",
+        "theme-swatch-bordeaux-doux",
+        "theme-swatch-clair",
+        "theme-swatch-gris-fonce",
+        "theme-swatch-claire",
+        "theme-swatch-marron-sable",
+        "theme-swatch-gris-clair",
+        "theme-swatch-noir-mat",
+        "theme-swatch-gris-moyen",
+        "theme-swatch-noir-fonce"
+      ]
+    },
+    {
+      "title": "Cartes KPI & Indicateurs",
+      "category": "02 · Sous-Composants",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/cartes_kpi.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/cartes_kpi.svg",
+      "viewBox": "0 0 1050 186",
+      "width": 1050,
+      "height": 186,
+      "motionNodes": [
+        "kpi-recos-total",
+        "kpi-taux-real",
+        "kpi-recos-echues",
+        "kpi-plan-heures"
+      ]
+    },
+    {
+      "title": "Cartes Pièces Jointes",
+      "category": "02 · Sous-Composants",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/cartes_pieces_jointes.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/cartes_pieces_jointes.svg",
+      "viewBox": "0 0 1000 140",
+      "width": 1000,
+      "height": 140,
+      "motionNodes": [
+        "att-brouillard",
+        "att-pv-inv",
+        "att-frap-word"
+      ]
+    },
+    {
+      "title": "Barres de Recherche & Filtres",
+      "category": "02 · Sous-Composants",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/barres_recherche_et_filtres.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/barres_recherche_et_filtres.svg",
+      "viewBox": "0 0 960 124",
+      "width": 960,
+      "height": 124,
+      "motionNodes": [
+        "search-bar-box"
+      ]
+    },
+    {
+      "title": "Nœuds Arborescence TreeView",
+      "category": "02 · Sous-Composants",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/noeuds_arborescence.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/noeuds_arborescence.svg",
+      "viewBox": "0 0 820 326",
+      "width": 820,
+      "height": 326,
+      "motionNodes": [
+        "tree-node-root",
+        "tree-node-ex",
+        "tree-node-sec",
+        "tree-node-phase",
+        "tree-node-step",
+        "tree-node-doc"
+      ]
+    },
+    {
+      "title": "En-têtes Tables & Étapes",
+      "category": "02 · Sous-Composants",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/en_tetes_tables_etape.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/en_tetes_tables_etape.svg",
+      "viewBox": "0 0 1036 132",
+      "width": 1036,
+      "height": 132,
+      "motionNodes": [
+        "step-header-bar",
+        "btn-step-word",
+        "btn-step-xlsx"
+      ]
+    },
+    {
+      "title": "Accordéons Inspecteur",
+      "category": "02 · Sous-Composants",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/accordeons_inspecteur.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/accordeons_inspecteur.svg",
+      "viewBox": "0 0 900 240",
+      "width": 900,
+      "height": 240,
+      "motionNodes": [
+        "acc-reco-10col",
+        "acc-risk-dmr"
+      ]
+    },
+    {
+      "title": "Sélecteur Mode View",
+      "category": "02 · Sous-Composants",
+      "relDir": "01_Pages/01_Composants_Principaux/01_Sous_Composants",
+      "htmlPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/selecteur_mode_view.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/01_Sous_Composants/selecteur_mode_view.svg",
+      "viewBox": "0 0 496 260",
+      "width": 496,
+      "height": 260,
+      "motionNodes": [
+        "mv-standard",
+        "mv-fullscreen",
+        "mv-transposable"
+      ]
+    },
+    {
+      "title": "TopBar Globale E-audit",
+      "category": "03 · Composants Principaux",
+      "relDir": "01_Pages/01_Composants_Principaux",
+      "htmlPath": "01_Pages/01_Composants_Principaux/topbar_globale.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/topbar_globale.svg",
+      "viewBox": "0 0 1280 104",
+      "width": 1280,
+      "height": 104,
+      "motionNodes": [
+        "topbar-shell",
+        "topbar-logo",
+        "topbar-btn-themes",
+        "topbar-btn-volet"
+      ]
+    },
+    {
+      "title": "Barre Latérale E-audit",
+      "category": "03 · Composants Principaux",
+      "relDir": "01_Pages/01_Composants_Principaux",
+      "htmlPath": "01_Pages/01_Composants_Principaux/barre_laterale_eaudit.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/barre_laterale_eaudit.svg",
+      "viewBox": "0 0 324 620",
+      "width": 324,
+      "height": 620,
+      "motionNodes": [
+        "sidebar-eaudit",
+        "sidebar-logo"
+      ]
+    },
+    {
+      "title": "Panneau Coulissant Workflows",
+      "category": "03 · Composants Principaux",
+      "relDir": "01_Pages/01_Composants_Principaux",
+      "htmlPath": "01_Pages/01_Composants_Principaux/panneau_coulissant_workflows.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/panneau_coulissant_workflows.svg",
+      "viewBox": "0 0 568 640",
+      "width": 568,
+      "height": 640,
+      "motionNodes": [
+        "right-sliding-menu-shell",
+        "rsm-btn-api",
+        "rsm-btn-expand",
+        "rsm-btn-export",
+        "rsm-tree-preview"
+      ]
+    },
+    {
+      "title": "Espace Chat Principal E-audit",
+      "category": "03 · Composants Principaux",
+      "relDir": "01_Pages/01_Composants_Principaux",
+      "htmlPath": "01_Pages/01_Composants_Principaux/espace_chat_principal.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/espace_chat_principal.svg",
+      "viewBox": "0 0 948 540",
+      "width": 948,
+      "height": 540,
+      "motionNodes": [
+        "chat-workspace",
+        "chat-btn-start",
+        "chat-btn-send"
+      ]
+    },
+    {
+      "title": "Visionneuse Étape Tables Liées",
+      "category": "03 · Composants Principaux",
+      "relDir": "01_Pages/01_Composants_Principaux",
+      "htmlPath": "01_Pages/01_Composants_Principaux/visionneuse_etape_tables.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/visionneuse_etape_tables.svg",
+      "viewBox": "0 0 964 460",
+      "width": 964,
+      "height": 460,
+      "motionNodes": [
+        "mission-step-viewer",
+        "vis-t1-table-1-metadonnees",
+        "vis-t2-table-2-controles-cles"
+      ]
+    },
+    {
+      "title": "Dashboards Recos & Plan d’Audit",
+      "category": "03 · Composants Principaux",
+      "relDir": "01_Pages/01_Composants_Principaux",
+      "htmlPath": "01_Pages/01_Composants_Principaux/dashboard_recos_plan.html",
+      "svgPath": "01_Pages/01_Composants_Principaux/dashboard_recos_plan.svg",
+      "viewBox": "0 0 1008 400",
+      "width": 1008,
+      "height": 400,
+      "motionNodes": [
+        "dashboard-recos-plan"
+      ]
+    },
+    {
+      "title": "Page 01 · Espace Mission & Chat E-audit",
+      "category": "04 · Pages Complètes",
+      "relDir": "01_Pages",
+      "htmlPath": "01_Pages/page_espace_mission_chat.html",
+      "svgPath": "01_Pages/page_espace_mission_chat.svg",
+      "viewBox": "0 0 1280 460",
+      "width": 1280,
+      "height": 460,
+      "motionNodes": [
+        "page_espace_mission_chat-frame",
+        "page_espace_mission_chat-logo"
+      ]
+    },
+    {
+      "title": "Page 02 · Workflows Documentaires (3 Racines · 12 Natures)",
+      "category": "04 · Pages Complètes",
+      "relDir": "01_Pages",
+      "htmlPath": "01_Pages/page_workflows_documentaires.html",
+      "svgPath": "01_Pages/page_workflows_documentaires.svg",
+      "viewBox": "0 0 1280 460",
+      "width": 1280,
+      "height": 460,
+      "motionNodes": [
+        "page_workflows_documentaires-frame",
+        "page_workflows_documentaires-logo"
+      ]
+    },
+    {
+      "title": "Page 03 · Analytics Suivi des Recommandations",
+      "category": "04 · Pages Complètes",
+      "relDir": "01_Pages",
+      "htmlPath": "01_Pages/page_analytics_suivi_recos.html",
+      "svgPath": "01_Pages/page_analytics_suivi_recos.svg",
+      "viewBox": "0 0 1280 460",
+      "width": 1280,
+      "height": 460,
+      "motionNodes": [
+        "page_analytics_suivi_recos-frame",
+        "page_analytics_suivi_recos-logo"
+      ]
+    },
+    {
+      "title": "Page 04 · Plan Annuel d’Audit & Gantt 2 Niveaux",
+      "category": "04 · Pages Complètes",
+      "relDir": "01_Pages",
+      "htmlPath": "01_Pages/page_plan_audit_gantt.html",
+      "svgPath": "01_Pages/page_plan_audit_gantt.svg",
+      "viewBox": "0 0 1280 460",
+      "width": 1280,
+      "height": 460,
+      "motionNodes": [
+        "page_plan_audit_gantt-frame",
+        "page_plan_audit_gantt-logo"
+      ]
+    },
+    {
+      "title": "Page 05 · Cartographie Risk Management (23 Colonnes & Bâle)",
+      "category": "04 · Pages Complètes",
+      "relDir": "01_Pages",
+      "htmlPath": "01_Pages/page_risk_management_23_col.html",
+      "svgPath": "01_Pages/page_risk_management_23_col.svg",
+      "viewBox": "0 0 1280 460",
+      "width": 1280,
+      "height": 460,
+      "motionNodes": [
+        "page_risk_management_23_col-frame",
+        "page_risk_management_23_col-logo"
+      ]
+    },
+    {
+      "title": "Page 06 · Architecture Base SQLite v17 & PostgreSQL / Drive",
+      "category": "04 · Pages Complètes",
+      "relDir": "01_Pages",
+      "htmlPath": "01_Pages/page_sqlite_postgres_drive.html",
+      "svgPath": "01_Pages/page_sqlite_postgres_drive.svg",
+      "viewBox": "0 0 1280 460",
+      "width": 1280,
+      "height": 460,
+      "motionNodes": [
+        "page_sqlite_postgres_drive-frame",
+        "page_sqlite_postgres_drive-logo"
+      ]
+    },
+    {
+      "title": "Page 07 · Tableau Maître Suivi des Recos (22 Colonnes)",
+      "category": "04 · Pages Complètes",
+      "relDir": "01_Pages",
+      "htmlPath": "01_Pages/page_tableau_recos.html",
+      "svgPath": "01_Pages/page_tableau_recos.svg",
+      "viewBox": "0 0 1280 460",
+      "width": 1280,
+      "height": 460,
+      "motionNodes": [
+        "page_tableau_recos-frame",
+        "page_tableau_recos-logo"
+      ]
+    },
+    {
+      "title": "Page 08 · Centre d’Exportation États (.docx / .xlsx / .pdf)",
+      "category": "04 · Pages Complètes",
+      "relDir": "01_Pages",
+      "htmlPath": "01_Pages/page_export_etats.html",
+      "svgPath": "01_Pages/page_export_etats.svg",
+      "viewBox": "0 0 1280 460",
+      "width": 1280,
+      "height": 460,
+      "motionNodes": [
+        "page_export_etats-frame",
+        "page_export_etats-logo"
+      ]
+    },
+    {
+      "title": "Menu Contextuel Unifié (Complet)",
+      "category": "02 · Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_unifie",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_unifie/menu_contextuel_unifie.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_unifie/menu_contextuel_unifie.svg",
+      "viewBox": "0 0 490 614",
+      "width": 490,
+      "height": 614,
+      "motionNodes": [
+        "ctx-sec-tree",
+        "ctx-sec-col",
+        "ctx-sec-exp",
+        "ctx-sec-mv",
+        "ctx-sec-th",
+        "ctx-sec-chat",
+        "ctx-sec-recos",
+        "ctx-sec-plan",
+        "ctx-sec-risk",
+        "ctx-sec-miss",
+        "ctx-sec-sar",
+        "ctx-sec-node"
+      ]
+    },
+    {
+      "title": "Sous-menu 01 · Actions Arborescence & Nœuds",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/01_actions_arborescence.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/01_actions_arborescence.svg",
+      "viewBox": "0 0 540 434",
+      "width": 540,
+      "height": 434,
+      "motionNodes": [
+        "sm-01_actions_arborescence",
+        "01_actions_arborescence-item-1",
+        "01_actions_arborescence-item-2",
+        "01_actions_arborescence-item-3",
+        "01_actions_arborescence-item-4",
+        "01_actions_arborescence-item-5",
+        "01_actions_arborescence-item-6",
+        "01_actions_arborescence-item-7",
+        "01_actions_arborescence-item-8",
+        "01_actions_arborescence-item-9"
+      ]
+    },
+    {
+      "title": "Sous-menu 02 · Collection documentaire (9 actions)",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/02_collection_documentaire.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/02_collection_documentaire.svg",
+      "viewBox": "0 0 540 434",
+      "width": 540,
+      "height": 434,
+      "motionNodes": [
+        "sm-02_collection_documentaire",
+        "02_collection_documentaire-item-1",
+        "02_collection_documentaire-item-2",
+        "02_collection_documentaire-item-3",
+        "02_collection_documentaire-item-4",
+        "02_collection_documentaire-item-5",
+        "02_collection_documentaire-item-6",
+        "02_collection_documentaire-item-7",
+        "02_collection_documentaire-item-8",
+        "02_collection_documentaire-item-9"
+      ]
+    },
+    {
+      "title": "Sous-menu 03 · Exporter état (4 branches · 8 formats)",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/03_exporter_etat.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/03_exporter_etat.svg",
+      "viewBox": "0 0 540 398",
+      "width": 540,
+      "height": 398,
+      "motionNodes": [
+        "sm-03_exporter_etat",
+        "03_exporter_etat-item-1",
+        "03_exporter_etat-item-2",
+        "03_exporter_etat-item-3",
+        "03_exporter_etat-item-4",
+        "03_exporter_etat-item-5",
+        "03_exporter_etat-item-6",
+        "03_exporter_etat-item-7",
+        "03_exporter_etat-item-8"
+      ]
+    },
+    {
+      "title": "Sous-menu 04 · Mode view (Standard · Full screen · Transposable)",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/04_mode_view.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/04_mode_view.svg",
+      "viewBox": "0 0 540 218",
+      "width": 540,
+      "height": 218,
+      "motionNodes": [
+        "sm-04_mode_view",
+        "04_mode_view-item-1",
+        "04_mode_view-item-2",
+        "04_mode_view-item-3"
+      ]
+    },
+    {
+      "title": "Sous-menu 05 · Thèmes (21 palettes de marque)",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/05_themes.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/05_themes.svg",
+      "viewBox": "0 0 540 542",
+      "width": 540,
+      "height": 542,
+      "motionNodes": [
+        "sm-05_themes",
+        "05_themes-item-1",
+        "05_themes-item-2",
+        "05_themes-item-3",
+        "05_themes-item-4",
+        "05_themes-item-5",
+        "05_themes-item-6",
+        "05_themes-item-7",
+        "05_themes-item-8",
+        "05_themes-item-9",
+        "05_themes-item-10",
+        "05_themes-item-11",
+        "05_themes-item-12"
+      ]
+    },
+    {
+      "title": "Sous-menu 06 · Chat (Intégration au contexte du prompt)",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/06_chat.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/06_chat.svg",
+      "viewBox": "0 0 540 218",
+      "width": 540,
+      "height": 218,
+      "motionNodes": [
+        "sm-06_chat",
+        "06_chat-item-1",
+        "06_chat-item-2",
+        "06_chat-item-3"
+      ]
+    },
+    {
+      "title": "Sous-menu 07 · Suivi des recos (22+N col., relances, preuves & PIN)",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/07_suivi_des_recos.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/07_suivi_des_recos.svg",
+      "viewBox": "0 0 540 470",
+      "width": 540,
+      "height": 470,
+      "motionNodes": [
+        "sm-07_suivi_des_recos",
+        "07_suivi_des_recos-item-1",
+        "07_suivi_des_recos-item-2",
+        "07_suivi_des_recos-item-3",
+        "07_suivi_des_recos-item-4",
+        "07_suivi_des_recos-item-5",
+        "07_suivi_des_recos-item-6",
+        "07_suivi_des_recos-item-7",
+        "07_suivi_des_recos-item-8",
+        "07_suivi_des_recos-item-9",
+        "07_suivi_des_recos-item-10"
+      ]
+    },
+    {
+      "title": "Sous-menu 08 · Plan annuel d’audit (10 col., 08h/j & Gantt 2 niveaux)",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/08_plan_annuel_audit.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/08_plan_annuel_audit.svg",
+      "viewBox": "0 0 540 398",
+      "width": 540,
+      "height": 398,
+      "motionNodes": [
+        "sm-08_plan_annuel_audit",
+        "08_plan_annuel_audit-item-1",
+        "08_plan_annuel_audit-item-2",
+        "08_plan_annuel_audit-item-3",
+        "08_plan_annuel_audit-item-4",
+        "08_plan_annuel_audit-item-5",
+        "08_plan_annuel_audit-item-6",
+        "08_plan_annuel_audit-item-7",
+        "08_plan_annuel_audit-item-8"
+      ]
+    },
+    {
+      "title": "Sous-menu 09 · Risk management (23 col. & Bâle)",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/09_risk_management.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/09_risk_management.svg",
+      "viewBox": "0 0 540 434",
+      "width": 540,
+      "height": 434,
+      "motionNodes": [
+        "sm-09_risk_management",
+        "09_risk_management-item-1",
+        "09_risk_management-item-2",
+        "09_risk_management-item-3",
+        "09_risk_management-item-4",
+        "09_risk_management-item-5",
+        "09_risk_management-item-6",
+        "09_risk_management-item-7",
+        "09_risk_management-item-8",
+        "09_risk_management-item-9"
+      ]
+    },
+    {
+      "title": "Sous-menu 10 · Mission d’audit (Tables liées · Import/Export · Modélisation)",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/10_mission_audit.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/10_mission_audit.svg",
+      "viewBox": "0 0 540 290",
+      "width": 540,
+      "height": 290,
+      "motionNodes": [
+        "sm-10_mission_audit",
+        "10_mission_audit-item-1",
+        "10_mission_audit-item-2",
+        "10_mission_audit-item-3",
+        "10_mission_audit-item-4",
+        "10_mission_audit-item-5"
+      ]
+    },
+    {
+      "title": "Sous-menu 11 · Service audit & risques (SAR)",
+      "category": "02 · Sous-Menu Contextuel",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/11_service_audit_risques.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_contextuel/menu_contextuel_par_sous_menu/11_service_audit_risques.svg",
+      "viewBox": "0 0 540 218",
+      "width": 540,
+      "height": 218,
+      "motionNodes": [
+        "sm-11_service_audit_risques",
+        "11_service_audit_risques-item-1",
+        "11_service_audit_risques-item-2",
+        "11_service_audit_risques-item-3"
+      ]
+    },
+    {
+      "title": "Zone de Saisie Chat Composer",
+      "category": "02 · Zone de Saisie",
+      "relDir": "02_Composants_Speciaux/Dossier_zone_de_saisie",
+      "htmlPath": "02_Composants_Speciaux/Dossier_zone_de_saisie/zone_de_saisie.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_zone_de_saisie/zone_de_saisie.svg",
+      "viewBox": "0 0 1016 204",
+      "width": 1016,
+      "height": 204,
+      "motionNodes": [
+        "composer-zone-saisie",
+        "composer-chips",
+        "composer-btn-demarrer",
+        "composer-btn-keys",
+        "composer-btn-attach",
+        "composer-btn-send"
+      ]
+    },
+    {
+      "title": "Menu Démarrer (Générateur Templates)",
+      "category": "02 · Menu Démarrer",
+      "relDir": "02_Composants_Speciaux/Dossier_menu_demarrer",
+      "htmlPath": "02_Composants_Speciaux/Dossier_menu_demarrer/menu_demarrer.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_menu_demarrer/menu_demarrer.svg",
+      "viewBox": "0 0 580 370",
+      "width": 580,
+      "height": 370,
+      "motionNodes": [
+        "tpl-prep-prog",
+        "tpl-real-aa200",
+        "tpl-concl-frap",
+        "tpl-recos-cpt",
+        "tpl-demo-full"
+      ]
+    },
+    {
+      "title": "Login, Clés API & Initialisation Client",
+      "category": "02 · Login & Session",
+      "relDir": "02_Composants_Speciaux/Dossier_login",
+      "htmlPath": "02_Composants_Speciaux/Dossier_login/composant_login.html",
+      "svgPath": "02_Composants_Speciaux/Dossier_login/composant_login.svg",
+      "viewBox": "0 0 540 488",
+      "width": 540,
+      "height": 488,
+      "motionNodes": [
+        "login-session-panel",
+        "login-logo",
+        "login-btn-validate",
+        "login-btn-init",
+        "login-btn-delete"
+      ]
+    },
+    {
+      "title": "Catégorie Workflow Standard (Espace Utilisateur)",
+      "category": "03 · Catégorie Workflow",
+      "relDir": "03_Composants_Workflow/Categories/workflow",
+      "htmlPath": "03_Composants_Workflow/Categories/workflow/workflow_standard.html",
+      "svgPath": "03_Composants_Workflow/Categories/workflow/workflow_standard.svg",
+      "viewBox": "0 0 984 282",
+      "width": 984,
+      "height": 282,
+      "motionNodes": [
+        "workflow_standard"
+      ]
+    },
+    {
+      "title": "Catégorie Team Workflow (Collaboration Équipe)",
+      "category": "03 · Catégorie Workflow",
+      "relDir": "03_Composants_Workflow/Categories/workflow",
+      "htmlPath": "03_Composants_Workflow/Categories/workflow/team_workflow.html",
+      "svgPath": "03_Composants_Workflow/Categories/workflow/team_workflow.svg",
+      "viewBox": "0 0 984 252",
+      "width": 984,
+      "height": 252,
+      "motionNodes": [
+        "team_workflow"
+      ]
+    },
+    {
+      "title": "Catégorie Service Audit et Risques (SAR)",
+      "category": "03 · Catégorie Workflow",
+      "relDir": "03_Composants_Workflow/Categories/workflow",
+      "htmlPath": "03_Composants_Workflow/Categories/workflow/service_audit_risques.html",
+      "svgPath": "03_Composants_Workflow/Categories/workflow/service_audit_risques.svg",
+      "viewBox": "0 0 984 252",
+      "width": 984,
+      "height": 252,
+      "motionNodes": [
+        "service_audit_risques"
+      ]
+    },
+    {
+      "title": "Base Locale SQLite v17 (aionui.db)",
+      "category": "03 · Catégorie Workflow",
+      "relDir": "03_Composants_Workflow/Categories/workflow_database",
+      "htmlPath": "03_Composants_Workflow/Categories/workflow_database/sqlite_v17_aionui.html",
+      "svgPath": "03_Composants_Workflow/Categories/workflow_database/sqlite_v17_aionui.svg",
+      "viewBox": "0 0 984 280",
+      "width": 984,
+      "height": 280,
+      "motionNodes": [
+        "sqlite_v17_aionui"
+      ]
+    },
+    {
+      "title": "Projection PostgreSQL & Google Drive (7 Niveaux)",
+      "category": "03 · Catégorie Workflow",
+      "relDir": "03_Composants_Workflow/Categories/workflow_database",
+      "htmlPath": "03_Composants_Workflow/Categories/workflow_database/postgresql_drive_projection.html",
+      "svgPath": "03_Composants_Workflow/Categories/workflow_database/postgresql_drive_projection.svg",
+      "viewBox": "0 0 984 280",
+      "width": 984,
+      "height": 280,
+      "motionNodes": [
+        "postgresql_drive_projection"
+      ]
+    },
+    {
+      "title": "Nature · Mission d’Audit (3 Phases · 17 Étapes)",
+      "category": "03 · Nature Workflow",
+      "relDir": "03_Composants_Workflow/Nature/mission_audit",
+      "htmlPath": "03_Composants_Workflow/Nature/mission_audit/nature_mission_audit.html",
+      "svgPath": "03_Composants_Workflow/Nature/mission_audit/nature_mission_audit.svg",
+      "viewBox": "0 0 984 282",
+      "width": 984,
+      "height": 282,
+      "motionNodes": [
+        "nature_mission_audit"
+      ]
+    },
+    {
+      "title": "Nature · Plan Annuel d’Audit (10 Col · 08h/j)",
+      "category": "03 · Nature Workflow",
+      "relDir": "03_Composants_Workflow/Nature/plan_audit",
+      "htmlPath": "03_Composants_Workflow/Nature/plan_audit/nature_plan_audit.html",
+      "svgPath": "03_Composants_Workflow/Nature/plan_audit/nature_plan_audit.svg",
+      "viewBox": "0 0 984 252",
+      "width": 984,
+      "height": 252,
+      "motionNodes": [
+        "nature_plan_audit"
+      ]
+    },
+    {
+      "title": "Nature · Suivi des Recommandations (22+N Col)",
+      "category": "03 · Nature Workflow",
+      "relDir": "03_Composants_Workflow/Nature/suivi_des_recos",
+      "htmlPath": "03_Composants_Workflow/Nature/suivi_des_recos/nature_suivi_des_recos.html",
+      "svgPath": "03_Composants_Workflow/Nature/suivi_des_recos/nature_suivi_des_recos.svg",
+      "viewBox": "0 0 984 252",
+      "width": 984,
+      "height": 252,
+      "motionNodes": [
+        "nature_suivi_des_recos"
+      ]
+    },
+    {
+      "title": "Nature · Risk Management (23 Colonnes & Bâle)",
+      "category": "03 · Nature Workflow",
+      "relDir": "03_Composants_Workflow/Nature/risk_management",
+      "htmlPath": "03_Composants_Workflow/Nature/risk_management/nature_risk_management.html",
+      "svgPath": "03_Composants_Workflow/Nature/risk_management/nature_risk_management.svg",
+      "viewBox": "0 0 984 252",
+      "width": 984,
+      "height": 252,
+      "motionNodes": [
+        "nature_risk_management"
+      ]
+    },
+    {
+      "title": "Nature · Dossier Permanent Audit & CAC (100 Docs)",
+      "category": "03 · Nature Workflow",
+      "relDir": "03_Composants_Workflow/Nature/workflow",
+      "htmlPath": "03_Composants_Workflow/Nature/workflow/nature_workflow_permanent.html",
+      "svgPath": "03_Composants_Workflow/Nature/workflow/nature_workflow_permanent.svg",
+      "viewBox": "0 0 984 252",
+      "width": 984,
+      "height": 252,
+      "motionNodes": [
+        "nature_workflow_permanent"
+      ]
+    },
+    {
+      "title": "Nature · Manuel Audit & Procédures CAC (Ch. 0–24)",
+      "category": "03 · Nature Workflow",
+      "relDir": "03_Composants_Workflow/Nature/workflow",
+      "htmlPath": "03_Composants_Workflow/Nature/workflow/nature_manuel_audit_cac.html",
+      "svgPath": "03_Composants_Workflow/Nature/workflow/nature_manuel_audit_cac.svg",
+      "viewBox": "0 0 984 252",
+      "width": 984,
+      "height": 252,
+      "motionNodes": [
+        "nature_manuel_audit_cac"
+      ]
+    },
+    {
+      "title": "Nature · Document Mission & 6 Cartographies Transverses",
+      "category": "03 · Nature Workflow",
+      "relDir": "03_Composants_Workflow/Nature/workflow",
+      "htmlPath": "03_Composants_Workflow/Nature/workflow/nature_doc_mission_carto.html",
+      "svgPath": "03_Composants_Workflow/Nature/workflow/nature_doc_mission_carto.svg",
+      "viewBox": "0 0 984 252",
+      "width": 984,
+      "height": 252,
+      "motionNodes": [
+        "nature_doc_mission_carto"
+      ]
+    },
+    {
+      "title": "Nature · Examen CIA (Part 1, Part 2 & Part 3)",
+      "category": "03 · Nature Workflow",
+      "relDir": "03_Composants_Workflow/Nature/workflow",
+      "htmlPath": "03_Composants_Workflow/Nature/workflow/nature_examen_cia.html",
+      "svgPath": "03_Composants_Workflow/Nature/workflow/nature_examen_cia.svg",
+      "viewBox": "0 0 984 272",
+      "width": 984,
+      "height": 272,
+      "motionNodes": [
+        "nature_examen_cia"
+      ]
+    },
+    {
+      "title": "Nature · Persistance Base de Données & Cross-Références",
+      "category": "03 · Nature Workflow",
+      "relDir": "03_Composants_Workflow/Nature/workflow_database",
+      "htmlPath": "03_Composants_Workflow/Nature/workflow_database/nature_database_persistence.html",
+      "svgPath": "03_Composants_Workflow/Nature/workflow_database/nature_database_persistence.svg",
+      "viewBox": "0 0 984 252",
+      "width": 984,
+      "height": 252,
+      "motionNodes": [
+        "nature_database_persistence"
+      ]
+    },
+    {
+      "title": "E-audit Pro · Programme de travail · Audit Trésorerie 2026",
+      "category": "04 · E-audit Pro",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_programme_de_travail_2_tables.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_programme_de_travail_2_tables.svg",
+      "viewBox": "0 0 1128 633",
+      "width": 1128,
+      "height": 633,
+      "motionNodes": [
+        "step-block-etape-programme-de-travail-2-tables",
+        "etape-programme-de-travail-2-tables-t0-table-1-identification-de-l-etape",
+        "etape-programme-de-travail-2-tables-t1-table-2-matrice-des-controles-cles-5-taches"
+      ]
+    },
+    {
+      "title": "E-audit Pro · Feuille de couverture AA200 · Phase de terrain-test",
+      "category": "04 · E-audit Pro",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_feuille_couverture_aa200_9_tables.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_feuille_couverture_aa200_9_tables.svg",
+      "viewBox": "0 0 1128 1682",
+      "width": 1128,
+      "height": 1682,
+      "motionNodes": [
+        "step-block-etape-feuille-couverture-aa200-9-tables",
+        "etape-feuille-couverture-aa200-9-tables-t0-table-0-signature-worksheet",
+        "etape-feuille-couverture-aa200-9-tables-t1-table-1-identification-du-test",
+        "etape-feuille-couverture-aa200-9-tables-t2-table-2-objectifs-du-test",
+        "etape-feuille-couverture-aa200-9-tables-t3-table-3-travaux-a-effectuer",
+        "etape-feuille-couverture-aa200-9-tables-t4-table-4-resultats-des-tests",
+        "etape-feuille-couverture-aa200-9-tables-t5-table-5-grille-de-tests-detaillee-15-colonnes",
+        "etape-feuille-couverture-aa200-9-tables-t6-table-6-cross-references-documentaire",
+        "etape-feuille-couverture-aa200-9-tables-t7-table-7-legendes",
+        "etape-feuille-couverture-aa200-9-tables-t8-table-8-revue-manager"
+      ]
+    },
+    {
+      "title": "E-audit Pro · LA FRAP · Feuille de Révélation et d’Analyse de Problème",
+      "category": "04 · E-audit Pro",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_frap_5c_6_tables.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_frap_5c_6_tables.svg",
+      "viewBox": "0 0 1128 886",
+      "width": 1128,
+      "height": 886,
+      "motionNodes": [
+        "step-block-etape-frap-5c-6-tables",
+        "etape-frap-5c-6-tables-t0-table-1-identification-frap",
+        "etape-frap-5c-6-tables-t1-table-2-intitule-du-probleme",
+        "etape-frap-5c-6-tables-t2-table-3-observation-referentiel",
+        "etape-frap-5c-6-tables-t3-table-4-constats-factuels",
+        "etape-frap-5c-6-tables-t4-table-5-risques-impacts",
+        "etape-frap-5c-6-tables-t5-table-6-recommandations"
+      ]
+    },
+    {
+      "title": "E-audit Pro · Bloc Préparation · Plan d’approche, QCI, TFFA & Orientation",
+      "category": "04 · E-audit Pro",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_preparation_qci_tffa_orientation.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_preparation_qci_tffa_orientation.svg",
+      "viewBox": "0 0 1128 766",
+      "width": 1128,
+      "height": 766,
+      "motionNodes": [
+        "step-block-etape-preparation-qci-tffa-orientation",
+        "etape-preparation-qci-tffa-orientation-t0-table-1-metadonnees-phase-de-preparation",
+        "etape-preparation-qci-tffa-orientation-t1-table-2-questionnaire-de-controle-interne-qci",
+        "etape-preparation-qci-tffa-orientation-t2-table-3-tableau-des-forces-et-faiblesses-apparentes-tffa",
+        "etape-preparation-qci-tffa-orientation-t3-table-4-rapport-d-orientation"
+      ]
+    },
+    {
+      "title": "E-audit Pro · Bloc Conclusion · Synthèse FRAP, Rapports & Clôture",
+      "category": "04 · E-audit Pro",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_conclusion_synthese_rapports.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_pro/etape_conclusion_synthese_rapports.svg",
+      "viewBox": "0 0 1128 710",
+      "width": 1128,
+      "height": 710,
+      "motionNodes": [
+        "step-block-etape-conclusion-synthese-rapports",
+        "etape-conclusion-synthese-rapports-t0-table-1-metadonnees-phase-de-conclusion",
+        "etape-conclusion-synthese-rapports-t1-table-2-synthese-des-frap-validees",
+        "etape-conclusion-synthese-rapports-t2-table-3-suivi-rapport-provisoire-reunion-de-cloture",
+        "etape-conclusion-synthese-rapports-t3-table-4-rapport-final-archivage-14-6"
+      ]
+    },
+    {
+      "title": "E-cartographie · 6 Cartographies Transverses E-audit",
+      "category": "04 · E-cartographie",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie/cartographie_6_vues_transverses.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie/cartographie_6_vues_transverses.svg",
+      "viewBox": "0 0 1128 950",
+      "width": 1128,
+      "height": 950,
+      "motionNodes": [
+        "step-block-cartographie-6-vues-transverses",
+        "cartographie-6-vues-transverses-t0-table-1-cartographie-des-processus",
+        "cartographie-6-vues-transverses-t1-table-2-cartographie-des-procedures",
+        "cartographie-6-vues-transverses-t2-table-3-cartographie-des-risques",
+        "cartographie-6-vues-transverses-t3-table-4-cartographie-des-controles",
+        "cartographie-6-vues-transverses-t4-table-5-cartographie-des-recommandations",
+        "cartographie-6-vues-transverses-t5-table-6-cartographie-des-documents-preuves"
+      ]
+    },
+    {
+      "title": "E-cartographie · Évaluation des Risques & Taxonomie Bâle (23 Colonnes)",
+      "category": "04 · E-cartographie",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie/cartographie_risques_evaluation_bale.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-cartographie/cartographie_risques_evaluation_bale.svg",
+      "viewBox": "0 0 1128 720",
+      "width": 1128,
+      "height": 720,
+      "motionNodes": [
+        "step-block-cartographie-risques-evaluation-bale",
+        "cartographie-risques-evaluation-bale-t0-table-1-identification-contexte-col-1-7",
+        "cartographie-risques-evaluation-bale-t1-table-2-echelle-cotation-probabilite-impact-col-8-10",
+        "cartographie-risques-evaluation-bale-t2-table-3-dispositif-de-maitrise-dmr-n1-n2-n3-col-11-18",
+        "cartographie-risques-evaluation-bale-t3-table-4-classification-bale-col-19-23"
+      ]
+    },
+    {
+      "title": "E-contrôle · Contrôle Interne & Matrice SoD (Séparation des Tâches)",
+      "category": "04 · E-contrôle",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-controle",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-controle/controle_interne_sod_matrice.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-controle/controle_interne_sod_matrice.svg",
+      "viewBox": "0 0 1128 718",
+      "width": 1128,
+      "height": 718,
+      "motionNodes": [
+        "step-block-controle-interne-sod-matrice",
+        "controle-interne-sod-matrice-t0-table-1-metadonnees-controle-interne",
+        "controle-interne-sod-matrice-t1-table-2-matrice-des-conflits-sod-maker-checker",
+        "controle-interne-sod-matrice-t2-table-3-controles-cles-n1-n2-n3",
+        "controle-interne-sod-matrice-t3-table-4-plan-de-test-de-permanence"
+      ]
+    },
+    {
+      "title": "E-contrôle · Contrôle Permanent & Conformité Réglementaire UMOA",
+      "category": "04 · E-contrôle",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-controle",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-controle/controle_permanent_conformite.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-controle/controle_permanent_conformite.svg",
+      "viewBox": "0 0 1128 588",
+      "width": 1128,
+      "height": 588,
+      "motionNodes": [
+        "step-block-controle-permanent-conformite",
+        "controle-permanent-conformite-t0-table-1-veille-exigences-bceao-umoa",
+        "controle-permanent-conformite-t1-table-2-controles-kyc-dossiers-clients",
+        "controle-permanent-conformite-t2-table-3-synthese-tests-de-permanence-t1-2026"
+      ]
+    },
+    {
+      "title": "E-CIA EXAM · Zone de cours · Zone de Cours CIA · Part 2 & Part 3 (Fiches & Normes CRIPP)",
+      "category": "04 · E-CIA EXAM · Zone de cours",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zone_de_cours",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zone_de_cours/cia_part2_et_part3_zone_cours.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zone_de_cours/cia_part2_et_part3_zone_cours.svg",
+      "viewBox": "0 0 1128 746",
+      "width": 1128,
+      "height": 746,
+      "motionNodes": [
+        "step-block-cia-part2-et-part3-zone-cours",
+        "cia-part2-et-part3-zone-cours-t0-table-1-metadonnees-unite-d-etude-cia",
+        "cia-part2-et-part3-zone-cours-t1-table-2-fiche-de-synthese-les-5-domaines-cripp",
+        "cia-part2-et-part3-zone-cours-t2-table-3-formules-ratios-cles-cia-part-3-finance",
+        "cia-part2-et-part3-zone-cours-t3-table-4-pieges-frequents-examen-cia"
+      ]
+    },
+    {
+      "title": "E-CIA EXAM · Zones de QCM · Zones de QCM CIA · Banque d’Entraînement & Corrections",
+      "category": "04 · E-CIA EXAM · Zones de QCM",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zones_de_QCM",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zones_de_QCM/cia_banque_qcm_interactive.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-CIA_EXAM/Zones_de_QCM/cia_banque_qcm_interactive.svg",
+      "viewBox": "0 0 1128 797",
+      "width": 1128,
+      "height": 797,
+      "motionNodes": [
+        "step-block-cia-banque-qcm-interactive",
+        "cia-banque-qcm-interactive-t0-table-1-parametres-session-qcm-cia",
+        "cia-banque-qcm-interactive-t1-table-2-questions-propositions-a-b-c-d",
+        "cia-banque-qcm-interactive-t2-table-3-grille-de-correction-justifications-cripp",
+        "cia-banque-qcm-interactive-t3-table-4-score-diagnostic-de-progression"
+      ]
+    },
+    {
+      "title": "E-REVISION · Feuille de Révision Trésorerie · Compte 571 (FR-TRES-571)",
+      "category": "04 · E-REVISION",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_feuille_tresorerie_571_9_tables.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_feuille_tresorerie_571_9_tables.svg",
+      "viewBox": "0 0 1128 1454",
+      "width": 1128,
+      "height": 1454,
+      "motionNodes": [
+        "step-block-revision-feuille-tresorerie-571-9-tables",
+        "revision-feuille-tresorerie-571-9-tables-t0-table-0-signature-worksheet",
+        "revision-feuille-tresorerie-571-9-tables-t1-table-1-identification-feuille-de-revision",
+        "revision-feuille-tresorerie-571-9-tables-t2-table-2-objectifs-d-audit-des-comptes",
+        "revision-feuille-tresorerie-571-9-tables-t3-table-3-programme-de-revision",
+        "revision-feuille-tresorerie-571-9-tables-t4-table-4-conclusion-de-revision",
+        "revision-feuille-tresorerie-571-9-tables-t5-table-5-tableau-de-cadrage-des-comptes-571-521",
+        "revision-feuille-tresorerie-571-9-tables-t6-table-6-cross-references-documentaire",
+        "revision-feuille-tresorerie-571-9-tables-t7-table-7-legendes",
+        "revision-feuille-tresorerie-571-9-tables-t8-table-8-revue-manager"
+      ]
+    },
+    {
+      "title": "E-REVISION · Recos Contrôle des Comptes & Écritures SYSCOHADA",
+      "category": "04 · E-REVISION",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_syscohada_recos_comptes_6_tables.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_syscohada_recos_comptes_6_tables.svg",
+      "viewBox": "0 0 1128 876",
+      "width": 1128,
+      "height": 876,
+      "motionNodes": [
+        "step-block-revision-syscohada-recos-comptes-6-tables",
+        "revision-syscohada-recos-comptes-6-tables-t0-table-1-identification",
+        "revision-syscohada-recos-comptes-6-tables-t1-table-2-intitule",
+        "revision-syscohada-recos-comptes-6-tables-t2-table-3-description",
+        "revision-syscohada-recos-comptes-6-tables-t3-table-4-observation",
+        "revision-syscohada-recos-comptes-6-tables-t4-table-5-ajustement-reclassement",
+        "revision-syscohada-recos-comptes-6-tables-t5-table-6-regularisation-comptable-syscohada"
+      ]
+    },
+    {
+      "title": "E-REVISION · Dossier CAC · Seuil de Signification, Circularisations & Revue Analytique",
+      "category": "04 · E-REVISION",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_cac_cycles_circularisations.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-REVISION/revision_cac_cycles_circularisations.svg",
+      "viewBox": "0 0 1128 746",
+      "width": 1128,
+      "height": 746,
+      "motionNodes": [
+        "step-block-revision-cac-cycles-circularisations",
+        "revision-cac-cycles-circularisations-t0-table-1-identification-dossier-cac",
+        "revision-cac-cycles-circularisations-t1-table-2-calcul-du-seuil-de-signification-isa-320",
+        "revision-cac-cycles-circularisations-t2-table-3-suivi-des-circularisations-isa-505",
+        "revision-cac-cycles-circularisations-t3-table-4-revue-analytique-cycles-cles-isa-520"
+      ]
+    },
+    {
+      "title": "E-audit Plan · Plan Annuel d’Audit 2026 · Tableau 10 Colonnes & Base 08h/j",
+      "category": "04 · E-audit Plan",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan/plan_annuel_10_colonnes_08h.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan/plan_annuel_10_colonnes_08h.svg",
+      "viewBox": "0 0 1128 740",
+      "width": 1128,
+      "height": 740,
+      "motionNodes": [
+        "step-block-plan-annuel-10-colonnes-08h",
+        "plan-annuel-10-colonnes-08h-t0-table-1-synthese-kpi-plan-annuel-2026",
+        "plan-annuel-10-colonnes-08h-t1-table-2-plan-annuel-d-audit-10-colonnes",
+        "plan-annuel-10-colonnes-08h-t2-table-3-allocation-ressources-par-auditeur-base-08h-j"
+      ]
+    },
+    {
+      "title": "E-audit Plan · Planification 17 Étapes CRIPP & Gantt 2 Niveaux",
+      "category": "04 · E-audit Plan",
+      "relDir": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan",
+      "htmlPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan/plan_annuel_17_etapes_gantt_2_niveaux.html",
+      "svgPath": "04_Composants_Etape_de_Mission_par_Logiciel/E-audit_plan/plan_annuel_17_etapes_gantt_2_niveaux.svg",
+      "viewBox": "0 0 1128 712",
+      "width": 1128,
+      "height": 712,
+      "motionNodes": [
+        "step-block-plan-annuel-17-etapes-gantt-2-niveaux",
+        "plan-annuel-17-etapes-gantt-2-niveaux-t0-table-1-metadonnees-gantt-mission-m01",
+        "plan-annuel-17-etapes-gantt-2-niveaux-t1-table-2-referentiel-des-17-etapes-cripp-extrait-structure",
+        "plan-annuel-17-etapes-gantt-2-niveaux-t2-table-3-gantt-2-niveaux-suivi-des-ecarts"
+      ]
+    }
+  ]
+}
